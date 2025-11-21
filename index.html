@@ -2,30 +2,26 @@
 <html lang="en">
 <head>
 
-	<title>Minecraft Dynamic Map</title>
+	<title>いねさば平面/俯瞰マップ</title>
 
 	<meta charset="utf-8" />
 	<meta name="keywords" content="minecraft, map, dynamic" />
-	<meta name="description" content="Minecraft Dynamic Map" />
+	<meta name="description" content="いねさば平面/俯瞰マップ" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
 	<!-- These 2 lines make us fullscreen on apple mobile products - remove if you don't like that -->
 	<meta name="apple-mobile-web-app-capable" content="yes" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
-	<link rel="apple-touch-icon" sizes="180x180" href="images/icons/apple-touch-icon.png">
-	<link rel="icon" type="image/png" sizes="32x32" href="images/icons/favicon-32x32.png">
-	<link rel="icon" type="image/png" sizes="16x16" href="images/icons/favicon-16x16.png">
-	<link rel="manifest" href="images/icons/site.webmanifest">
-	<link rel="mask-icon" href="images/icons/safari-pinned-tab.svg" color="#000000">
-	<link rel="shortcut icon" href="images/icons/favicon.ico">
+	<link rel="apple-touch-icon" sizes="180x180" href="https://img.1necat.net/server-icon.png">
+	<link rel="icon" type="image/png" sizes="32x32" href="https://img.1necat.net/server-icon.png">
+	<link rel="icon" type="image/png" sizes="16x16" href="https://img.1necat.net/server-icon.png">
+	<link rel="manifest" href="https://img.1necat.net/server-icon.png">
+	<link rel="mask-icon" href="https://img.1necat.net/server-icon.png" color="#000000">
+	<link rel="shortcut icon" href="https://img.1necat.net/server-icon.png">
 	<meta name="msapplication-TileColor" content="#000000">
-	<meta name="msapplication-config" content="images/icons/browserconfig.xml">
+	<meta name="msapplication-config" content="https://img.1necat.net/server-icon.png">
 	<meta name="theme-color" content="#000000">
 
-	<script>
-		// キャッシュバスティング用のタイムスタンプ
-		var cacheBuster = new Date().getTime();
-	</script>
 	<script type="text/javascript" src="js/jquery-3.5.1.js"></script>
 	<link rel="stylesheet" type="text/css" href="css/leaflet.css" />
 	<script type="text/javascript" src="js/leaflet.js"></script>
@@ -65,14 +61,6 @@
 </noscript>
 
 	<div id="mcmap"></div>
-<script type="text/javascript">
-	// タイムスタンプを使用してキャッシュを無効化
-	(function() {
-		var script = document.createElement('script');
-		script.type = 'text/javascript';
-		script.src = 'custom-search.js?_=' + new Date().getTime();
-		document.body.appendChild(script);
-	})();
-</script>
+	<script type="text/javascript" src="custom-search.js"></script>
 </body>
 </html>
