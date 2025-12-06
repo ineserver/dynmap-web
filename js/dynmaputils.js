@@ -1,60 +1,60 @@
 var DynmapProjection = L.Class.extend({
-	initialize: function(options) {
+	initialize: function (options) {
 		L.Util.setOptions(this, options);
 	},
-	fromLocationToLatLng: function(location) {
+	fromLocationToLatLng: function (location) {
 		throw "fromLocationToLatLng not implemented";
 	},
-	fromLatLngToLocation: function(location) {
+	fromLatLngToLocation: function (location) {
 		return null;
 	}
 });
 
 if (!Array.prototype.indexOf) { // polyfill for IE < 9
-	    Array.prototype.indexOf = function (searchElement /*, fromIndex */ ) {
-	        "use strict";
-	        if (this === void 0 || this === null) {
-	            throw new TypeError();
-	        }
-	        var t = Object(this);
-	        var len = t.length >>> 0;
-	        if (len === 0) {
-	            return -1;
-	        }
-	        var n = 0;
-	        if (arguments.length > 0) {
-	            n = Number(arguments[1]);
-	            if (n !== n) { // shortcut for verifying if it's NaN
-	                n = 0;
-	            } else if (n !== 0 && n !== (1 / 0) && n !== -(1 / 0)) {
-	                n = (n > 0 || -1) * Math.floor(Math.abs(n));
-	            }
-	        }
-	        if (n >= len) {
-	            return -1;
-	        }
-	        var k = n >= 0 ? n : Math.max(len - Math.abs(n), 0);
-	        for (; k < len; k++) {
-	            if (k in t && t[k] === searchElement) {
-	                return k;
-	            }
-	        }
-	        return -1;
-	    }
+	Array.prototype.indexOf = function (searchElement /*, fromIndex */) {
+		"use strict";
+		if (this === void 0 || this === null) {
+			throw new TypeError();
+		}
+		var t = Object(this);
+		var len = t.length >>> 0;
+		if (len === 0) {
+			return -1;
+		}
+		var n = 0;
+		if (arguments.length > 0) {
+			n = Number(arguments[1]);
+			if (n !== n) { // shortcut for verifying if it's NaN
+				n = 0;
+			} else if (n !== 0 && n !== (1 / 0) && n !== -(1 / 0)) {
+				n = (n > 0 || -1) * Math.floor(Math.abs(n));
+			}
+		}
+		if (n >= len) {
+			return -1;
+		}
+		var k = n >= 0 ? n : Math.max(len - Math.abs(n), 0);
+		for (; k < len; k++) {
+			if (k in t && t[k] === searchElement) {
+				return k;
+			}
+		}
+		return -1;
+	}
 }
 
 var DynmapLayerControl = L.Control.Layers.extend({
-	getPosition: function() {
+	getPosition: function () {
 		return 'topleft';
 	},
-	
+
 	// Function override to include pos
-	addOverlay: function(layer, name, pos) {
+	addOverlay: function (layer, name, pos) {
 		this._addLayer(layer, name, true, pos);
 		this._update();
 		return this;
 	},
-	
+
 	// Function override to order layers by pos
 	_addLayer: function (layer, name, overlay, pos) {
 		var id = L.stamp(layer);
@@ -80,29 +80,29 @@ var DynmapTileLayer = L.TileLayer.extend({
 	_loadQueue: null,
 	_loadingTiles: null,
 
-	initialize: function() {
+	initialize: function () {
 		this._namedTiles = {};
 		this._cachedTileUrls = {};
 		this._loadQueue = [];
 		this._loadingTiles = [];
 	},
 
-	createTile: function(coords, done) {
+	createTile: function (coords, done) {
 		var me = this,
 			tile = document.createElement('img');
 
-  		if (this.options.crossOrigin || this.options.crossOrigin === '') {
-  			tile.crossOrigin = this.options.crossOrigin === true ? '' : this.options.crossOrigin;
-  		}
+		if (this.options.crossOrigin || this.options.crossOrigin === '') {
+			tile.crossOrigin = this.options.crossOrigin === true ? '' : this.options.crossOrigin;
+		}
 
-  		tile.alt = '';
-  		tile.setAttribute('role', 'presentation');
+		tile.alt = '';
+		tile.setAttribute('role', 'presentation');
 
-  		//Dynmap - Tile names
-  		tile.tileName = this.getTileName(coords);
-  		this._namedTiles[tile.tileName] = tile;
+		//Dynmap - Tile names
+		tile.tileName = this.getTileName(coords);
+		this._namedTiles[tile.tileName] = tile;
 
-		tile.onload = function() {
+		tile.onload = function () {
 			me._tileOnLoad(done, tile);
 
 			//Dynmap - Update load queue
@@ -110,7 +110,7 @@ var DynmapTileLayer = L.TileLayer.extend({
 			me._tickLoadQueue();
 		};
 
-		tile.onerror = function() {
+		tile.onerror = function () {
 			me._tileOnError(done, tile);
 
 			//Dynmap - Update load queue
@@ -126,7 +126,7 @@ var DynmapTileLayer = L.TileLayer.extend({
 		return tile;
 	},
 
-	_abortLoading: function() {
+	_abortLoading: function () {
 		var tile;
 
 		for (var i in this._tiles) {
@@ -142,11 +142,11 @@ var DynmapTileLayer = L.TileLayer.extend({
 					delete this._namedTiles[tile.el.tileName];
 				}
 
-				if(this._loadQueue.indexOf(tile.el) > -1) {
+				if (this._loadQueue.indexOf(tile.el) > -1) {
 					this._loadQueue.splice(this._loadQueue.indexOf(tile.el), 1);
 				}
 
-				if(this._loadingTiles.indexOf(tile.el) > -1) {
+				if (this._loadingTiles.indexOf(tile.el) > -1) {
 					this._loadingTiles.splice(this._loadingTiles.indexOf(tile.el), 1);
 				}
 			}
@@ -155,7 +155,7 @@ var DynmapTileLayer = L.TileLayer.extend({
 		L.TileLayer.prototype._abortLoading.call(this);
 	},
 
-	_removeTile: function(key) {
+	_removeTile: function (key) {
 		var tile = this._tiles[key];
 
 		if (!tile) {
@@ -170,11 +170,11 @@ var DynmapTileLayer = L.TileLayer.extend({
 		}
 
 		//Dynmap - remove from load queue
-		if(this._loadingTiles.indexOf(tile.el) > -1) {
+		if (this._loadingTiles.indexOf(tile.el) > -1) {
 			this._loadingTiles.splice(this._loadingTiles.indexOf(tile.el), 1);
 		}
 
-		if(this._loadQueue.indexOf(tile.el) > -1) {
+		if (this._loadQueue.indexOf(tile.el) > -1) {
 			this._loadQueue.splice(this._loadQueue.indexOf(tile.el), 1);
 		}
 
@@ -184,7 +184,7 @@ var DynmapTileLayer = L.TileLayer.extend({
 		L.TileLayer.prototype._removeTile.call(this, key);
 	},
 
-	getTileUrl: function(coords, timestamp) {
+	getTileUrl: function (coords, timestamp) {
 		return this.getTileUrlFromName(this.getTileName(coords), timestamp);
 	},
 
@@ -195,20 +195,20 @@ var DynmapTileLayer = L.TileLayer.extend({
 			this._cachedTileUrls[tileName] = url = this.options.dynmap.getTileUrl(tileName);
 		}
 		if (typeof timestamp === 'undefined') {
-		   timestamp = this.options.dynmap.inittime
+			timestamp = this.options.dynmap.inittime
 		}
-		if(typeof timestamp !== 'undefined') {
+		if (typeof timestamp !== 'undefined') {
 			url += (url.indexOf('?') === -1 ? '?timestamp=' + timestamp : '&timestamp=' + timestamp);
 		}
 
 		return url;
 	},
 
-	getProjection: function() {
+	getProjection: function () {
 		return this.projection;
 	},
 
-	_tickLoadQueue: function() {
+	_tickLoadQueue: function () {
 		if (this._loadingTiles.length > 4) {
 			return;
 		}
@@ -223,11 +223,11 @@ var DynmapTileLayer = L.TileLayer.extend({
 		next.src = next.url;
 	},
 
-	getTileName: function(coords) {
+	getTileName: function (coords) {
 		throw "getTileName not implemented";
 	},
 
-	updateNamedTile: function(name, timestamp) {
+	updateNamedTile: function (name, timestamp) {
 		var tile = this._namedTiles[name];
 
 		if (tile) {
@@ -238,11 +238,11 @@ var DynmapTileLayer = L.TileLayer.extend({
 	},
 
 	// Some helper functions.
-	zoomprefix: function(amount) {
+	zoomprefix: function (amount) {
 		return ' zzzzzzzzzzzzzzzzzzzzzzzzzz'.substr(0, amount);
 	},
 
-	getTileInfo: function(coords) {
+	getTileInfo: function (coords) {
 		// zoom: max zoomed in = this.options.maxZoom, max zoomed out = 0
 		// izoom: max zoomed in = 0, max zoomed out = this.options.maxZoom
 		// zoomoutlevel: izoom < mapzoomin -> 0, else -> izoom - mapzoomin (which ranges from 0 till mapzoomout)
@@ -258,7 +258,7 @@ var DynmapTileLayer = L.TileLayer.extend({
 			scaledx: x >> 5,
 			scaledy: y >> 5,
 			zoom: this.zoomprefix(zoomoutlevel),
-			zoomprefix: (zoomoutlevel==0)?"":(this.zoomprefix(zoomoutlevel)+"_"),
+			zoomprefix: (zoomoutlevel == 0) ? "" : (this.zoomprefix(zoomoutlevel) + "_"),
 			x: x,
 			y: y,
 			fmt: this.options['image-format'] || 'png'
@@ -273,14 +273,14 @@ function loadjs(url, completed) {
 	script.setAttribute('src', cacheBustedUrl);
 	script.setAttribute('type', 'text/javascript');
 	var isloaded = false;
-	script.onload = function() {
+	script.onload = function () {
 		if (isloaded) { return; }
 		isloaded = true;
 		completed();
 	};
 
 	// Hack for IE, don't know whether this still applies to IE9.
-	script.onreadystatechange = function() {
+	script.onreadystatechange = function () {
 		if (script.readyState == 'loaded' || script.readyState == 'complete')
 			script.onload();
 	};
@@ -293,14 +293,14 @@ function loadcss(url, completed) {
 	link.setAttribute('rel', 'stylesheet');
 	var isloaded = false;
 	if (completed) {
-		link.onload = function() {
+		link.onload = function () {
 			if (isloaded) { return; }
 			isloaded = true;
 			completed();
 		};
 
 		// Hack for IE, don't know whether this still applies to IE9.
-		link.onreadystatechange = function() {
+		link.onreadystatechange = function () {
 			link.onload();
 		};
 	}
@@ -313,19 +313,19 @@ function splitArgs(s) {
 	delete arguments[0];
 	var obj = {};
 	var index = 0;
-	$.each(arguments, function(argumentIndex, argument) {
+	$.each(arguments, function (argumentIndex, argument) {
 		if (!argumentIndex) { return; }
-		var value = r[argumentIndex-1];
+		var value = r[argumentIndex - 1];
 		obj[argument] = value;
 	});
 	return obj;
 }
 
 function swtch(value, options, defaultOption) {
-	return (options[value] || defaultOption || function(){})(value);
+	return (options[value] || defaultOption || function () { })(value);
 }
-(function( $ ){
-	$.fn.scrollHeight = function(height) {
+(function ($) {
+	$.fn.scrollHeight = function (height) {
 		return this[0].scrollHeight;
 	};
 })($);
@@ -337,33 +337,32 @@ function Location(world, x, y, z) {
 	this.z = z;
 }
 
-function namedReplace(str, obj)
-{
+function namedReplace(str, obj) {
 	var startIndex = 0;
 	var result = '';
-	while(true) {
+	while (true) {
 		var variableBegin = str.indexOf('{', startIndex);
-		var variableEnd = str.indexOf('}', variableBegin+1);
+		var variableEnd = str.indexOf('}', variableBegin + 1);
 		if (variableBegin < 0 || variableEnd < 0) {
 			result += str.substr(startIndex);
 			break;
 		}
 		if (variableBegin < variableEnd) {
-			var variableName = str.substring(variableBegin+1, variableEnd);
+			var variableName = str.substring(variableBegin + 1, variableEnd);
 			result += str.substring(startIndex, variableBegin);
 			result += obj[variableName];
 		} else /* found '{}' */ {
-			result += str.substring(startIndex, variableBegin-1);
+			result += str.substring(startIndex, variableBegin - 1);
 			result += '';
 		}
-		startIndex = variableEnd+1;
+		startIndex = variableEnd + 1;
 	}
 	return result;
 }
 
 function concatURL(base, addition) {
-	if(base.indexOf('?') >= 0)
+	if (base.indexOf('?') >= 0)
 		return base + escape(addition);
-	
+
 	return base + addition;
 }

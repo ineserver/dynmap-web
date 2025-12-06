@@ -5,39 +5,39 @@ var componentconstructors = {};
 var maptypes = {};
 var map = null;	// Leaflet assumes top-level 'map'...
 
-componentconstructors['testcomponent'] = function(dynmap, configuration) {
+componentconstructors['testcomponent'] = function (dynmap, configuration) {
 	console.log('initialize');
-	$(dynmap).bind('worldchanged', function() { console.log('worldchanged'); });
-	$(dynmap).bind('mapchanging', function() { console.log('mapchanging'); });
-	$(dynmap).bind('mapchanged', function() { console.log('mapchanged'); });
-	$(dynmap).bind('zoomchanged', function() { console.log('zoomchanged'); });
-	$(dynmap).bind('worldupdating', function() { console.log('worldupdating'); });
-	$(dynmap).bind('worldupdate', function() { console.log('worldupdate'); });
-	$(dynmap).bind('worldupdated', function() { console.log('worldupdated'); });
-	$(dynmap).bind('worldupdatefailed', function() { console.log('worldupdatefailed'); });
-	$(dynmap).bind('playeradded', function() { console.log('playeradded'); });
-	$(dynmap).bind('playerremoved', function() { console.log('playerremoved'); });
-	$(dynmap).bind('playerupdated', function() { console.log('playerupdated'); });
+	$(dynmap).bind('worldchanged', function () { console.log('worldchanged'); });
+	$(dynmap).bind('mapchanging', function () { console.log('mapchanging'); });
+	$(dynmap).bind('mapchanged', function () { console.log('mapchanged'); });
+	$(dynmap).bind('zoomchanged', function () { console.log('zoomchanged'); });
+	$(dynmap).bind('worldupdating', function () { console.log('worldupdating'); });
+	$(dynmap).bind('worldupdate', function () { console.log('worldupdate'); });
+	$(dynmap).bind('worldupdated', function () { console.log('worldupdated'); });
+	$(dynmap).bind('worldupdatefailed', function () { console.log('worldupdatefailed'); });
+	$(dynmap).bind('playeradded', function () { console.log('playeradded'); });
+	$(dynmap).bind('playerremoved', function () { console.log('playerremoved'); });
+	$(dynmap).bind('playerupdated', function () { console.log('playerupdated'); });
 };
 
 function DynMap(options) {
 	var me = this;
-	if(me.checkForSavedURL())
+	if (me.checkForSavedURL())
 		return;
 	me.options = options;
-	$.getJSON(me.formatUrl("configuration", { timestamp: me.lasttimestamp }), function(configuration) {
-		if(configuration.error == 'login-required') {
+	$.getJSON(me.formatUrl("configuration", { timestamp: me.lasttimestamp }), function (configuration) {
+		if (configuration.error == 'login-required') {
 			me.saveURL();
 			window.location = 'login.html';
 		}
-		else if(configuration.error) {
+		else if (configuration.error) {
 			alert(configuration.error);
 		}
 		else {
 			me.configure(configuration);
 			me.initialize();
 		}
-	}, function(status, statusMessage) {
+	}, function (status, statusMessage) {
 		alert('Could not retrieve configuration: ' + statusMessage);
 	});
 }
@@ -46,88 +46,88 @@ DynMap.prototype = {
 	worlds: {},
 	registeredTiles: [],
 	players: {},
-	
+
 	lasttimestamp: new Date().getTime(), /* Pseudorandom - prevent cached '?0' */
 	reqid: 0,
-    servertime: 0,
-    serverday: false,
-    inittime: new Date().getTime(),
-    
+	servertime: 0,
+	serverday: false,
+	inittime: new Date().getTime(),
+
 	followingPlayer: '',
 	initfollow: null,
-	
+
 	missedupdates: 0,
 	maxcount: -1,
 	currentcount: 0,
-	
+
 	sidebar: null,
 	sidebarPanel: null,
 	playerlist: null,
 	playerfield: null,
 	layercontrol: undefined,
-	
+
 	sidebarSections: [],
-	
+
 	nogui: false,
 	nocompass: false,
-	
-	formatUrl: function(name, options) {
+
+	formatUrl: function (name, options) {
 		var url = this.options.url[name];
-		$.each(options, function(n,v) {
+		$.each(options, function (n, v) {
 			url = url.replace("{" + n + "}", encodeURIComponent(v));
 		});
 		return url;
 	},
-	configure: function(configuration) {
+	configure: function (configuration) {
 		var me = this;
 		$.extend(me.options, configuration);
 
-		$.each(me.options.worlds, function(index, worldentry) {
+		$.each(me.options.worlds, function (index, worldentry) {
 			var world = me.worlds[worldentry.name] = $.extend({}, worldentry, {
 				maps: {}
 			});
 
-			$.each(worldentry.maps, function(index, mapentry) {
+			$.each(worldentry.maps, function (index, mapentry) {
 				var map = $.extend({}, mapentry, {
 					world: world,
 					dynmap: me
 				});
 				map = world.maps[mapentry.name] = maptypes[mapentry.type](map);
-				if(me.options.defaultmap && me.options.defaultmap == mapentry.name)
+				if (me.options.defaultmap && me.options.defaultmap == mapentry.name)
 					world.defaultmap = map;
 				world.defaultmap = world.defaultmap || map;
 			});
 			me.defaultworld = me.defaultworld || world;
 		});
 		var urlarg = me.getParameterByName('worldname');
-		if(urlarg == "")
+		if (urlarg == "")
 			urlarg = me.options.defaultworld || "";
-		if(urlarg != "") {
-		    me.defaultworld = me.worlds[urlarg] || me.defaultworld;
+		if (urlarg != "") {
+			me.defaultworld = me.worlds[urlarg] || me.defaultworld;
 		}
 		urlarg = me.getParameterByName('mapname');
-		if(urlarg != "") {
+		if (urlarg != "") {
 			me.defaultworld.defaultmap = me.defaultworld.maps[urlarg] || me.defaultworld.defaultmap;
 		}
 		urlarg = me.getIntParameterByName('x');
-		if(urlarg != null)
+		if (urlarg != null)
 			me.defaultworld.center.x = urlarg;
 		urlarg = me.getIntParameterByName('y');
-		if(urlarg != null)
+		if (urlarg != null)
 			me.defaultworld.center.y = urlarg;
 		urlarg = me.getIntParameterByName('z');
-		if(urlarg != null)
+		if (urlarg != null)
 			me.defaultworld.center.z = urlarg;
 		urlarg = me.getParameterByName('nogui');
-		if(urlarg != "") {
+		if (urlarg != "") {
 			me.nogui = (urlarg == 'true');
 		}
 		urlarg = me.getParameterByName('nocompass');
-		if(urlarg != "") {
+		if (urlarg != "") {
 			me.nocompass = (urlarg == 'true');
 		}
 	},
-	initialize: function() {
+	initialize: function () {
 		var me = this;
 
 		// Get a handle to the DOM element which acts as the overall container and apply a class of
@@ -143,47 +143,216 @@ DynMap.prototype = {
 			.appendTo(container);
 
 		// Set the title if the options specify one.
-		if(me.options.title)
+		if (me.options.title)
 			document.title = me.options.title;
 
 		// Try to set the default zoom level based on the URL parameter.
 		var urlzoom = me.getIntParameterByName('zoom');
-		if(urlzoom != null)
+		if (urlzoom != null)
 			me.options.defaultzoom = urlzoom;
 
 		// Decide whether or not the layer control will be visible based on the URL parameter or
 		// or fallback to the options
 		var showlayerctl = me.getParameterByName('showlayercontrol');
-		if(showlayerctl != "")
+		if (showlayerctl != "")
 			me.options.showlayercontrol = showlayerctl;
 
 		// If we still don't have a default zoom level, force it to be 1
-		if(typeof me.options.defaultzoom == 'undefined')
+		if (typeof me.options.defaultzoom == 'undefined')
 			me.options.defaultzoom = 1;
 
 		// Decide whether we should be following a given player or not based solely on URL parameter.
 		var initfollowplayer = me.getParameterByName('playername');
-		if(initfollowplayer != "")
+		if (initfollowplayer != "")
 			me.initfollow = initfollowplayer;
 
 		// Derive the state of the sidebar based on the URL parameter.
 		var sidebaropen = me.getParameterByName('sidebaropened');
-		if(sidebaropen == 'false' || sidebaropen == 'true' || sidebaropen == 'pinned')
+		if (sidebaropen == 'false' || sidebaropen == 'true' || sidebaropen == 'pinned')
 			me.options.sidebaropened = sidebaropen;
 
 		var map = this.map = new L.Map(mapContainer.get(0), {
 			zoom: me.options.defaultzoom,
 			center: new L.LatLng(0, 0),
 			zoomAnimation: true,
+			zoomAnimationThreshold: 4,
+			fadeAnimation: true,
+			markerZoomAnimation: true,
 			zoomControl: !me.nogui,
 			attributionControl: false,
 			crs: L.CRS.Simple,
-			worldCopyJump: false
+			worldCopyJump: false,
+			zoomSnap: 0,
+			zoomDelta: 0.2,
+			wheelPxPerZoomLevel: 80,
+			wheelDebounceTime: 40
 		});
 		window.map = map; // Placate Leaflet need for top-level 'map'....
 
-		map.on('zoomend', function() {
+		map.on('zoomend', function () {
 			$(me).trigger('zoomchanged');
+		});
+
+		// Add Google Maps style scale bar to bottom left
+		var scaleDiv = document.createElement('div');
+		scaleDiv.id = 'scale-bar';
+		scaleDiv.style.cssText = 'position: fixed; bottom: 10px; left: 10px; padding: 4px 8px; font-size: 11px; z-index: 9999; font-family: Arial, sans-serif; color: #fff; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;';
+
+		var scaleText = document.createElement('div');
+		scaleText.style.cssText = 'text-align: center; margin-bottom: 2px;';
+
+		var scaleBar = document.createElement('div');
+		scaleBar.style.cssText = 'height: 4px; background: #fff; border-left: 2px solid #fff; border-right: 2px solid #fff; width: 100px; box-shadow: 0 0 2px #000, 0 0 2px #000;';
+
+		scaleDiv.appendChild(scaleText);
+		scaleDiv.appendChild(scaleBar);
+		document.body.appendChild(scaleDiv);
+
+		function updateScale() {
+			var zoom = map.getZoom();
+			// Calculate blocks per pixel based on zoom level
+			// Dynmap uses 128 pixels per tile, adjust scale factor as needed
+			// SCALE_FACTOR: Change this value to adjust the scale bar accuracy
+			var SCALE_FACTOR = 9.0; // 9ブロック=1表示だったので修正
+			var blocksPerPixel = Math.pow(2, -zoom) * SCALE_FACTOR;
+			var barWidthPixels = 100;
+			var distance = barWidthPixels * blocksPerPixel;
+
+			// Round to nice numbers
+			var niceDistances = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+			var niceDistance = niceDistances[0];
+			for (var i = 0; i < niceDistances.length; i++) {
+				if (niceDistances[i] <= distance) {
+					niceDistance = niceDistances[i];
+				}
+			}
+
+			var barWidth = niceDistance / blocksPerPixel;
+			scaleBar.style.width = barWidth + 'px';
+
+			if (niceDistance >= 1000) {
+				scaleText.textContent = (niceDistance / 1000) + ' km';
+			} else {
+				scaleText.textContent = niceDistance + ' ブロック';
+			}
+		}
+
+		updateScale();
+		map.on('zoomend zoom', updateScale);
+
+		// Right-click context menu for coordinates (Google Maps style)
+		var coordPopup = document.createElement('div');
+		coordPopup.id = 'coord-popup';
+		coordPopup.style.cssText = "display: none; position: fixed; background: #fff; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.3); padding: 0; font-size: 13px; font-family: 'Noto Sans JP', sans-serif; z-index: 10000; min-width: 180px; overflow: hidden; color: #333;";
+		document.body.appendChild(coordPopup);
+
+		// Pin marker
+		var pinMarker = null;
+
+		var currentClickX, currentClickZ, currentClickLatLng;
+
+		// SVG icons
+		var svgPin = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#E74C3C" style="vertical-align: middle; margin-right: 8px;"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>';
+		var svgShare = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1976d2" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>';
+		var svgCopy = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5f6368" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>';
+		var svgCheck = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4CAF50" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><path d="M20 6L9 17l-5-5"/></svg>';
+
+		map.on('contextmenu', function (e) {
+			e.originalEvent.preventDefault();
+
+			var loc = me.getProjection().fromLatLngToLocation(e.latlng, 64);
+			currentClickX = Math.floor(loc.x);
+			currentClickZ = Math.floor(loc.z);
+			currentClickLatLng = e.latlng;
+
+			var menuItemStyle = 'padding: 10px 16px; cursor: pointer; border-bottom: 1px solid #eee; color: #333; display: flex; align-items: center;';
+			var menuItemHover = 'onmouseover="this.style.background=\'#f5f5f5\'" onmouseout="this.style.background=\'#fff\'"';
+
+			coordPopup.innerHTML =
+				'<div style="padding: 12px 16px; background: #f8f9fa; border-bottom: 1px solid #eee;">' +
+				'<div style="font-weight: 600; color: #333;">X: ' + currentClickX + ', Z: ' + currentClickZ + '</div>' +
+				'</div>' +
+				'<div id="menu-pin" style="' + menuItemStyle + '" ' + menuItemHover + '>' +
+				svgPin + 'ピンを刺す' +
+				'</div>' +
+				'<div id="menu-share" style="' + menuItemStyle + '" ' + menuItemHover + '>' +
+				svgShare + '共有する' +
+				'</div>' +
+				'<div id="menu-copy" style="' + menuItemStyle + 'border-bottom: none;" ' + menuItemHover + '>' +
+				svgCopy + '座標をコピー' +
+				'</div>';
+
+			coordPopup.style.display = 'block';
+			coordPopup.style.left = e.originalEvent.clientX + 'px';
+			coordPopup.style.top = e.originalEvent.clientY + 'px';
+
+			document.getElementById('menu-pin').onclick = function () {
+				coordPopup.style.display = 'none';
+
+				// Remove existing pin
+				if (pinMarker) {
+					map.removeLayer(pinMarker);
+				}
+
+				// Create pin item for showMarkerDetailInSidebar
+				var pinItem = {
+					obj: {
+						x: currentClickX,
+						y: 64,
+						z: currentClickZ,
+						label: 'ドロップされたピン',
+						desc: 'X: ' + currentClickX + ', Z: ' + currentClickZ + ' の地点'
+					},
+					type: 'marker',
+					label: 'ドロップされたピン',
+					desc: 'X: ' + currentClickX + ', Z: ' + currentClickZ + ' の地点',
+					setName: 'ピン',
+					setKey: 'pin',
+					setId: 'pin'
+				};
+
+				// Use the search panel's showMarkerDetailInSidebar function
+				if (window.showMarkerDetailInSidebar) {
+					window.showMarkerDetailInSidebar(pinItem);
+				}
+			};
+
+			document.getElementById('menu-share').onclick = function () {
+				coordPopup.style.display = 'none';
+				var shareUrl = window.location.origin + window.location.pathname +
+					'?worldname=' + me.world.name +
+					'&mapname=' + me.maptype.options.name +
+					'&zoom=' + Math.round(map.getZoom()) +
+					'&x=' + currentClickX + '&y=64&z=' + currentClickZ;
+
+				navigator.clipboard.writeText(shareUrl);
+
+				// Show toast notification
+				var toast = document.createElement('div');
+				toast.style.cssText = "position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: 12px 24px; border-radius: 8px; z-index: 10001; font-family: 'Noto Sans JP', sans-serif;";
+				toast.textContent = 'URLをコピーしました';
+				document.body.appendChild(toast);
+				setTimeout(function () { toast.remove(); }, 2000);
+			};
+
+			document.getElementById('menu-copy').onclick = function () {
+				navigator.clipboard.writeText(currentClickX + ', ' + currentClickZ);
+				this.innerHTML = svgCheck + 'コピーしました！';
+				setTimeout(function () {
+					coordPopup.style.display = 'none';
+				}, 1000);
+			};
+		});
+
+		// Close popup on click elsewhere
+		document.addEventListener('click', function (e) {
+			if (!coordPopup.contains(e.target)) {
+				coordPopup.style.display = 'none';
+			}
+		});
+
+		map.on('movestart', function () {
+			coordPopup.style.display = 'none';
 		});
 
 		/*google.maps.event.addListener(map, 'dragstart', function(mEvent) {
@@ -197,7 +366,7 @@ DynMap.prototype = {
 		var nopanel = (me.getParameterByName('nopanel') == 'true') || me.nogui;
 
 		var pincls = 'pinned';
-		if(me.options.sidebaropened == 'false')
+		if (me.options.sidebaropened == 'false')
 			pincls = '';
 		sidebar = me.sidebar = $('<div/>')
 			.addClass('sidebar ' + pincls);
@@ -206,121 +375,124 @@ DynMap.prototype = {
 			.addClass('panel')
 			.appendTo(sidebar);
 
-		if(me.options.sidebaropened != 'true') { // false or pinned
+		if (me.options.sidebaropened != 'true') { // false or pinned
 			// Pin button.
 			pinbutton = $('<div/>')
 				.addClass('pin')
-				.click(function() {
+				.click(function () {
 					sidebar.toggleClass('pinned');
 				})
 				.appendTo(panel);
 		}
-		
-		if(!nopanel)
+
+		if (!nopanel)
 			sidebar.appendTo(container);
 
+		/* MapTypes section removed - now handled by unified control in custom-search.js
 		var worldsSection = SidebarUtils.createListSection(me.options['msg-maptypes']);
 		me.worldlist = worldsSection.content.addClass('worldlist');
 		worldsSection.section.appendTo(panel);
 		me.sidebarSections.push(worldsSection);
 
-        var maplists = {};
+		var maplists = {};
 		var worldsadded = {};
-		$.each(me.worlds, function(index, world) {
+		$.each(me.worlds, function (index, world) {
 			var maplist;
 			world.element = $('<li/>')
 				.addClass('world subsection')
 				.text(world.title)
 				.append(maplist = $('<ul/>')
-						.addClass('maplist sublist')
+					.addClass('maplist sublist')
 				)
 				.data('world', world);
 			maplists[world.name] = maplist;
 		});
 
-		$.each(me.worlds, function(index, world) {
+		$.each(me.worlds, function (index, world) {
 			var maplist = maplists[world.name];
 
-			$.each(world.maps, function(mapindex, map) {
+			$.each(world.maps, function (mapindex, map) {
 				//me.map.mapTypes.set(map.world.name + '.' + map.name, map);
 				var wname = world.name;
-				if(map.options.append_to_world) {
+				if (map.options.append_to_world) {
 					wname = map.options.append_to_world;
 				}
 				var mlist = maplists[wname];
-				if(!mlist) {
+				if (!mlist) {
 					mlist = maplist;
 					wname = world.name;
 				}
-				if(!worldsadded[wname]) {
+				if (!worldsadded[wname]) {
 					worldsadded[wname] = true;
 				}
 
 				var worldName = wname;
 				var mapName = mapindex;
 				if (worldName.endsWith('_nether') || (worldName == 'DIM-1')) {
-				   worldName = 'nether';
-				   mapName = (mapindex == 'nether') ? 'surface' : 'flat';
+					worldName = 'nether';
+					mapName = (mapindex == 'nether') ? 'surface' : 'flat';
 				}
 				else if (worldName.endsWith('the_end') || (worldName == 'DIM1')) {
-				   worldName = 'the_end';
-				   mapName = (mapindex == 'the_end') ? 'surface' : 'flat';
+					worldName = 'the_end';
+					mapName = (mapindex == 'the_end') ? 'surface' : 'flat';
 				}
 				else {
-				    worldName = 'world';
-				    mapName = [ 'surface', 'flat', 'biome', 'cave' ].includes(mapindex) ? mapindex : 'flat';
+					worldName = 'world';
+					mapName = ['surface', 'flat', 'biome', 'cave'].includes(mapindex) ? mapindex : 'flat';
 				}
 				map.element = $('<li/>')
 					.addClass('map item')
 					.append($('<a/>')
-							.attr({ title: map.options.title, href: '#' })
-							.addClass('maptype')
-							.css({ backgroundImage: 'url(' + (map.options.icon || ('images/block_' + worldName + '_' + mapName + '.png')) + ')' })
-							.text(map.options.title)
+						.attr({ title: map.options.title, href: '#' })
+						.addClass('maptype')
+						.css({ backgroundImage: 'url(' + (map.options.icon || ('images/block_' + worldName + '_' + mapName + '.png')) + ')' })
+						.text(map.options.title)
 					)
-					.click(function() {
+					.click(function () {
 						me.selectMap(map);
 					})
 					.data('map', map)
 					.appendTo(mlist);
 			});
 		});
-		$.each(me.worlds, function(index, world) {
-			if(worldsadded[world.name]) {
+		$.each(me.worlds, function (index, world) {
+			if (worldsadded[world.name]) {
 				world.element.appendTo(me.worldlist);
 			}
 		});
-		
+		*/
+		me.worldlist = $('<ul/>').addClass('worldlist');
+
 		var playersSection = SidebarUtils.createListSection(me.options['msg-players']);
 		me.playerlist = playersSection.content.addClass('playerlist');
 		playersSection.section.appendTo(panel);
 		me.playerfield = playersSection.legend;
 		me.sidebarSections.push(playersSection);
-		
+
 		function upd() {
 			me.updateSidebarHeight();
 		}
 		$(window).resize(upd);
 		$(dynmap).bind('playeradded playerremoved', upd);
 		upd();
-		
+
 		// The Compass
 		if ((!me.nogui) && (!me.nocompass)) {
 			var compass = $('<div/>').
 				addClass('compass');
-			if(L.Browser.mobile)
+			if (L.Browser.mobile)
 				compass.addClass('mobilecompass');
-			
+
 			compass.appendTo(container);
 		}
-		
-		if(me.options.sidebaropened != 'true') {
+
+		if (me.options.sidebaropened != 'true') {
 			var hitbar = $('<div/>')
-			.addClass('hitbar')
-			.click(function() {
-				sidebar.toggleClass('pinned');
-			})
-			.appendTo(panel);
+				.addClass('hitbar')
+				.click(function () {
+					sidebar.toggleClass('pinned');
+				})
+				.appendTo(panel);
 		}
 
 		var alertbox = me.alertbox = $('<div/>')
@@ -328,7 +500,7 @@ DynMap.prototype = {
 			.hide()
 			.appendTo(container);
 
-		if((dynmapversion != me.options.coreversion) && (dynmapversion.indexOf("-Dev") < 0)) { // Disable on dev builds
+		if ((dynmapversion != me.options.coreversion) && (dynmapversion.indexOf("-Dev") < 0)) { // Disable on dev builds
 			me.alertbox
 				.text('Web files are not matched with plugin version: All files need to be same version (' + me.options.dynmapversion + ') - try refreshing browser cache (shift-reload)')
 				.show();
@@ -340,10 +512,10 @@ DynMap.prototype = {
 		me.selectMap(me.defaultworld.defaultmap);
 
 		var componentstoload = 0;
-		var configset = { };
+		var configset = {};
 		if (!me.nogui) {
-			$.each(me.options.components, function(index, configuration) {
-				if(!configset[configuration.type]) {
+			$.each(me.options.components, function (index, configuration) {
+				if (!configset[configuration.type]) {
 					configset[configuration.type] = [];
 					componentstoload++;
 				}
@@ -352,12 +524,12 @@ DynMap.prototype = {
 		}
 
 		var tobeloaded = {};
-		$.each(configset, function(type, configlist) {
-		    tobeloaded[type] = true;
-			loadjs('js/' + type + '.js', function() {
+		$.each(configset, function (type, configlist) {
+			tobeloaded[type] = true;
+			loadjs('js/' + type + '.js', function () {
 				var componentconstructor = componentconstructors[type];
 				if (componentconstructor) {
-					$.each(configlist, function(idx, configuration) {
+					$.each(configlist, function (idx, configuration) {
 						me.components.push(new componentconstructor(me, configuration));
 					});
 				} else {
@@ -368,32 +540,32 @@ DynMap.prototype = {
 				if (componentstoload == 0) {
 					// Actually start updating once all components are loaded.
 					me.update();
-					setTimeout(function() { me.update(); }, me.options.updaterate);
+					setTimeout(function () { me.update(); }, me.options.updaterate);
 				}
 			});
 		});
 		if (me.nogui) {
-			setTimeout(function() { me.update(); }, me.options.updaterate);
+			setTimeout(function () { me.update(); }, me.options.updaterate);
 		}
 		else {
-			setTimeout(function() {
-				$.each(configset, function(type, configlist) {
-					if(tobeloaded[type]) {
+			setTimeout(function () {
+				$.each(configset, function (type, configlist) {
+					if (tobeloaded[type]) {
 						me.alertbox
 							.text('Error loading js/' + type + '.js')
 							.show();
 					}
 				});
-				if(componentstoload > 0)
-					setTimeout(function() { me.update(); }, me.options.updaterate);
+				if (componentstoload > 0)
+					setTimeout(function () { me.update(); }, me.options.updaterate);
 			}, 15000);
 		}
 	},
 	updateSidebarHeight: function () {
 		var me = this;
-		
+
 		var minContentHeight = 24;
-		
+
 		var minSectionsHeight = 0;
 		var sectionsHeight = 0;
 		var sectionsHeightWithScrollButtons = 0;
@@ -401,7 +573,7 @@ DynMap.prototype = {
 		// indexes of sections that do not benefit from resizing
 		// because the content size is smaller when shown fully than when shown with scrolling arrows
 		var nonResizeableSections = [];
-		
+
 		// collect size information about all the sections
 		$.each(me.sidebarSections, function (i, section) {
 			var legend = section.legend.outerHeight(true);
@@ -409,13 +581,13 @@ DynMap.prototype = {
 			var up = section.upBtn.outerHeight(true);
 			var down = section.downBtn.outerHeight(true);
 			var sectionPadding = section.section.outerHeight(true) - section.section.height();
-			
+
 			var sHeight = legend + content + sectionPadding;
-			
+
 			sectionsHeight += sHeight;
 			minSectionsHeight += legend + sectionPadding;
 			sectionsHeightWithScrollButtons += sHeight;
-			
+
 			if (content < up + down + minContentHeight) {
 				nonResizeableSections.push(i);
 				minSectionsHeight += content;
@@ -427,11 +599,11 @@ DynMap.prototype = {
 			}
 		});
 		var sidebarHeight = me.sidebar.height();
-		
+
 		// if sidebar is too small, start reducing content size
 		if (sectionsHeight > sidebarHeight && sidebarHeight > minSectionsHeight) {
 			var missingHeight = sectionsHeightWithScrollButtons - sidebarHeight;
-			
+
 			$.each(me.sidebarSections, function (i, section) {
 				if ($.inArray(i, nonResizeableSections) > -1) {
 					section.upBtn.hide();
@@ -439,10 +611,10 @@ DynMap.prototype = {
 					section.content.height('auto');
 					return;
 				}
-				
+
 				section.upBtn.show();
 				section.downBtn.show();
-				
+
 				var contentHeight = section.content.scrollHeight();
 				// longer sections get resized more aggressively than shorted ones
 				var proportionalMissingHeight =
@@ -458,7 +630,7 @@ DynMap.prototype = {
 				section.content.height('auto');
 			});
 		}
-		
+
 		if (sidebarHeight < minSectionsHeight) {
 			// screen size makes sidebar smaller than least usable height
 			// fallback to scrollable sidebar
@@ -474,8 +646,8 @@ DynMap.prototype = {
 			});
 		}
 	},
-	getProjection: function() { return this.maptype.getProjection(); },
-	selectMapAndPan: function(map, location, completed) {
+	getProjection: function () { return this.maptype.getProjection(); },
+	selectMapAndPan: function (map, location, completed) {
 		if (!map) { throw "Cannot select map " + map; }
 		var me = this;
 
@@ -498,12 +670,12 @@ DynMap.prototype = {
 
 		var prevworld = me.world;
 
-		if(worldChanged) {	// World changed - purge URL cache (tile updates unreported for other worlds)
+		if (worldChanged) {	// World changed - purge URL cache (tile updates unreported for other worlds)
 			me.registeredTiles = [];
-		    me.inittime = new Date().getTime();
+			me.inittime = new Date().getTime();
 		}
 
-		if(worldChanged && me.world) {
+		if (worldChanged && me.world) {
 			me.world.lastcenter = me.maptype.getProjection().fromLatLngToLocation(me.map.getCenter(), 64);
 		}
 
@@ -516,19 +688,19 @@ DynMap.prototype = {
 		me.world = mapWorld;
 		me.maptype = map;
 
-		if(me.maptype.options.maxZoom < prevzoom)
+		if (me.maptype.options.maxZoom < prevzoom)
 			prevzoom = me.maptype.options.maxZoom;
 		me.map.options.maxZoom = me.maptype.options.maxZoom;
 		me.map.options.minZoom = me.maptype.options.minZoom;
 
 		if (projectionChanged || worldChanged || location) {
 			var centerPoint;
-			if(location) {
+			if (location) {
 				centerPoint = me.getProjection().fromLocationToLatLng(location);
 			}
-			else if(worldChanged) {
+			else if (worldChanged) {
 				var centerLocation;
-				if(mapWorld.lastcenter)
+				if (mapWorld.lastcenter)
 					centerLocation = mapWorld.lastcenter;
 				else
 					centerLocation = $.extend({ x: 0, y: 64, z: 0 }, mapWorld.center);
@@ -536,9 +708,9 @@ DynMap.prototype = {
 			}
 			else {
 				var prevloc = null;
-				if(prevmap != null)
+				if (prevmap != null)
 					prevloc = prevmap.getProjection().fromLatLngToLocation(me.map.getCenter(), 64);
-				if(prevloc != null)
+				if (prevloc != null)
 					centerPoint = me.getProjection().fromLocationToLatLng(prevloc);
 				else
 					centerPoint = me.map.getCenter();
@@ -564,14 +736,14 @@ DynMap.prototype = {
 			completed();
 		}
 	},
-	selectMap: function(map, completed) {
+	selectMap: function (map, completed) {
 		this.selectMapAndPan(map, null, completed);
 	},
-	selectWorldAndPan: function(world, location, completed) {
+	selectWorldAndPan: function (world, location, completed) {
 		var me = this;
-		if (typeof(world) === 'string') { world = me.worlds[world]; }
+		if (typeof (world) === 'string') { world = me.worlds[world]; }
 		if (me.world === world) {
-			if(location) {
+			if (location) {
 				var latlng = me.maptype.getProjection().fromLocationToLatLng(location);
 				me.panToLatLng(latlng, completed);
 			}
@@ -582,19 +754,19 @@ DynMap.prototype = {
 		}
 		me.selectMapAndPan(world.defaultmap, location, completed);
 	},
-	selectWorld: function(world, completed) {
+	selectWorld: function (world, completed) {
 		this.selectWorldAndPan(world, null, completed);
 	},
-	panToLocation: function(location, completed) {
+	panToLocation: function (location, completed) {
 		var me = this;
 
 		if (location.world) {
-			me.selectWorldAndPan(location.world, location, function() {
-				if(completed) completed();
+			me.selectWorldAndPan(location.world, location, function () {
+				if (completed) completed();
 			});
 		}
 	},
-	panToLayerPoint: function(point, completed) {
+	panToLayerPoint: function (point, completed) {
 		var me = this;
 		var latlng = me.map.layerPointToLatLng(point);
 		me.map.panToLatLng(latlng);
@@ -602,155 +774,155 @@ DynMap.prototype = {
 			completed();
 		}
 	},
-	panToLatLng: function(latlng, completed) {
+	panToLatLng: function (latlng, completed) {
 		this.map.panTo(latlng);
 		if (completed) {
 			completed();
 		}
 	},
-	update: function() {
+	update: function () {
 		var me = this;
 
 		if (document.visibilityState === "hidden") {
-		    setTimeout(function() { me.update(); }, me.options.updaterate);
+			setTimeout(function () { me.update(); }, me.options.updaterate);
 			return;
 		}
 
 		$(me).trigger('worldupdating');
-		$.getJSON(me.formatUrl('update', { world: me.world.name, timestamp: me.lasttimestamp, reqid: me.reqid }), function(update) {
-				me.reqid++; // Bump request ID always
-				if (!update) {
-					setTimeout(function() { me.update(); }, me.options.updaterate);
-					return;
-				}
-				me.alertbox.hide();
-
-				if(update.error) {
-					if(update.error == 'login-required') {
-						me.saveURL();
-						window.location = 'login.html';
-					}
-					else {
-						alert(update.error);
-					}
-					return;
-				}
-				if (me.lasttimestamp == update.timestamp) { // Same as last update?
-					setTimeout(function() { me.update(); }, me.options.updaterate);
-					return;
-				}
-
-				if (!me.options.jsonfile) {
-					me.lasttimestamp = update.timestamp;
-				}
-				if(me.options.confighash != update.confighash) {
-				    window.location = me.getLink();
-					return;
-				}
-				me.playerfield.text(me.options['msg-players'] + " [" + update.currentcount + "/" + me.options.maxcount + "]");
-
-				me.servertime = update.servertime;
-				var newserverday = (me.servertime > 23100 || me.servertime < 12900);
-				if(me.serverday != newserverday) {
-					me.serverday = newserverday;
-
-					me.updateBackground();
-					if(me.maptype.options.nightandday) {
-						// Readd map.
-						me.map.removeLayer(me.maptype);
-						me.map.addLayer(me.maptype);
-					}
-				}
-
-				var newplayers = {};
-				$.each(update.players, function(index, playerUpdate) {
-					var acct = playerUpdate.account;
-					var player = me.players[acct];
-					if (player) {
-						me.updatePlayer(player, playerUpdate);
-					} else {
-						me.addPlayer(playerUpdate);
-						if(me.initfollow && (me.initfollow == acct)) {
-							me.followPlayer(me.players[acct]);
-							me.initfollow = null;
-						}
-					}
-					newplayers[acct] = player;
-				});
-				var acct;
-				for(acct in me.players) {
-					var player = me.players[acct];
-					if(!(acct in newplayers)) {
-						me.removePlayer(player);
-					}
-				}
-
-				$.each(update.updates, function(index, update) {
-					// Only handle updates that are actually new.
-					if(!me.options.jsonfile || me.lasttimestamp <= update.timestamp) {
-						$(me).trigger('worldupdate', [ update ]);
-
-						swtch(update.type, {
-							tile: function() {
-								me.maptype.updateNamedTile(update.name, update.timestamp);
-							},
-							playerjoin: function() {
-								$(me).trigger('playerjoin', [ update.playerName ]);
-							},
-							playerquit: function() {
-								$(me).trigger('playerquit', [ update.playerName ]);
-							},
-							component: function() {
-								$(me).trigger('component.' + update.ctype, [ update ]);
-							}
-						});
-					}
-					/* remove older messages from chat*/
-					//var timestamp = event.timeStamp;
-					//var divs = $('div[rel]');
-					//divs.filter(function(i){return parseInt(divs[i].attr('rel')) > timestamp+me.options.messagettl;}).remove();
-				});
-
-				$(me).trigger('worldupdated', [ update ]);
-
-				me.lasttimestamp = update.timestamp;
-				me.missedupdates = 0;
-				setTimeout(function() { me.update(); }, me.options.updaterate);
-			}, function(status, statusText, request) {
-				me.lasttimestamp--;	// Avoid same TS URL
-				me.missedupdates++;
-				if(me.missedupdates > 2) {
-					me.alertbox
-						.text('Could not update map: ' + (statusText || 'Could not connect to server'))
-						.show();
-					$(me).trigger('worldupdatefailed');
-				}
-				setTimeout(function() { me.update(); }, me.options.updaterate);
+		$.getJSON(me.formatUrl('update', { world: me.world.name, timestamp: me.lasttimestamp, reqid: me.reqid }), function (update) {
+			me.reqid++; // Bump request ID always
+			if (!update) {
+				setTimeout(function () { me.update(); }, me.options.updaterate);
+				return;
 			}
+			me.alertbox.hide();
+
+			if (update.error) {
+				if (update.error == 'login-required') {
+					me.saveURL();
+					window.location = 'login.html';
+				}
+				else {
+					alert(update.error);
+				}
+				return;
+			}
+			if (me.lasttimestamp == update.timestamp) { // Same as last update?
+				setTimeout(function () { me.update(); }, me.options.updaterate);
+				return;
+			}
+
+			if (!me.options.jsonfile) {
+				me.lasttimestamp = update.timestamp;
+			}
+			if (me.options.confighash != update.confighash) {
+				window.location = me.getLink();
+				return;
+			}
+			me.playerfield.text(me.options['msg-players'] + " [" + update.currentcount + "/" + me.options.maxcount + "]");
+
+			me.servertime = update.servertime;
+			var newserverday = (me.servertime > 23100 || me.servertime < 12900);
+			if (me.serverday != newserverday) {
+				me.serverday = newserverday;
+
+				me.updateBackground();
+				if (me.maptype.options.nightandday) {
+					// Readd map.
+					me.map.removeLayer(me.maptype);
+					me.map.addLayer(me.maptype);
+				}
+			}
+
+			var newplayers = {};
+			$.each(update.players, function (index, playerUpdate) {
+				var acct = playerUpdate.account;
+				var player = me.players[acct];
+				if (player) {
+					me.updatePlayer(player, playerUpdate);
+				} else {
+					me.addPlayer(playerUpdate);
+					if (me.initfollow && (me.initfollow == acct)) {
+						me.followPlayer(me.players[acct]);
+						me.initfollow = null;
+					}
+				}
+				newplayers[acct] = player;
+			});
+			var acct;
+			for (acct in me.players) {
+				var player = me.players[acct];
+				if (!(acct in newplayers)) {
+					me.removePlayer(player);
+				}
+			}
+
+			$.each(update.updates, function (index, update) {
+				// Only handle updates that are actually new.
+				if (!me.options.jsonfile || me.lasttimestamp <= update.timestamp) {
+					$(me).trigger('worldupdate', [update]);
+
+					swtch(update.type, {
+						tile: function () {
+							me.maptype.updateNamedTile(update.name, update.timestamp);
+						},
+						playerjoin: function () {
+							$(me).trigger('playerjoin', [update.playerName]);
+						},
+						playerquit: function () {
+							$(me).trigger('playerquit', [update.playerName]);
+						},
+						component: function () {
+							$(me).trigger('component.' + update.ctype, [update]);
+						}
+					});
+				}
+				/* remove older messages from chat*/
+				//var timestamp = event.timeStamp;
+				//var divs = $('div[rel]');
+				//divs.filter(function(i){return parseInt(divs[i].attr('rel')) > timestamp+me.options.messagettl;}).remove();
+			});
+
+			$(me).trigger('worldupdated', [update]);
+
+			me.lasttimestamp = update.timestamp;
+			me.missedupdates = 0;
+			setTimeout(function () { me.update(); }, me.options.updaterate);
+		}, function (status, statusText, request) {
+			me.lasttimestamp--;	// Avoid same TS URL
+			me.missedupdates++;
+			if (me.missedupdates > 2) {
+				me.alertbox
+					.text('Could not update map: ' + (statusText || 'Could not connect to server'))
+					.show();
+				$(me).trigger('worldupdatefailed');
+			}
+			setTimeout(function () { me.update(); }, me.options.updaterate);
+		}
 		);
 	},
-	getTileUrl: function(tileName) {
+	getTileUrl: function (tileName) {
 		var me = this;
 		var tile = me.registeredTiles[tileName];
 
-		if(tile == null) {
+		if (tile == null) {
 			var url = me.options.url.tiles;
 			tile = this.registeredTiles[tileName] = url + escape(me.world.name + '/' + tileName);
 		}
 		return tile;
 	},
-	addPlayer: function(update) {
+	addPlayer: function (update) {
 		var me = this;
 		var player = me.players[update.account] = {
-				name: update.name,
-				location: new Location(me.worlds[update.world], parseFloat(update.x), parseFloat(update.y), parseFloat(update.z)),
-				health: update.health,
-				armor: update.armor,
-				account: update.account,
-				sort: update.sort
+			name: update.name,
+			location: new Location(me.worlds[update.world], parseFloat(update.x), parseFloat(update.y), parseFloat(update.z)),
+			health: update.health,
+			armor: update.armor,
+			account: update.account,
+			sort: update.sort
 		};
 
-		$(me).trigger('playeradded', [ player ]);
+		$(me).trigger('playeradded', [player]);
 
 		// Create the player-menu-item.
 		var playerIconContainer;
@@ -760,7 +932,7 @@ DynMap.prototype = {
 				.addClass('playerIcon')
 				.append($('<img/>').attr({ src: 'images/player_face.png' }))
 				.attr({ title: 'Follow player' })
-				.click(function() {
+				.click(function () {
 					var follow = player !== me.followingPlayer;
 					me.followPlayer(follow ? player : null);
 				})
@@ -772,7 +944,7 @@ DynMap.prototype = {
 				})
 				.append(player.name)
 			)
-			.click(function(e) {
+			.click(function (e) {
 				if (me.followingPlayer !== player) {
 					me.followPlayer(null);
 				}
@@ -780,11 +952,11 @@ DynMap.prototype = {
 			});
 		player.menuname.data('sort', player.sort);
 		// Inject into playerlist alphabetically
-		var firstNodeAfter = me.playerlist.children().filter(function() {
-		    var itm = $('a', this);
+		var firstNodeAfter = me.playerlist.children().filter(function () {
+			var itm = $('a', this);
 			var sort = itm.data('sort');
-		    if (sort > player.sort) return true;
-		    if (sort < player.sort) return false;
+			if (sort > player.sort) return true;
+			if (sort < player.sort) return false;
 			return (itm.text().toLowerCase() > player.menuname.text().toLowerCase());
 		}).eq(0);
 		if (firstNodeAfter.length > 0) {
@@ -793,27 +965,27 @@ DynMap.prototype = {
 			menuitem.appendTo(me.playerlist);
 		}
 		if (me.options.showplayerfacesinmenu) {
-			getMinecraftHead(player.account, 16, function(head) {
+			getMinecraftHead(player.account, 16, function (head) {
 				$('img', playerIconContainer).remove();
 				$(head).appendTo(playerIconContainer);
 			});
 		}
 	},
-	updatePlayer: function(player, update) {
+	updatePlayer: function (player, update) {
 		var me = this;
 		var location = player.location = new Location(me.worlds[update.world], parseFloat(update.x), parseFloat(update.y), parseFloat(update.z));
 		player.health = update.health;
 		player.armor = update.armor;
 		player.name = update.name;
 
-		$(me).trigger('playerupdated', [ player ]);
+		$(me).trigger('playerupdated', [player]);
 
 		if (player.menuname && (player.menuname.html() != player.name)) {
-		    player.menuname.html(player.name);
+			player.menuname.html(player.name);
 		}
-		
+
 		// Update menuitem.
-		if(me.options.grayplayerswhenhidden)
+		if (me.options.grayplayerswhenhidden)
 			player.menuitem.toggleClass('otherworld', me.world !== location.world);
 
 		if (player === me.followingPlayer) {
@@ -821,80 +993,80 @@ DynMap.prototype = {
 			me.panToLocation(player.location);
 		}
 	},
-	removePlayer: function(player) {
+	removePlayer: function (player) {
 		var me = this;
 
 		delete me.players[player.account];
 
-		$(me).trigger('playerremoved', [ player ]);
+		$(me).trigger('playerremoved', [player]);
 
 		// Remove menu item.
 		player.menuitem.remove();
 	},
-	followPlayer: function(player) {
+	followPlayer: function (player) {
 		var me = this;
 		$('.following', me.playerlist).removeClass('following');
 
-		if(player) {
-			if(!player.location.world)
+		if (player) {
+			if (!player.location.world)
 				return;
 			$(player.menuitem).addClass('following');
-			me.panToLocation(player.location, function() {
-				if(me.options.followmap && me.world) {
+			me.panToLocation(player.location, function () {
+				if (me.options.followmap && me.world) {
 					var pmap = me.world.maps[me.options.followmap];
-					if(pmap)
+					if (pmap)
 						me.selectMapAndPan(pmap);
 				}
-				if(me.options.followzoom)
+				if (me.options.followzoom)
 					me.map.setZoom(me.options.followzoom);
 			});
 		}
 		me.followingPlayer = player;
 	},
-	updateBackground: function() {
+	updateBackground: function () {
 		var me = this;
 		var col = "#000000";
-		if(me.serverday) {
-			if(me.maptype.options.backgroundday)
+		if (me.serverday) {
+			if (me.maptype.options.backgroundday)
 				col = me.maptype.options.backgroundday;
-			else if(me.maptype.options.background)
+			else if (me.maptype.options.background)
 				col = me.maptype.options.background;
 		}
 		else {
-			if(me.maptype.options.backgroundnight)
+			if (me.maptype.options.backgroundnight)
 				col = me.maptype.options.backgroundnight;
-			else if(me.maptype.options.background)
+			else if (me.maptype.options.background)
 				col = me.maptype.options.background;
 		}
 		$('.map').css('background', col);
 		$('.leaflet-tile').css('background', col);
 	},
-	getParameterByName: function(name) {
-		name = name.replace(/[\[]/,"\\\[").replace(/[\]]/,"\\\]");
-		var regexS = "[\\?&]"+name+"=([^&#]*)";
-		var regex = new RegExp( regexS );
-		var results = regex.exec( window.location.href );
-		if( results == null )
+	getParameterByName: function (name) {
+		name = name.replace(/[\[]/, "\\\[").replace(/[\]]/, "\\\]");
+		var regexS = "[\\?&]" + name + "=([^&#]*)";
+		var regex = new RegExp(regexS);
+		var results = regex.exec(window.location.href);
+		if (results == null)
 			return "";
 		else
 			return decodeURIComponent(results[1].replace(/\+/g, " "));
 	},
-	getIntParameterByName: function(name) {
+	getIntParameterByName: function (name) {
 		var v = this.getParameterByName(name);
-		if(v != "") {
+		if (v != "") {
 			v = parseInt(v, 10);
-			if(v != NaN) {
+			if (v != NaN) {
 				return v;
-				}
+			}
 		}
 		return null;
 	},
-	getBoolParameterByName: function(name) {
+	getBoolParameterByName: function (name) {
 		var v = this.getParameterByName(name);
-		if(v != "") {
-			if(v == "true")
+		if (v != "") {
+			if (v == "true")
 				return true;
-			else if(v == "false")
+			else if (v == "false")
 				return false;
 		}
 		return null;
@@ -902,59 +1074,59 @@ DynMap.prototype = {
 
 	layersetlist: [],
 
-	addToLayerSelector: function(layer, name, priority) {
+	addToLayerSelector: function (layer, name, priority) {
 		var me = this;
 
-		if(me.options.showlayercontrol != "false" && (!me.layercontrol)) {
+		if (me.options.showlayercontrol != "false" && (!me.layercontrol)) {
 			me.layercontrol = new DynmapLayerControl();
-			if(me.options.showlayercontrol == "pinned")
+			if (me.options.showlayercontrol == "pinned")
 				me.layercontrol.options.collapsed = false;
 			map.addControl(me.layercontrol);
 		}
 
 		var i;
-		for(i = 0; i < me.layersetlist.length; i++) {
-			if(me.layersetlist[i].layer === layer) {
+		for (i = 0; i < me.layersetlist.length; i++) {
+			if (me.layersetlist[i].layer === layer) {
 				me.layersetlist[i].priority = priority;
 				me.layersetlist[i].name = name;
 				break;
 			}
 		}
-		if(i >= me.layersetlist.length) {
+		if (i >= me.layersetlist.length) {
 			me.layersetlist[i] = { layer: layer, priority: priority, name: name };
 		}
-		me.layersetlist.sort(function(a, b) {
-			if(a.priority != b.priority)
+		me.layersetlist.sort(function (a, b) {
+			if (a.priority != b.priority)
 				return a.priority - b.priority;
 			else
 				return ((a.name < b.name) ? -1 : ((a.name > b.name) ? 1 : 0));
 		});
-		if(me.options.showlayercontrol != "false") {
-			for(i = 0; i < me.layersetlist.length; i++) {
+		if (me.options.showlayercontrol != "false") {
+			for (i = 0; i < me.layersetlist.length; i++) {
 				me.layercontrol.removeLayer(me.layersetlist[i].layer);
 			}
-			for(i = 0; i < me.layersetlist.length; i++) {
+			for (i = 0; i < me.layersetlist.length; i++) {
 				me.layercontrol.addOverlay(me.layersetlist[i].layer, me.layersetlist[i].name, i);
 			}
 		}
 	},
-	removeFromLayerSelector: function(layer) {
+	removeFromLayerSelector: function (layer) {
 		var me = this;
 		var i;
-		for(i = 0; i < me.layersetlist.length; i++) {
-			if(me.layersetlist[i].layer === layer) {
+		for (i = 0; i < me.layersetlist.length; i++) {
+			if (me.layersetlist[i].layer === layer) {
 				me.layersetlist.splice(i, 1);
-				if(me.options.showlayercontrol != "false")
+				if (me.options.showlayercontrol != "false")
 					me.layercontrol.removeLayer(layer);
 				break;
 			}
 		}
 	},
-	getLink: function() {
+	getLink: function () {
 		var me = this;
 		var url = window.location.pathname;
 		var center = me.maptype.getProjection().fromLatLngToLocation(me.map.getCenter(), 64);
-		if(me.options['round-coordinates'])
+		if (me.options['round-coordinates'])
 			url = url + "?worldname=" + me.world.name + "&mapname=" + me.maptype.options.name + "&zoom=" + me.map.getZoom() + "&x=" + center.x + "&y=" +
 				center.y + "&z=" + center.z;
 		else
@@ -962,45 +1134,45 @@ DynMap.prototype = {
 				Math.round(center.x) + "&y=" + Math.round(center.y) + "&z=" + Math.round(center.z);
 		return url;
 	},
-	initLogin: function() {
+	initLogin: function () {
 		var me = this;
-		if(!me.options['login-enabled'])
+		if (!me.options['login-enabled'])
 			return;
 
 		var login = L.Control.extend({
-			onAdd: function(map) {
+			onAdd: function (map) {
 				this._container = L.DomUtil.create('div', 'logincontainer');
 				this._map = map;
 				this._update();
 				return this._container;
 			},
-			getPosition: function() {
+			getPosition: function () {
 				return 'bottomright';
 			},
-			getContainer: function() {
+			getContainer: function () {
 				return this._container;
 			},
-			_update: function() {
+			_update: function () {
 				if (!this._map) return;
 				var c = this._container;
 				var cls = 'loginbutton';
-				if(me.options.sidebaropened != 'false') {
+				if (me.options.sidebaropened != 'false') {
 					cls = 'loginbutton pinnedloginbutton';
 				}
 				if (me.options.loggedin) {
-					c = $('<button/>').addClass(cls).click(function(event) {
+					c = $('<button/>').addClass(cls).click(function (event) {
 						$.ajax({
 							type: 'POST',
-		        				contentType: "application/json; charset=utf-8",
-								url: config.url.login,
-								success: function(response) {
-									window.location = "index.html";
-								}
+							contentType: "application/json; charset=utf-8",
+							url: config.url.login,
+							success: function (response) {
+								window.location = "index.html";
+							}
 						});
 					}).text('Logout').appendTo(c)[0];
 				}
 				else {
-					c = $('<button/>').addClass(cls).click(function(event) {
+					c = $('<button/>').addClass(cls).click(function (event) {
 						me.saveURL();
 						window.location = "login.html";
 					}).text('Login').appendTo(c)[0];
@@ -1010,26 +1182,26 @@ DynMap.prototype = {
 		var l = new login();
 		me.map.addControl(l);
 	},
-	saveURL : function() {
-		if(window.location.href.indexOf('?') > 0) {
-			document.cookie="dynmapurl=" + escape(window.location);
+	saveURL: function () {
+		if (window.location.href.indexOf('?') > 0) {
+			document.cookie = "dynmapurl=" + escape(window.location);
 		}
 	},
-	checkForSavedURL : function() {
-		var i,x,y,ourcookies=document.cookie.split(";");
-		for (i=0;i<ourcookies.length;i++) {
-  			x=ourcookies[i].substr(0,ourcookies[i].indexOf("="));
-  			y=ourcookies[i].substr(ourcookies[i].indexOf("=")+1);
-			x=x.replace(/^\s+|\s+$/g,"");
-  			if (x == "dynmapurl") {
-  				var v = unescape(y);
-  				document.cookie='dynmapurl=; expires=Thu, 01-Jan-70 00:00:01 GMT;';
-  				if((v.indexOf('?') >= 0) && (v != window.location)) {
+	checkForSavedURL: function () {
+		var i, x, y, ourcookies = document.cookie.split(";");
+		for (i = 0; i < ourcookies.length; i++) {
+			x = ourcookies[i].substr(0, ourcookies[i].indexOf("="));
+			y = ourcookies[i].substr(ourcookies[i].indexOf("=") + 1);
+			x = x.replace(/^\s+|\s+$/g, "");
+			if (x == "dynmapurl") {
+				var v = unescape(y);
+				document.cookie = 'dynmapurl=; expires=Thu, 01-Jan-70 00:00:01 GMT;';
+				if ((v.indexOf('?') >= 0) && (v != window.location)) {
 					window.location = v;
 					return true;
 				}
 			}
 		}
 		return false;
-    }
+	}
 };
