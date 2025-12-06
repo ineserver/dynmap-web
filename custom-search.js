@@ -50,40 +50,6 @@
             /* Noto Sans JP フォント読み込み */
             @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;600&display=swap');
             
-            /* iOS Dynamic Island/ノッチ対応 - フルスクリーン表示 */
-            html {
-                height: 100%;
-                height: 100dvh;
-                height: -webkit-fill-available;
-            }
-            
-            body {
-                height: 100%;
-                height: 100dvh;
-                height: -webkit-fill-available;
-                margin: 0;
-                padding: 0;
-                overflow: hidden;
-                position: fixed;
-                top: 0;
-                left: 0;
-                right: 0;
-                bottom: 0;
-            }
-            
-            /* Leafletコンテナをフルスクリーン */
-            .leaflet-container, .dynmap, #mcmap {
-                position: fixed !important;
-                top: 0 !important;
-                left: 0 !important;
-                right: 0 !important;
-                bottom: 0 !important;
-                width: 100% !important;
-                height: 100% !important;
-                height: 100dvh !important;
-                height: -webkit-fill-available !important;
-            }
-            
             /* Leafletのポップアップを完全に無効化 */
             .leaflet-popup {
                 display: none !important;
@@ -526,6 +492,12 @@
                     </svg>
                 </div>
             </div>
+            <div id="search-options" style="padding: 6px 15px; border-bottom: 1px solid #e0e0e0; background: #fafafa; display: none;">
+                <label style="display: flex; align-items: center; cursor: pointer; font-size: 12px; color: #5f6368;">
+                    <input type="checkbox" id="include-protection" style="margin-right: 6px;">
+                    領域保護を含める
+                </label>
+            </div>
             <div id="search-results"></div>
             <div id="detail-panel">
                 <div class="detail-header">
@@ -761,7 +733,18 @@
 
         // 検索イベント - keyupとinput両方で対応（スマホの確定問題を修正）
         var searchInput = document.getElementById('search-input');
-        searchInput.addEventListener('input', performHybridSearch);
+        var searchOptions = document.getElementById('search-options');
+        var includeProtectionCheckbox = document.getElementById('include-protection');
+
+        searchInput.addEventListener('input', function (e) {
+            performHybridSearch(e);
+            // 検索オプションの表示制御
+            if (e.target.value.length > 0) {
+                searchOptions.style.display = 'block';
+            } else {
+                searchOptions.style.display = 'none';
+            }
+        });
         searchInput.addEventListener('keyup', function (e) {
             // Enterキーでキーボードを閉じる
             if (e.key === 'Enter' || e.keyCode === 13) {
@@ -771,11 +754,21 @@
         searchInput.addEventListener('focus', function () {
             if (this.value.length > 0) {
                 document.getElementById('search-results').classList.add('active');
+                searchOptions.style.display = 'block';
             }
         });
+
+        // チェックボックス変更時に再検索
+        includeProtectionCheckbox.addEventListener('change', function () {
+            if (searchInput.value.length > 0) {
+                performHybridSearch({ target: searchInput });
+            }
+        });
+
         document.getElementById('close-search').addEventListener('click', function () {
             document.getElementById('search-input').value = '';
             document.getElementById('search-results').classList.remove('active');
+            searchOptions.style.display = 'none';
             closeDetailPanel();
         });
         document.getElementById('detail-close').addEventListener('click', closeDetailPanel);
@@ -846,6 +839,16 @@
         }
 
         function checkAndAdd(obj, type, setName, id, setKey) {
+            // 領域保護チェック: チェックボックスがオフの場合は除外
+            var includeProtection = document.getElementById('include-protection');
+            if (!includeProtection || !includeProtection.checked) {
+                // 領域保護に関連するセット名・ラベルをフィルタ
+                if (setName.includes('領域保護') || setKey.includes('領域保護') ||
+                    setKey.toLowerCase().includes('protection') || setName.toLowerCase().includes('protection')) {
+                    return;
+                }
+            }
+
             var label = obj.label || "";
             var desc = obj.desc || "";
             var cleanDesc = desc.replace(/<[^>]*>?/gm, '');
@@ -1058,6 +1061,12 @@
         // 検索結果を非表示
         document.getElementById('search-results').classList.remove('active');
 
+        // 検索オプション（領域保護チェックボックス）を非表示
+        var searchOptions = document.getElementById('search-options');
+        if (searchOptions) {
+            searchOptions.style.display = 'none';
+        }
+
         // 赤いピンマーカーを表示
         addHighlightMarker(item);
     }
@@ -1131,6 +1140,7 @@
     function closeDetailPanel() {
         var panel = document.getElementById('detail-panel');
         var searchInput = document.getElementById('search-input');
+        var searchOptions = document.getElementById('search-options');
 
         panel.classList.remove('active');
         selectedMarker = null;
@@ -1138,9 +1148,12 @@
         // 赤いピンを削除
         removeHighlightMarker();
 
-        // 検索ボックスに値があれば、検索結果を再表示
+        // 検索ボックスに値があれば、検索結果と検索オプションを再表示
         if (searchInput && searchInput.value.length > 0) {
             document.getElementById('search-results').classList.add('active');
+            if (searchOptions) {
+                searchOptions.style.display = 'block';
+            }
         }
     }
 
