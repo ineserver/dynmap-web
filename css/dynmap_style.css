@@ -1009,6 +1009,76 @@ img {
         1px 0 0 #000 !important;
 }
 
+/* 住宅街マーカーは白+黒縁取り */
+.dynmap .mapMarker .markerName_residential {
+    color: #FFFFFF !important;
+    text-shadow:
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000,
+        1px 1px 0 #000,
+        0 -1px 0 #000,
+        0 1px 0 #000,
+        -1px 0 0 #000,
+        1px 0 0 #000 !important;
+}
+
+/* 商業施設マーカーは白+黒縁取り */
+.dynmap .mapMarker .markerName_commercial {
+    color: #FFFFFF !important;
+    text-shadow:
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000,
+        1px 1px 0 #000,
+        0 -1px 0 #000,
+        0 1px 0 #000,
+        -1px 0 0 #000,
+        1px 0 0 #000 !important;
+}
+
+/* 広告マーカーは白+黒縁取り */
+.dynmap .mapMarker .markerName_ads {
+    color: #FFFFFF !important;
+    font-size: 18px !important;
+    font-weight: bold !important;
+    line-height: 18px !important;
+    vertical-align: middle !important;
+    display: inline-block !important;
+    margin-left: 4px !important;
+    text-shadow:
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000,
+        1px 1px 0 #000,
+        0 -1px 0 #000,
+        0 1px 0 #000,
+        -1px 0 0 #000,
+        1px 0 0 #000 !important;
+}
+
+/* 市町村エリアのスタイル */
+.dynmap .mapMarker .areaName_cities {
+    display: block !important;
+    position: absolute;
+    z-index: 10000 !important;
+    color: #FFFFFF !important;
+    font-size: 24px !important;
+    font-weight: bold !important;
+    text-shadow:
+        -2px -2px 0 #000,
+        2px -2px 0 #000,
+        -2px 2px 0 #000,
+        2px 2px 0 #000,
+        0 -2px 0 #000,
+        0 2px 0 #000,
+        -2px 0 0 #000,
+        2px 0 0 #000 !important;
+    pointer-events: none;
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+}
+
 .dynmap .coord-control {
     color: #000;
 

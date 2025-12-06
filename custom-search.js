@@ -43,6 +43,61 @@
         return nearestStation;
     }
 
+    // 市町村エリアを探す関数
+    function findCityArea(x, z) {
+        if (!window.dynmapmarkersets) {
+            return null;
+        }
+
+        var result = [];
+
+        // citiesエリアをチェック
+        if (window.dynmapmarkersets.cities && window.dynmapmarkersets.cities.areas) {
+            for (var aKey in window.dynmapmarkersets.cities.areas) {
+                var area = window.dynmapmarkersets.cities.areas[aKey];
+                if (area.x && area.z && area.x.length > 0) {
+                    if (isPointInPolygon(x, z, area.x, area.z)) {
+                        result.push(area.label || '名称なし');
+                    }
+                }
+            }
+        }
+
+        // azaエリアをチェック
+        if (window.dynmapmarkersets.aza && window.dynmapmarkersets.aza.areas) {
+            for (var aKey in window.dynmapmarkersets.aza.areas) {
+                var area = window.dynmapmarkersets.aza.areas[aKey];
+                if (area.x && area.z && area.x.length > 0) {
+                    if (isPointInPolygon(x, z, area.x, area.z)) {
+                        result.push(area.label || '名称なし');
+                    }
+                }
+            }
+        }
+
+        if (result.length > 0) {
+            return {
+                label: result.join(' ')  // 市町村と字をスペースで結合
+            };
+        }
+
+        return null;
+    }
+
+    // 点がポリゴン内にあるか判定（Ray Casting Algorithm）
+    function isPointInPolygon(x, z, polyX, polyZ) {
+        var inside = false;
+        for (var i = 0, j = polyX.length - 1; i < polyX.length; j = i++) {
+            var xi = polyX[i], zi = polyZ[i];
+            var xj = polyX[j], zj = polyZ[j];
+
+            var intersect = ((zi > z) !== (zj > z)) &&
+                (x < (xj - xi) * (z - zi) / (zj - zi) + xi);
+            if (intersect) inside = !inside;
+        }
+        return inside;
+    }
+
     // ■ 1. 画面を作る部分
     function injectUI() {
         var style = document.createElement('style');
@@ -128,13 +183,13 @@
                 border-bottom: none;
                 border-radius: 0 0 12px 12px;
             }
-            .result-item:hover { background-color: #e8f4f8; }
+            .result-item:hover { background-color: #e8f3ed; }
             .r-icon { 
                 width: 36px; height: 36px; display: flex; align-items: center; 
-                justify-content: center; border-radius: 50%; background: #e3f2fd;
+                justify-content: center; border-radius: 50%; background: #e8f3ed;
                 margin-right: 12px; flex-shrink: 0;
             }
-            .r-icon i { color: #1976d2; font-size: 16px; }
+            .r-icon i { color: #5b8064; font-size: 16px; }
             .r-info { flex: 1; min-width: 0; }
             .r-title { 
                 font-weight: 600; font-size: 14px; color: #202124; 
@@ -146,13 +201,28 @@
                 overflow: hidden;
             }
             .r-setname { 
-                font-size: 10px; color: #fff; background: #1976d2; 
+                font-size: 10px; color: #fff; background: #5b8064; 
                 padding: 2px 6px; border-radius: 3px; margin-left: 6px; display: inline-block;
+            }
+            /* 広告アイテムを目立たせる */
+            .result-item.ad-item {
+                border: 2px solid #5b8064;
+                background: linear-gradient(135deg, rgba(91, 128, 100, 0.05) 0%, rgba(91, 128, 100, 0.02) 100%);
+            }
+            .result-item.ad-item:hover {
+                background: linear-gradient(135deg, rgba(91, 128, 100, 0.15) 0%, rgba(91, 128, 100, 0.08) 100%);
+                border-color: #4a6b54;
             }
             .r-distance { font-size: 11px; color: #70757a; margin-top: 2px; }
             #close-search { 
                 padding: 5px 10px; color: #70757a; cursor: pointer; font-size: 14px; 
-                transition: color 0.2s;
+                transition: color 0.2s, opacity 0.2s;
+                opacity: 0;
+                pointer-events: none;
+            }
+            #close-search.visible {
+                opacity: 1;
+                pointer-events: auto;
             }
             #close-search:hover { color: #202124; }
             
@@ -226,7 +296,7 @@
                 font-size: 16px; font-weight: 600; color: #202124; 
                 margin-bottom: 6px; display: flex; align-items: center;
             }
-            .detail-title i { margin-right: 8px; color: #1976d2; }
+            .detail-title i { margin-right: 8px; color: #5b8064; }
             .detail-subtitle { font-size: 12px; color: #5f6368; }
             .detail-content {
                 padding: 15px; overflow-y: auto; flex: 1;
@@ -238,6 +308,11 @@
             }
             .detail-section-content { 
                 font-size: 14px; color: #202124; line-height: 1.6;
+            }
+            .coord-value {
+                margin-right: 12px;
+                font-family: monospace;
+                font-size: 14px;
             }
             .detail-actions {
                 padding: 12px 15px; border-top: 1px solid #e0e0e0; 
@@ -264,9 +339,9 @@
                 transition: all 0.2s; text-align: center;
             }
             .detail-btn-primary {
-                background: #1976d2; color: white;
+                background: #5b8064; color: white;
             }
-            .detail-btn-primary:hover { background: #1565c0; }
+            .detail-btn-primary:hover { background: #4a6b54; }
             .detail-btn-secondary {
                 background: #e0e0e0; color: #202124;
             }
@@ -381,7 +456,7 @@
             }
             
             .control-item.selected {
-                background: rgba(25, 118, 210, 0.3);
+                background: rgba(91, 128, 100, 0.3);
             }
             
             .control-item input {
@@ -510,7 +585,7 @@
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;">
                             <path d="M5 12h14M12 5l7 7-7 7"/>
                         </svg>
-                        ここへ移動
+                        フォーカスを合わせる
                     </button>
                     <button class="detail-btn detail-btn-secondary" id="detail-close">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;">
@@ -574,8 +649,20 @@
             }
 
             // オーバーレイセクション
+            html += '<div class="control-section-title">オーバーレイ</div>';
+            
+            // プレイヤー表示の切り替え
+            var playersVisible = true;
+            if (window.dynmap && window.dynmap.players) {
+                playersVisible = window.dynmap.options.showplayermarkers !== false;
+            }
+            html += '<div class="control-item overlay-item" data-type="players">';
+            html += '<input type="checkbox" ' + (playersVisible ? 'checked' : '') + '>';
+            html += 'プレイヤー';
+            html += '</div>';
+            
+            // マーカーセット
             if (window.dynmapmarkersets && Object.keys(window.dynmapmarkersets).length > 0) {
-                html += '<div class="control-section-title">オーバーレイ</div>';
                 for (var setKey in window.dynmapmarkersets) {
                     var set = window.dynmapmarkersets[setKey];
                     var isVisible = !set.hide;
@@ -606,15 +693,93 @@
             panel.querySelectorAll('.overlay-item').forEach(function (item) {
                 item.onclick = function (e) {
                     e.stopPropagation();
-                    var setKey = this.getAttribute('data-set');
                     var checkbox = this.querySelector('input');
                     checkbox.checked = !checkbox.checked;
+                    
+                    // プレイヤー表示の切り替え
+                    if (this.getAttribute('data-type') === 'players') {
+                        if (window.dynmap) {
+                            var isChecked = checkbox.checked;
+                            window.dynmap.options.showplayermarkers = isChecked;
+                            
+                            if (!isChecked) {
+                                // プレイヤー非表示: addPlayer関数をオーバーライド
+                                if (!window.dynmap._originalAddPlayer) {
+                                    window.dynmap._originalAddPlayer = window.dynmap.addPlayer;
+                                }
+                                
+                                // プレイヤー追加を無効化
+                                window.dynmap.addPlayer = function(update) {
+                                    // プレイヤーデータは保持するが、マーカーは追加しない
+                                    var player = this.players[update.account] = {
+                                        name: update.name,
+                                        location: new Location(this.worlds[update.world], parseFloat(update.x), parseFloat(update.y), parseFloat(update.z)),
+                                        health: update.health,
+                                        armor: update.armor,
+                                        account: update.account,
+                                        sort: update.sort
+                                    };
+                                    // イベントは発火させる
+                                    $(this).trigger('playeradded', [player]);
+                                    // メニューアイテムやマーカーは追加しない
+                                };
+                                
+                                // 既存のプレイヤーマーカーとメニューアイテムを削除
+                                if (window.dynmap.players) {
+                                    for (var account in window.dynmap.players) {
+                                        var player = window.dynmap.players[account];
+                                        if (player.menuitem) {
+                                            player.menuitem.remove();
+                                            delete player.menuitem;
+                                        }
+                                        if (player.marker && window.dynmap.map) {
+                                            window.dynmap.map.removeLayer(player.marker);
+                                            delete player.marker;
+                                        }
+                                    }
+                                }
+                            } else {
+                                // プレイヤー表示: 元のaddPlayer関数を復元
+                                if (window.dynmap._originalAddPlayer) {
+                                    window.dynmap.addPlayer = window.dynmap._originalAddPlayer;
+                                    delete window.dynmap._originalAddPlayer;
+                                }
+                                
+                                // 既存のプレイヤーを再追加
+                                if (window.dynmap.players) {
+                                    for (var account in window.dynmap.players) {
+                                        var player = window.dynmap.players[account];
+                                        // プレイヤーデータを使って再追加
+                                        window.dynmap.addPlayer({
+                                            account: player.account,
+                                            name: player.name,
+                                            world: player.location.world.name,
+                                            x: player.location.x,
+                                            y: player.location.y,
+                                            z: player.location.z,
+                                            health: player.health,
+                                            armor: player.armor,
+                                            sort: player.sort
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                        return;
+                    }
+                    
                     // マーカーセットの表示/非表示を切り替え
+                    var setKey = this.getAttribute('data-set');
                     if (window.dynmapmarkersets && window.dynmapmarkersets[setKey]) {
-                        window.dynmapmarkersets[setKey].hide = !checkbox.checked;
-                        // マーカーレイヤーの表示更新
-                        if (window.dynmap && window.dynmap.map) {
-                            $(window.dynmap).trigger('markersupdated', [window.dynmapmarkersets]);
+                        var set = window.dynmapmarkersets[setKey];
+                        set.hide = !checkbox.checked;
+                        // layergroupの追加/削除で表示を切り替え
+                        if (window.dynmap && window.dynmap.map && set.layergroup) {
+                            if (checkbox.checked) {
+                                window.dynmap.map.addLayer(set.layergroup);
+                            } else {
+                                window.dynmap.map.removeLayer(set.layergroup);
+                            }
                         }
                     }
                 };
@@ -735,14 +900,36 @@
         var searchInput = document.getElementById('search-input');
         var searchOptions = document.getElementById('search-options');
         var includeProtectionCheckbox = document.getElementById('include-protection');
+        var closeSearchBtn = document.getElementById('close-search');
+        var isComposing = false;  // IME変換中かどうかのフラグ
+
+        // IME変換中の入力にも対応
+        searchInput.addEventListener('compositionstart', function () {
+            isComposing = true;
+        });
+        searchInput.addEventListener('compositionupdate', function (e) {
+            // 変換中のひらがなでも検索を実行
+            var fakeEvent = { target: { value: e.data || e.target.value } };
+            performHybridSearch(fakeEvent);
+        });
+        searchInput.addEventListener('compositionend', function (e) {
+            isComposing = false;
+            performHybridSearch(e);
+        });
 
         searchInput.addEventListener('input', function (e) {
-            performHybridSearch(e);
-            // 検索オプションの表示制御
+            // ✕ボタンの表示制御
             if (e.target.value.length > 0) {
+                closeSearchBtn.classList.add('visible');
                 searchOptions.style.display = 'block';
             } else {
+                closeSearchBtn.classList.remove('visible');
                 searchOptions.style.display = 'none';
+            }
+            
+            // IME変換中でなければ検索実行
+            if (!isComposing) {
+                performHybridSearch(e);
             }
         });
         searchInput.addEventListener('keyup', function (e) {
@@ -755,6 +942,7 @@
             if (this.value.length > 0) {
                 document.getElementById('search-results').classList.add('active');
                 searchOptions.style.display = 'block';
+                closeSearchBtn.classList.add('visible');
             }
         });
 
@@ -766,9 +954,11 @@
         });
 
         document.getElementById('close-search').addEventListener('click', function () {
-            document.getElementById('search-input').value = '';
+            var searchInput = document.getElementById('search-input');
+            searchInput.value = '';
             document.getElementById('search-results').classList.remove('active');
             searchOptions.style.display = 'none';
+            this.classList.remove('visible');  // ✕ボタンを非表示
             closeDetailPanel();
         });
         document.getElementById('detail-close').addEventListener('click', closeDetailPanel);
@@ -792,6 +982,59 @@
                 }
             });
         }
+    }
+
+    // エリアの中心座標を計算する関数
+    function calculateAreaCenter(area) {
+        if (!area.x || !area.z || area.x.length === 0) {
+            return null;
+        }
+        
+        var sumX = 0, sumZ = 0;
+        for (var i = 0; i < area.x.length; i++) {
+            sumX += area.x[i];
+            sumZ += area.z[i];
+        }
+        
+        return {
+            x: sumX / area.x.length,
+            z: sumZ / area.z.length,
+            y: area.ytop || area.ybottom || 64
+        };
+    }
+
+    // カテゴリーの優先順位を返す関数
+    function getCategoryPriority(setKey, setName, label) {
+        // 広告
+        if (setKey === 'ads' || setKey.includes('ad') || setName.includes('広告')) {
+            return 1;
+        }
+        // 市町村
+        if (setKey === 'cities' || setKey.includes('cities') || setName.includes('市町村')) {
+            return 2;
+        }
+        // 字
+        if (setKey === 'aza' || setKey.includes('aza') || setName.includes('字')) {
+            return 3;
+        }
+        // 住宅街
+        if (setKey.includes('jyuutaku') || setName.includes('住宅') || label.includes('住宅')) {
+            return 4;
+        }
+        // 施設
+        if (setKey.includes('shisetsu') || setName.includes('施設') || setKey === 'seiti' || setName.includes('整地')) {
+            return 5;
+        }
+        // 商業施設
+        if (setKey.includes('shougyo') || setName.includes('商業') || setName.includes('店')) {
+            return 6;
+        }
+        // 領域保護
+        if (setKey.includes('protection') || setName.includes('領域保護') || setKey.includes('領域保護')) {
+            return 7;
+        }
+        // その他
+        return 8;
     }
 
     // ■ 2. 強力な検索ロジック (dynmapmarkersetsから直接データ取得)
@@ -871,34 +1114,53 @@
             }
         }
 
+        // カテゴリー順にソート
+        hits.sort(function (a, b) {
+            var priorityA = getCategoryPriority(a.setKey, a.setName, a.label);
+            var priorityB = getCategoryPriority(b.setKey, b.setName, b.label);
+            
+            if (priorityA !== priorityB) {
+                return priorityA - priorityB;
+            }
+            
+            // 同じカテゴリー内では名前順
+            return a.label.localeCompare(b.label, 'ja');
+        });
+
         // 結果表示
         if (hits.length > 0) {
             resultsBox.classList.add('active');
             hits.forEach(function (item) {
                 var div = document.createElement('div');
                 div.className = 'result-item';
+                
+                // 広告の場合は特別なクラスを追加
+                if (item.setKey === 'ads' || item.setId === 'ads') {
+                    div.className += ' ad-item';
+                }
 
                 // アイコン表示の準備
                 var iconHtml = '';
                 if (item.type === 'marker') {
                     // マーカーの場合はSVGアイコンを使用
                     var setId = item.setId || 'default';
+                    var iconSize = (setId === 'ads') ? 36 : 20; // adsは大きめに
                     if (window.createMarkerSVGIcon) {
                         var iconUrl = window.createMarkerSVGIcon(setId, 20);
-                        iconHtml = '<img src="' + iconUrl + '" style="width: 20px; height: 20px;">';
+                        iconHtml = '<img src="' + iconUrl + '" style="width: ' + iconSize + 'px; height: ' + iconSize + 'px;">';
                     } else {
                         iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#E74C3C"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>';
                     }
                 } else {
                     // エリア、ライン、サークルの場合もSVG
                     if (item.type === 'area') {
-                        iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1976d2" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>';
+                        iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b8064" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>';
                     } else if (item.type === 'line') {
-                        iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1976d2" stroke-width="2"><path d="M3 12h18M12 3l9 9-9 9"/></svg>';
+                        iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b8064" stroke-width="2"><path d="M3 12h18M12 3l9 9-9 9"/></svg>';
                     } else if (item.type === 'circle') {
-                        iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1976d2" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>';
+                        iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b8064" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>';
                     } else {
-                        iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#1976d2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>';
+                        iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#5b8064"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>';
                     }
                 }
 
@@ -940,6 +1202,11 @@
 
     // ■ 3. 詳細パネル表示
     function showDetailPanel(item) {
+        // citiesとazaエリアの詳細は表示しない
+        if (item.setId === 'cities' || item.setKey === 'cities' || item.setId === 'aza' || item.setKey === 'aza') {
+            return;
+        }
+
         selectedMarker = item;
         var panel = document.getElementById('detail-panel');
         if (!panel) {
@@ -950,21 +1217,23 @@
         var iconHtml = '';
         if (item.type === 'marker') {
             var setId = item.setId || 'default';
+            var iconSize = (setId === 'ads') ? 36 : 20; // adsは大きめに
             if (window.createMarkerSVGIcon) {
-                var iconUrl = window.createMarkerSVGIcon(setId, 20);
-                iconHtml = '<img src="' + iconUrl + '" style="width: 20px; height: 20px; vertical-align: middle; margin-right: 8px;">';
+                // setIdを使ってアイコンを生成
+                var iconUrl = window.createMarkerSVGIcon(setId, (setId === 'ads') ? 28 : 20);
+                iconHtml = '<img src="' + iconUrl + '" style="width: ' + iconSize + 'px; height: ' + iconSize + 'px; vertical-align: middle; margin-right: 8px;">';
             } else {
                 iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#E74C3C" style="vertical-align: middle; margin-right: 8px;"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>';
             }
         } else {
             if (item.type === 'area') {
-                iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1976d2" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>';
+                iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b8064" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>';
             } else if (item.type === 'line') {
-                iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1976d2" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><path d="M3 12h18M12 3l9 9-9 9"/></svg>';
+                iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b8064" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><path d="M3 12h18M12 3l9 9-9 9"/></svg>';
             } else if (item.type === 'circle') {
-                iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1976d2" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><circle cx="12" cy="12" r="9"/></svg>';
+                iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b8064" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><circle cx="12" cy="12" r="9"/></svg>';
             } else {
-                iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#1976d2" style="vertical-align: middle; margin-right: 8px;"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>';
+                iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#5b8064" style="vertical-align: middle; margin-right: 8px;"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>';
             }
         }
 
@@ -998,10 +1267,20 @@
             content += '<div class="detail-section">' +
                 '<div class="detail-section-title">座標</div>' +
                 '<div class="detail-section-content">' +
-                '<span class="coord-info">X: ' + Math.round(x) + '</span>' +
-                '<span class="coord-info">Y: ' + Math.round(y) + '</span>' +
-                '<span class="coord-info">Z: ' + Math.round(z) + '</span>' +
+                '<span style="margin-right: 12px;">X: ' + Math.round(x) + '</span>' +
+                '<span style="margin-right: 12px;">Y: ' + Math.round(y) + '</span>' +
+                '<span>Z: ' + Math.round(z) + '</span>' +
                 '</div></div>';
+
+            // 住所欄を追加（市町村エリアに所属しているかチェック）
+            var cityArea = findCityArea(x, z);
+            if (cityArea) {
+                content += '<div class="detail-section">' +
+                    '<div class="detail-section-title">住所</div>' +
+                    '<div class="detail-section-content">' +
+                    '<strong>' + cityArea.label + '</strong>' +
+                    '</div></div>';
+            }
 
             // 駅以外の場合は最寄り駅を表示
             var isStation = (item.setKey === 'station' || item.setKey === 'seiti' ||
@@ -1165,7 +1444,22 @@
 
         if (target.x !== undefined) {
             var x, y, z;
-            if (target.x.length) {
+            
+            // 市町村・字エリアの場合は中心座標を計算
+            if (item.type === 'area' && (item.setKey === 'cities' || item.setKey === 'aza')) {
+                var center = calculateAreaCenter(target);
+                if (center) {
+                    x = center.x;
+                    y = center.y;
+                    z = center.z;
+                } else {
+                    // フォールバック: 最初の頂点
+                    x = target.x[0];
+                    z = target.z[0];
+                    y = target.ytop || target.ybottom || 64;
+                }
+            } else if (target.x.length) {
+                // その他のエリアは最初の頂点
                 x = target.x[0];
                 z = target.z[0];
                 y = target.y ? target.y[0] : (target.ytop || target.ybottom || 64);
