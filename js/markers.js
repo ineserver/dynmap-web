@@ -146,8 +146,7 @@ componentconstructors['markers'] = function (dynmap, configuration) {
 				'</svg>';
 		} else if (setId === 'ads') {
 			// 広告 - 白縁+オレンジの四角+白丸(大きめ)
-			var rectSize = size * 1.8; // 1.8倍のサイズ
-			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + rectSize + '" height="' + rectSize + '" viewBox="0 0 16 16">' +
+			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 16 16">' +
 				'<rect x="2" y="2" width="12" height="12" rx="2" fill="#FF9800" stroke="#FFFFFF" stroke-width="2"/>' +
 				'<circle cx="8" cy="8" r="3" fill="#FFFFFF"/>' +
 				'</svg>';
@@ -188,7 +187,7 @@ componentconstructors['markers'] = function (dynmap, configuration) {
 				// 広告マーカーのアイコンサイズを大きくする
 				var isAd = set.id === 'ads';
 				if (isAd) {
-					iconSize = 18; // 広告は18pxに
+					iconSize = 12;
 				}
 				var iconUrl = createSVGIcon(set.id, iconSize);
 
@@ -196,8 +195,8 @@ componentconstructors['markers'] = function (dynmap, configuration) {
 				// 広告の場合は明示的にサイズを設定
 				if (isAd) {
 					imgElement.css({
-						'width': '18px',
-						'height': '18px',
+						'width': '12px',
+						'height': '12px',
 						'display': 'inline-block',
 						'vertical-align': 'middle'
 					});
@@ -280,7 +279,7 @@ componentconstructors['markers'] = function (dynmap, configuration) {
 				// 広告マーカーのアイコンサイズを大きくする
 				var isAd = set.id === 'ads';
 				if (isAd) {
-					iconSize = 18; // 広告は18pxに
+					iconSize = 16;
 				}
 				var iconUrl = createSVGIcon(set.id, iconSize);
 				var imgElement = marker.our_layer.getElement()?.querySelector('img');
@@ -288,8 +287,8 @@ componentconstructors['markers'] = function (dynmap, configuration) {
 					imgElement.src = iconUrl;
 					// 広告の場合は明示的にサイズを設定
 					if (isAd) {
-						imgElement.style.width = '18px';
-						imgElement.style.height = '18px';
+						imgElement.style.width = '16px';
+						imgElement.style.height = '16px';
 						imgElement.style.display = 'inline-block';
 						imgElement.style.verticalAlign = 'middle';
 					}
@@ -301,13 +300,13 @@ componentconstructors['markers'] = function (dynmap, configuration) {
 		if (set && set.id === 'cities' && marker && marker.label_marker) {
 			// ズームレベル0～2: 完全に表示 (opacity: 1.0)
 			// ズームレベル3～5: 徐々に透明化
-			// ズームレベル6: 完全に透明 (opacity: 0)
+			// ズームレベル7: 完全に透明 (opacity: 0)
 			var opacity = 1.0;
-			if (mapzoom >= 6) {
+			if (mapzoom >= 5) {
 				opacity = 0;
-			} else if (mapzoom >= 3) {
-				// ズームレベル3～5で線形に減少
-				opacity = 1.0 - ((mapzoom - 2) / 4);
+			} else if (mapzoom >= 1) {
+				// ズームレベル2～6で線形に減少
+				opacity = 1.0 - ((mapzoom - 1) / 5);
 			}
 
 			var labelElement = marker.label_marker.getElement();
@@ -345,7 +344,7 @@ componentconstructors['markers'] = function (dynmap, configuration) {
 		// citiesエリアの場合は白点線スタイルを適用
 		if (set.id === 'cities') {
 			style.color = '#FFFFFF';
-			style.opacity = 1.0;
+			style.opacity = 0.5;
 			style.weight = 2;
 			style.dashArray = '5, 10'; // 点線パターン
 		}

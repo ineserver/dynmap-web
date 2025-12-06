@@ -212,7 +212,7 @@ img {
         margin-right: 0px;
     }
 
-    .dynmap .sidebar < .hitbar:hover {
+    .dynmap .sidebar .hitbar:hover {
         margin-right: 0px;
     }
 
@@ -437,7 +437,6 @@ img {
 .dynmap .playerlist .player {
 
     display: inline-block;
-    float: left;
     width: 100%;
 
     padding: 4px 0;
@@ -959,8 +958,8 @@ img {
 }
 
 .dynmap .mapMarker .markerName16x16 {
-    top: -12px;
-    left: 8px;
+    top: -9.5px;
+    left: 5px;
 }
 
 .dynmap .mapMarker .markerName8x8 {
@@ -1040,12 +1039,12 @@ img {
 /* 広告マーカーは白+黒縁取り */
 .dynmap .mapMarker .markerName_ads {
     color: #FFFFFF !important;
-    font-size: 18px !important;
+    font-size: 12px !important;
     font-weight: bold !important;
-    line-height: 18px !important;
+    line-height: 12px !important;
     vertical-align: middle !important;
     display: inline-block !important;
-    margin-left: 4px !important;
+    margin-left: 1px !important;
     text-shadow:
         -1px -1px 0 #000,
         1px -1px 0 #000,
@@ -1095,8 +1094,6 @@ img {
 .dynmap .coord-control-noy {
     width: 60px;
 }
-
-.dynmap .coord-control .coord-control-label {}
 
 .dynmap .coord-control .coord-control-value {
     font-weight: bold;
