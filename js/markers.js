@@ -88,14 +88,14 @@ componentconstructors['markers'] = function (dynmap, configuration) {
 			});
 
 			$(dynmap).trigger('markersupdated', [dynmapmarkersets]);
-			
+
 			// マップのズームイベントを設定してcitiesラベルの表示を更新
 			if (!dynmap._citiesZoomListenerAdded) {
 				dynmap._citiesZoomListenerAdded = true;
-				dynmap.map.on('zoomend', function() {
+				dynmap.map.on('zoomend', function () {
 					var zoom = dynmap.map.getZoom();
 					if (dynmapmarkersets.cities && dynmapmarkersets.cities.areas) {
-						$.each(dynmapmarkersets.cities.areas, function(aname, area) {
+						$.each(dynmapmarkersets.cities.areas, function (aname, area) {
 							updateMarker(dynmapmarkersets.cities, area, zoom);
 						});
 					}
@@ -162,8 +162,74 @@ componentconstructors['markers'] = function (dynmap, configuration) {
 		return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
 	}
 
+
 	// グローバルに公開
 	window.createMarkerSVGIcon = createSVGIcon;
+
+	// 広告のdescから情報を抽出するヘルパー関数
+	function parseAdDescription(desc) {
+		if (!desc) return null;
+
+		var result = {
+			shopName: '',
+			shopDescription: '',
+			shopOwner: '',
+			shopPr: ''
+		};
+
+		// DOMパーサーを使用してHTMLを解析
+		var tempDiv = document.createElement('div');
+		tempDiv.innerHTML = desc;
+
+		// クラス名がある場合はクラス名で検索
+		var nameEl = tempDiv.querySelector('.shop-name');
+		var descEl = tempDiv.querySelector('.shop-description');
+		var ownerEl = tempDiv.querySelector('.shop-owner');
+		var prEl = tempDiv.querySelector('.shop-pr');
+
+		if (nameEl || descEl || ownerEl || prEl) {
+			// クラス名がある場合
+			if (nameEl) result.shopName = nameEl.textContent.trim();
+			if (descEl) result.shopDescription = descEl.textContent.trim();
+			if (ownerEl) result.shopOwner = ownerEl.textContent.trim();
+			if (prEl) result.shopPr = prEl.textContent.trim();
+		} else {
+			// クラス名がない場合は、div要素の順序でパース
+			var children = [];
+			var rootDiv = tempDiv.querySelector('div');
+			if (rootDiv && rootDiv.querySelectorAll(':scope > div').length > 0) {
+				children = rootDiv.querySelectorAll(':scope > div');
+			} else {
+				children = tempDiv.querySelectorAll(':scope > div');
+			}
+
+			if (children.length >= 4) {
+				result.shopName = children[0].textContent.trim();
+				result.shopDescription = children[1].textContent.trim();
+				result.shopOwner = children[2].textContent.trim();
+				result.shopPr = children[3].textContent.trim();
+			} else if (children.length === 3) {
+				// commercial対応: 店舗名, 説明, オーナー
+				result.shopName = children[0].textContent.trim();
+				result.shopDescription = children[1].textContent.trim();
+				result.shopOwner = children[2].textContent.trim();
+			} else if (children.length >= 2) {
+				// 最低限: 店舗名, PR (または最後の要素)
+				result.shopName = children[0].textContent.trim();
+				result.shopPr = children[children.length - 1].textContent.trim();
+			}
+		}
+
+		// 少なくとも店舗名かPR文か説明があれば有効とみなす
+		if (result.shopName || result.shopPr || result.shopDescription) {
+			return result;
+		}
+
+		return null;
+	}
+
+	// グローバルに公開（custom-search.jsから利用）
+	window.parseAdDescription = parseAdDescription;
 
 	function createMarker(set, marker, ts) {
 
@@ -205,12 +271,45 @@ componentconstructors['markers'] = function (dynmap, configuration) {
 					.addClass('Marker')
 					.addClass('mapMarker')
 					.append(imgElement);
-				if (marker.label != "")
+
+				// 広告マーカーの場合は店舗名とPR文を2行で表示
+				if (isAd && marker.desc) {
+					var adInfo = parseAdDescription(marker.desc);
+					if (adInfo) {
+						// ラベルコンテナを作成
+						var labelContainer = $('<div/>')
+							.addClass('markerName-show markerName_ads_container');
+
+						// 店舗名を表示（上の行）
+						if (adInfo.shopName) {
+							labelContainer.append($('<span/>')
+								.addClass('markerName_ads_name')
+								.text(adInfo.shopName));
+						}
+
+						// PR文を表示（下の行）
+						if (adInfo.shopPr) {
+							labelContainer.append($('<span/>')
+								.addClass('markerName_ads_pr')
+								.text(adInfo.shopPr));
+						}
+
+						$(div).append(labelContainer);
+					} else if (marker.label != "") {
+						// パースできなかった場合はラベルを表示
+						$(div).append($('<span/>')
+							.addClass(set.showlabels ? 'markerName-show' : 'markerName')
+							.addClass('markerName_' + set.id)
+							.addClass('markerName' + marker.dim)
+							.append(marker.label));
+					}
+				} else if (marker.label != "") {
 					$(div).append($('<span/>')
 						.addClass(set.showlabels ? 'markerName-show' : 'markerName')
 						.addClass('markerName_' + set.id)
 						.addClass('markerName' + marker.dim)
 						.append(marker.label));
+				}
 
 				// DOMレベルでもクリックイベントを設定
 				$(div).css('cursor', 'pointer').on('click', function (e) {
@@ -403,14 +502,14 @@ componentconstructors['markers'] = function (dynmap, configuration) {
 					var div = document.createElement('div');
 					div.className = 'Marker mapMarker';
 					div.style.zIndex = (set.id === 'aza') ? '9000' : '10000';
-					
+
 					var label = document.createElement('span');
 					label.className = 'markerName-show areaName_' + set.id;
 					label.textContent = area.label;
 					label.style.fontWeight = 'bold';
 					label.style.whiteSpace = 'nowrap';
 					label.style.pointerEvents = 'none';
-					
+
 					// カテゴリ別にスタイルを設定
 					if (set.id === 'aza') {
 						label.style.fontSize = '18px';
@@ -422,7 +521,7 @@ componentconstructors['markers'] = function (dynmap, configuration) {
 						label.style.color = '#FFFFFF';
 						label.style.textShadow = '-2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 -2px 0 #000, 0 2px 0 #000, -2px 0 0 #000, 2px 0 0 #000';
 					}
-					
+
 					div.appendChild(label);
 					return div;
 				}

@@ -325,22 +325,30 @@ DynMap.prototype = {
 					'&zoom=' + Math.round(map.getZoom()) +
 					'&x=' + currentClickX + '&y=64&z=' + currentClickZ;
 
-				navigator.clipboard.writeText(shareUrl);
-
-				// Show toast notification
-				var toast = document.createElement('div');
-				toast.style.cssText = "position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: 12px 24px; border-radius: 8px; z-index: 10001; font-family: 'Noto Sans JP', sans-serif;";
-				toast.textContent = 'URLをコピーしました';
-				document.body.appendChild(toast);
-				setTimeout(function () { toast.remove(); }, 2000);
+				if (navigator.clipboard) {
+					navigator.clipboard.writeText(shareUrl).then(function () {
+						if (window.showToast) {
+							window.showToast('URLをコピーしました');
+						} else {
+							alert('URLをコピーしました');
+						}
+					});
+				} else {
+					alert("クリップボードへのアクセスが許可されていません");
+				}
 			};
 
 			document.getElementById('menu-copy').onclick = function () {
-				navigator.clipboard.writeText(currentClickX + ', ' + currentClickZ);
-				this.innerHTML = svgCheck + 'コピーしました！';
-				setTimeout(function () {
-					coordPopup.style.display = 'none';
-				}, 1000);
+				if (navigator.clipboard) {
+					navigator.clipboard.writeText(currentClickX + ' ' + currentClickZ).then(function () {
+						coordPopup.style.display = 'none';
+						if (window.showToast) {
+							window.showToast('座標をコピーしました');
+						} else {
+							alert('座標をコピーしました');
+						}
+					});
+				}
 			};
 		});
 

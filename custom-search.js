@@ -100,458 +100,8 @@
 
     // ■ 1. 画面を作る部分
     function injectUI() {
-        var style = document.createElement('style');
-        style.innerHTML = `
-            /* Noto Sans JP フォント読み込み */
-            @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;600&display=swap');
-            
-            /* Leafletのポップアップを完全に無効化 */
-            .leaflet-popup {
-                display: none !important;
-            }
-            .leaflet-popup-pane {
-                display: none !important;
-            }
-            
-            #custom-sidebar {
-                position: absolute; top: 10px; left: 10px; width: 360px; max-height: 85vh;
-                background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-                z-index: 9999; display: flex; flex-direction: column; font-family: 'Noto Sans JP', sans-serif;
-                transition: all 0.3s ease;
-            }
-            
-            /* スマホ対応 - 検索窓と検索結果は上のまま */
-            @media (max-width: 768px) {
-                #custom-sidebar {
-                    left: 10px; right: 10px; width: auto; max-height: 70vh;
-                }
-                #custom-sidebar .search-container img {
-                    width: 28px !important;
-                    height: 28px !important;
-                    margin-right: 8px !important;
-                }
-                #custom-sidebar .search-container {
-                    padding: 10px 12px !important;
-                }
-                #close-search {
-                    position: absolute !important;
-                    right: 12px !important;
-                    top: 50% !important;
-                    transform: translateY(-50%) !important;
-                }
-            }
-            
-            .search-container { 
-                padding: 12px 15px;
-                display: flex; align-items: center; background: #f8f9fa; 
-                border-radius: 12px 12px 0 0;
-                position: relative;
-            }
-            
-            /* 検索結果がない時は検索窓の角丸を完全に */
-            #custom-sidebar:has(#search-results:not(.active)) .search-container {
-                border-radius: 12px;
-            }
-            
-            #search-input { 
-                flex: 1; border: none; font-size: 15px; outline: none; 
-                background: transparent; color: #333; font-family: 'Noto Sans JP', sans-serif;
-                padding-right: 30px;
-            }
-            #search-input::placeholder { color: #999; font-family: 'Noto Sans JP', sans-serif; }
-            
-            /* 検索結果パネル - 検索窓の下に表示 */
-            #search-results { 
-                overflow-y: auto; background: #fff; display: none; max-height: 50vh;
-                border-radius: 0 0 12px 12px;
-            }
-            #search-results.active { 
-                display: block;
-            }
-            
-            /* 検索窓の下部の境界線を検索結果がある時だけ表示 */
-            #custom-sidebar:has(#search-results.active) .search-container {
-                border-bottom: 1px solid #e0e0e0;
-            }
-            
-            .result-item { 
-                padding: 12px 15px; border-bottom: 1px solid #f0f0f0; 
-                cursor: pointer; display: flex; align-items: center; 
-                transition: background 0.2s;
-            }
-            .result-item:last-child {
-                border-bottom: none;
-                border-radius: 0 0 12px 12px;
-            }
-            .result-item:hover { background-color: #e8f3ed; }
-            .r-icon { 
-                width: 36px; height: 36px; display: flex; align-items: center; 
-                justify-content: center; border-radius: 50%; background: #e8f3ed;
-                margin-right: 12px; flex-shrink: 0;
-            }
-            .r-icon i { color: #5b8064; font-size: 16px; }
-            .r-info { flex: 1; min-width: 0; }
-            .r-title { 
-                font-weight: 600; font-size: 14px; color: #202124; 
-                margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-            }
-            .r-desc { 
-                font-size: 12px; color: #5f6368; margin-top: 2px; 
-                display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; 
-                overflow: hidden;
-            }
-            .r-setname { 
-                font-size: 10px; color: #fff; background: #5b8064; 
-                padding: 2px 6px; border-radius: 3px; margin-left: 6px; display: inline-block;
-            }
-            /* 広告アイテムを目立たせる */
-            .result-item.ad-item {
-                border: 2px solid #5b8064;
-                background: linear-gradient(135deg, rgba(91, 128, 100, 0.05) 0%, rgba(91, 128, 100, 0.02) 100%);
-            }
-            .result-item.ad-item:hover {
-                background: linear-gradient(135deg, rgba(91, 128, 100, 0.15) 0%, rgba(91, 128, 100, 0.08) 100%);
-                border-color: #4a6b54;
-            }
-            .r-distance { font-size: 11px; color: #70757a; margin-top: 2px; }
-            #close-search { 
-                padding: 5px 10px; color: #70757a; cursor: pointer; font-size: 14px; 
-                transition: color 0.2s, opacity 0.2s;
-                opacity: 0;
-                pointer-events: none;
-            }
-            #close-search.visible {
-                opacity: 1;
-                pointer-events: auto;
-            }
-            #close-search:hover { color: #202124; }
-            
-            /* 詳細パネル */
-            #detail-panel {
-                display: none; flex-direction: column; background: white; 
-                max-height: 60vh;
-                border-top: 1px solid #e0e0e0;
-            }
-            
-            #detail-panel.active { display: flex; }
-            
-            /* スマホでは詳細パネルだけを下から表示 */
-            @media (max-width: 768px) {
-                #detail-panel {
-                    position: fixed;
-                    top: auto; bottom: 0; left: 0; right: 0;
-                    width: auto; max-height: 70vh;
-                    border-radius: 16px 16px 0 0;
-                    box-shadow: 0 -4px 20px rgba(0,0,0,0.2);
-                    border-top: none;
-                    z-index: 10000;
-                    transition: transform 0.3s ease;
-                    transform: translateY(calc(100% - 100px));
-                }
-                
-                #detail-panel.expanded {
-                    transform: translateY(0);
-                }
-                
-                /* スワイプハンドル */
-                #detail-panel .detail-header::before {
-                    content: '';
-                    display: block;
-                    width: 40px;
-                    height: 4px;
-                    background: #ccc;
-                    border-radius: 2px;
-                    margin: 0 auto 10px auto;
-                }
-                
-                /* ヘッダーをタップ/スワイプ可能に */
-                #detail-panel .detail-header {
-                    cursor: grab;
-                    user-select: none;
-                    touch-action: none;
-                }
-                
-                /* 左サイドズームエリア */
-                #left-zoom-area {
-                    position: fixed;
-                    left: 0;
-                    top: 80px;
-                    bottom: 80px;
-                    width: 50px;
-                    z-index: 999;
-                    touch-action: none;
-                }
-            }
-            
-            .detail-header {
-                padding: 15px; border-bottom: 1px solid #e0e0e0; background: #fafafa;
-            }
-            
-            @media (max-width: 768px) {
-                .detail-header {
-                    border-radius: 16px 16px 0 0;
-                }
-            }
-            .detail-title { 
-                font-size: 16px; font-weight: 600; color: #202124; 
-                margin-bottom: 6px; display: flex; align-items: center;
-            }
-            .detail-title i { margin-right: 8px; color: #5b8064; }
-            .detail-subtitle { font-size: 12px; color: #5f6368; }
-            .detail-content {
-                padding: 15px; overflow-y: auto; flex: 1;
-            }
-            .detail-section { margin-bottom: 16px; }
-            .detail-section-title { 
-                font-size: 12px; font-weight: 600; color: #70757a; 
-                text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.5px;
-            }
-            .detail-section-content { 
-                font-size: 14px; color: #202124; line-height: 1.6;
-            }
-            .coord-value {
-                margin-right: 12px;
-                font-family: monospace;
-                font-size: 14px;
-            }
-            .detail-actions {
-                padding: 12px 15px; border-top: 1px solid #e0e0e0; 
-                display: flex; gap: 8px; background: #fafafa;
-            }
-            
-            /* PC版では詳細パネルの最下部を角丸に */
-            @media (min-width: 769px) {
-                .detail-actions {
-                    border-radius: 0 0 12px 12px;
-                }
-            }
-            
-            /* スマホでボタンを縦並びに */
-            @media (max-width: 480px) {
-                .detail-actions {
-                    flex-direction: column;
-                }
-            }
-            
-            .detail-btn {
-                flex: 1; padding: 8px; border: none; border-radius: 6px; 
-                font-size: 13px; font-weight: 600; cursor: pointer; 
-                transition: all 0.2s; text-align: center;
-            }
-            .detail-btn-primary {
-                background: #5b8064; color: white;
-            }
-            .detail-btn-primary:hover { background: #4a6b54; }
-            .detail-btn-secondary {
-                background: #e0e0e0; color: #202124;
-            }
-            .detail-btn-secondary:hover { background: #d0d0d0; }
-            .coord-info {
-                display: inline-block; background: #e8f4f8; padding: 4px 8px; 
-                border-radius: 4px; font-family: monospace; font-size: 12px;
-                margin-right: 8px; margin-top: 4px;
-            }
-            
-            /* 静的コンパスを非表示 */
-            .compass,
-            .compass_NE,
-            .compass_SE,
-            .compass_NW,
-            .compass_SW,
-            .compass_N,
-            .compass_E,
-            .compass_W,
-            .compass_S,
-            .compass_flat,
-            .mobilecompass {
-                display: none !important;
-            }
-            
-            /* デフォルトのLeafletレイヤーコントロールを非表示 */
-            .leaflet-control-layers,
-            .leaflet-top .leaflet-control-layers,
-            .leaflet-right .leaflet-control-layers,
-            .leaflet-top.leaflet-right .leaflet-control-layers,
-            .leaflet-control-layers-list,
-            .leaflet-control-layers-toggle,
-            /* サイドバー全体を非表示（MapTypes + Players） */
-            .worldlist,
-            .maplist,
-            .maptype,
-            .playerlist,
-            .sidebar,
-            .dynmap .sidebar,
-            .panel,
-            .hitbar,
-            .pinbar,
-            .listsection,
-            .section:has(.worldlist),
-            .section:has(.playerlist) {
-                display: none !important;
-                visibility: hidden !important;
-                opacity: 0 !important;
-            }
-            
-            /* カスタム統合コントロール（マップ + レイヤー） */
-            #unified-control {
-                position: fixed;
-                bottom: 50px;
-                left: 10px;
-                z-index: 1001;
-            }
-            
-            #unified-control-btn {
-                width: 44px;
-                height: 44px;
-                background: rgba(0, 0, 0, 0.6);
-                border: none;
-                border-radius: 6px;
-                cursor: pointer;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-            }
-            
-            #unified-control-btn:hover {
-                background: rgba(0, 0, 0, 0.8);
-            }
-            
-            #unified-control-panel {
-                display: none;
-                position: absolute;
-                bottom: 50px;
-                left: 0;
-                background: rgba(0, 0, 0, 0.85);
-                border-radius: 8px;
-                min-width: 200px;
-                max-height: 400px;
-                overflow-y: auto;
-                padding: 8px 0;
-            }
-            
-            #unified-control-panel.active {
-                display: block;
-            }
-            
-            .control-section-title {
-                padding: 8px 16px;
-                font-size: 11px;
-                color: #999;
-                text-transform: uppercase;
-                font-weight: 600;
-                border-bottom: 1px solid rgba(255,255,255,0.1);
-            }
-            
-            .control-item {
-                padding: 10px 16px;
-                color: #fff;
-                cursor: pointer;
-                display: flex;
-                align-items: center;
-                font-size: 13px;
-            }
-            
-            .control-item:hover {
-                background: rgba(255,255,255,0.1);
-            }
-            
-            .control-item.selected {
-                background: rgba(91, 128, 100, 0.3);
-            }
-            
-            .control-item input {
-                margin-right: 10px;
-            }
-            
-            /* ズームコントロールを右下に配置 */
-            .leaflet-control-zoom {
-                position: fixed !important;
-                bottom: 20px !important;
-                right: 20px !important;
-                left: auto !important;
-                top: auto !important;
-                background: rgba(0, 0, 0, 0.6) !important;
-                border: none !important;
-                border-radius: 4px !important;
-                z-index: 1000 !important;
-            }
-            
-            .leaflet-control-zoom a {
-                width: 34px !important;
-                height: 34px !important;
-                line-height: 34px !important;
-                display: flex !important;
-                align-items: center !important;
-                justify-content: center !important;
-                background: transparent !important;
-                color: white !important;
-                border: none !important;
-                font-size: 18px !important;
-            }
-            
-            .leaflet-control-zoom a:hover {
-                background: rgba(255, 255, 255, 0.1) !important;
-            }
-            
-            /* Locationとリンク生成を非表示 */
-            .leaflet-control-coordinates,
-            .leaflet-control-link,
-            .dynmap .leaflet-control-coordinates,
-            .dynmap .leaflet-control-link,
-            .leaflet-bottom .leaflet-control-coordinates,
-            .leaflet-bottom .leaflet-control-link,
-            .mapcontrols .coord-control,
-            .coord-control,
-            #coord-control,
-            .link-control,
-            #link-control {
-                display: none !important;
-            }
-            
-            /* デフォルトのLeafletコントロールコンテナを非表示/リセット */
-            .leaflet-top.leaflet-left,
-            .leaflet-top.leaflet-right,
-            .leaflet-bottom.leaflet-left,
-            .leaflet-bottom.leaflet-right {
-                position: static !important;
-            }
-            
-            /* 左上のURLコピーボタンを非表示 */
-            .dynmap .largeclock,
-            a[href*="link"],
-            .leaflet-control-link,
-            #linkbutton,
-            .link-button,
-            button[title*="link"],
-            button[title*="Link"],
-            button[title*="URL"],
-            .dynmap-link,
-            #dynmap-link,
-            .dynmap a[onclick*="link"],
-            [class*="link-control"],
-            [id*="link-control"] {
-                display: none !important;
-                visibility: hidden !important;
-            }
-            
-            /* 固定コンパス */
-            #rotatable-compass {
-                position: fixed;
-                bottom: 90px;
-                right: 20px;
-                width: 34px;
-                height: 34px;
-                z-index: 1001;
-                pointer-events: none;
-            }
-            
-            #rotatable-compass svg {
-                width: 100%;
-                height: 100%;
-                filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
-            }
-        `;
-        document.head.appendChild(style);
+        // Styles are now managed in dynmap_style.css for better performance
+
 
         var sidebar = document.createElement('div');
         sidebar.id = 'custom-sidebar';
@@ -650,7 +200,7 @@
 
             // オーバーレイセクション
             html += '<div class="control-section-title">オーバーレイ</div>';
-            
+
             // プレイヤー表示の切り替え
             var playersVisible = true;
             if (window.dynmap && window.dynmap.players) {
@@ -660,7 +210,7 @@
             html += '<input type="checkbox" ' + (playersVisible ? 'checked' : '') + '>';
             html += 'プレイヤー';
             html += '</div>';
-            
+
             // マーカーセット
             if (window.dynmapmarkersets && Object.keys(window.dynmapmarkersets).length > 0) {
                 for (var setKey in window.dynmapmarkersets) {
@@ -695,21 +245,21 @@
                     e.stopPropagation();
                     var checkbox = this.querySelector('input');
                     checkbox.checked = !checkbox.checked;
-                    
+
                     // プレイヤー表示の切り替え
                     if (this.getAttribute('data-type') === 'players') {
                         if (window.dynmap) {
                             var isChecked = checkbox.checked;
                             window.dynmap.options.showplayermarkers = isChecked;
-                            
+
                             if (!isChecked) {
                                 // プレイヤー非表示: addPlayer関数をオーバーライド
                                 if (!window.dynmap._originalAddPlayer) {
                                     window.dynmap._originalAddPlayer = window.dynmap.addPlayer;
                                 }
-                                
+
                                 // プレイヤー追加を無効化
-                                window.dynmap.addPlayer = function(update) {
+                                window.dynmap.addPlayer = function (update) {
                                     // プレイヤーデータは保持するが、マーカーは追加しない
                                     var player = this.players[update.account] = {
                                         name: update.name,
@@ -723,7 +273,7 @@
                                     $(this).trigger('playeradded', [player]);
                                     // メニューアイテムやマーカーは追加しない
                                 };
-                                
+
                                 // 既存のプレイヤーマーカーとメニューアイテムを削除
                                 if (window.dynmap.players) {
                                     for (var account in window.dynmap.players) {
@@ -744,7 +294,7 @@
                                     window.dynmap.addPlayer = window.dynmap._originalAddPlayer;
                                     delete window.dynmap._originalAddPlayer;
                                 }
-                                
+
                                 // 既存のプレイヤーを再追加
                                 if (window.dynmap.players) {
                                     for (var account in window.dynmap.players) {
@@ -767,7 +317,7 @@
                         }
                         return;
                     }
-                    
+
                     // マーカーセットの表示/非表示を切り替え
                     var setKey = this.getAttribute('data-set');
                     if (window.dynmapmarkersets && window.dynmapmarkersets[setKey]) {
@@ -926,7 +476,7 @@
                 closeSearchBtn.classList.remove('visible');
                 searchOptions.style.display = 'none';
             }
-            
+
             // IME変換中でなければ検索実行
             if (!isComposing) {
                 performHybridSearch(e);
@@ -989,13 +539,13 @@
         if (!area.x || !area.z || area.x.length === 0) {
             return null;
         }
-        
+
         var sumX = 0, sumZ = 0;
         for (var i = 0; i < area.x.length; i++) {
             sumX += area.x[i];
             sumZ += area.z[i];
         }
-        
+
         return {
             x: sumX / area.x.length,
             z: sumZ / area.z.length,
@@ -1106,6 +656,7 @@
                     type: type,
                     label: label || "名称なし",
                     desc: cleanDesc,
+                    rawDesc: desc,
                     setName: setName,
                     setKey: setKey,
                     setId: setKey,
@@ -1118,11 +669,11 @@
         hits.sort(function (a, b) {
             var priorityA = getCategoryPriority(a.setKey, a.setName, a.label);
             var priorityB = getCategoryPriority(b.setKey, b.setName, b.label);
-            
+
             if (priorityA !== priorityB) {
                 return priorityA - priorityB;
             }
-            
+
             // 同じカテゴリー内では名前順
             return a.label.localeCompare(b.label, 'ja');
         });
@@ -1130,10 +681,11 @@
         // 結果表示
         if (hits.length > 0) {
             resultsBox.classList.add('active');
+            var fragment = document.createDocumentFragment();
             hits.forEach(function (item) {
                 var div = document.createElement('div');
                 div.className = 'result-item';
-                
+
                 // 広告の場合は特別なクラスを追加
                 if (item.setKey === 'ads' || item.setId === 'ads') {
                     div.className += ' ad-item';
@@ -1177,11 +729,22 @@
                     }
                 }
 
+                var displayDesc = '';
+                var isAd = item.setKey === 'ads' || item.setId === 'ads';
+
+                // rawDesc（HTMLタグ付き）を使用してPR文を抽出
+                if (isAd && window.parseAdDescription && item.rawDesc) {
+                    var adInfo = window.parseAdDescription(item.rawDesc);
+                    if (adInfo && adInfo.shopPr) {
+                        displayDesc = adInfo.shopPr;
+                    }
+                }
+
                 div.innerHTML = `
                     <div class="r-icon">${iconHtml}</div>
                     <div class="r-info">
                         <div class="r-title">${item.label}<span class="r-setname">${item.setName}</span></div>
-                        <div class="r-desc">${item.desc.substring(0, 80)}</div>
+                        <div class="r-desc">${displayDesc}</div>
                         ${distanceText}
                     </div>
                 `;
@@ -1190,8 +753,9 @@
                     showDetailPanel(item);
                     navigateToMarker(item);
                 };
-                resultsBox.appendChild(div);
+                fragment.appendChild(div);
             });
+            resultsBox.appendChild(fragment);
         } else {
             resultsBox.innerHTML = '<div style="padding: 20px; text-align: center; color: #70757a;">' +
                 '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity: 0.5; margin-bottom: 8px;"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>' +
@@ -1243,8 +807,54 @@
 
         var content = '';
 
-        // 説明
-        if (target.desc && target.desc.trim()) {
+        // 広告または商用施設の場合は専用の表示形式を使用
+        var isShop = item.setId === 'ads' || item.setKey === 'ads' || item.setId === 'commercial' || item.setKey === 'commercial';
+        if (isShop && target.desc && window.parseAdDescription) {
+            var adInfo = window.parseAdDescription(target.desc);
+            if (adInfo) {
+                // PR文を最初に目立つように表示
+                if (adInfo.shopPr) {
+                    content += '<div class="pr-section">' +
+                        '<div class="detail-section-content ad-pr-content">' +
+                        '<svg width="16" height="16" viewBox="0 0 24 24" fill="#FF9800" style="vertical-align: middle; margin-right: 6px;"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>' +
+                        adInfo.shopPr +
+                        '</div></div>';
+                }
+
+                // 店舗名
+                if (adInfo.shopName) {
+                    content += '<div class="detail-section">' +
+                        '<div class="detail-section-title">店舗名</div>' +
+                        '<div class="detail-section-content"><strong>' + adInfo.shopName + '</strong></div>' +
+                        '</div>';
+                }
+
+                // 店舗の説明
+                if (adInfo.shopDescription) {
+                    content += '<div class="detail-section">' +
+                        '<div class="detail-section-title">店舗説明</div>' +
+                        '<div class="detail-section-content">' + adInfo.shopDescription + '</div>' +
+                        '</div>';
+                }
+
+                // オーナー名
+                if (adInfo.shopOwner) {
+                    content += '<div class="detail-section">' +
+                        '<div class="detail-section-title">オーナー</div>' +
+                        '<div class="detail-section-content">' +
+                        '<svg width="14" height="14" viewBox="0 0 24 24" fill="#5b8064" style="vertical-align: middle; margin-right: 4px;"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>' +
+                        adInfo.shopOwner +
+                        '</div></div>';
+                }
+            } else {
+                // パースできなかった場合は通常の説明表示
+                content += '<div class="detail-section">' +
+                    '<div class="detail-section-title">説明</div>' +
+                    '<div class="detail-section-content">' + target.desc + '</div>' +
+                    '</div>';
+            }
+        } else if (target.desc && target.desc.trim()) {
+            // 通常のマーカーの説明
             content += '<div class="detail-section">' +
                 '<div class="detail-section-title">説明</div>' +
                 '<div class="detail-section-content">' + target.desc + '</div>' +
@@ -1270,6 +880,7 @@
                 '<span style="margin-right: 12px;">X: ' + Math.round(x) + '</span>' +
                 '<span style="margin-right: 12px;">Y: ' + Math.round(y) + '</span>' +
                 '<span>Z: ' + Math.round(z) + '</span>' +
+                '<button class="copy-btn" onclick="window.copyTextToClipboard(\'' + Math.round(x) + ' ' + Math.round(y) + ' ' + Math.round(z) + '\')">座標コピー</button>' +
                 '</div></div>';
 
             // 住所欄を追加（市町村エリアに所属しているかチェック）
@@ -1327,7 +938,23 @@
                 '</div></div>';
         }
 
+        // URLコピーボタンを追加（座標がある場合のみ）
+        if (typeof x !== 'undefined' && typeof y !== 'undefined' && typeof z !== 'undefined') {
+            content += '<div class="url-copy-section">' +
+                '<button class="url-copy-btn" onclick="window.copyTextToClipboard(window.generateMapUrl(' + x + ',' + y + ',' + z + '))">' +
+                '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>' +
+                'マップのURLをコピー</button></div>';
+        }
+
         panel.querySelector('.detail-content').innerHTML = content;
+
+        // 角丸制御：.detail-sectionの最初と最後だけに角丸クラスを付与
+        var sections = panel.querySelectorAll('.detail-section');
+        if (sections.length > 0) {
+            sections[0].classList.add('first-section');
+            sections[sections.length - 1].classList.add('last-section');
+        }
+
         panel.classList.add('active');
 
         // スマホでは最初は折りたたみ状態で表示
@@ -1336,6 +963,9 @@
         } else {
             panel.classList.remove('collapsed');
         }
+
+        // Bodyにクラスを追加してCSSで制御しやすくする
+        document.body.classList.add('detail-active');
 
         // 検索結果を非表示
         document.getElementById('search-results').classList.remove('active');
@@ -1422,6 +1052,7 @@
         var searchOptions = document.getElementById('search-options');
 
         panel.classList.remove('active');
+        document.body.classList.remove('detail-active');
         selectedMarker = null;
 
         // 赤いピンを削除
@@ -1444,7 +1075,7 @@
 
         if (target.x !== undefined) {
             var x, y, z;
-            
+
             // 市町村・字エリアの場合は中心座標を計算
             if (item.type === 'area' && (item.setKey === 'cities' || item.setKey === 'aza')) {
                 var center = calculateAreaCenter(target);
@@ -1517,6 +1148,7 @@
             }
         }
     }
+
 
     function getTypeLabel(type) {
         switch (type) {
@@ -1645,5 +1277,108 @@
 
         obj._clickAttached = true;
     }
+
+    // URLパラメータ取得のヘルパー
+    function getUrlParameter(name) {
+        name = name.replace(/[\[]/, '\\[').replace(/[\]]/, '\\]');
+        var regex = new RegExp('[\\?&]' + name + '=([^&#]*)');
+        var results = regex.exec(location.search);
+        return results === null ? '' : decodeURIComponent(results[1].replace(/\+/g, ' '));
+    }
+
+    // トースト通知を表示
+    window.showToast = function (message, isError) {
+        var toast = document.createElement('div');
+        toast.className = 'toast-notification';
+        var icon = isError ?
+            '<svg width="18" height="18" viewBox="0 0 24 24" fill="#F44336"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>' :
+            '<svg width="18" height="18" viewBox="0 0 24 24" fill="#4CAF50"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+
+        toast.innerHTML = icon + '<span>' + message + '</span>';
+        if (isError) toast.style.color = '#ffcdd2';
+
+        document.body.appendChild(toast);
+
+        // CSSアニメーション用
+        setTimeout(function () { toast.classList.add('show'); }, 10);
+
+        setTimeout(function () {
+            toast.classList.remove('show');
+            setTimeout(function () {
+                if (toast.parentNode) toast.parentNode.removeChild(toast);
+            }, 300);
+        }, 3000);
+    };
+
+    // クリップボードにコピー
+    window.copyTextToClipboard = function (text) {
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(function () {
+                window.showToast('コピーしました');
+            }, function (err) {
+                console.error('コピーできませんでした: ', err);
+                fallbackCopyTextToClipboard(text);
+            });
+        } else {
+            fallbackCopyTextToClipboard(text);
+        }
+    };
+
+    function fallbackCopyTextToClipboard(text) {
+        var textArea = document.createElement("textarea");
+        textArea.value = text;
+
+        // iOSでの画面揺れを防ぐためのスタイル
+        textArea.style.position = 'fixed';
+        textArea.style.top = '0';
+        textArea.style.left = '0';
+        textArea.style.width = '2em';
+        textArea.style.height = '2em';
+        textArea.style.padding = '0';
+        textArea.style.border = 'none';
+        textArea.style.outline = 'none';
+        textArea.style.boxShadow = 'none';
+        textArea.style.background = 'transparent';
+
+        document.body.appendChild(textArea);
+
+        if (navigator.userAgent.match(/ipad|iphone/i)) {
+            // iOS向けの選択処理
+            textArea.contentEditable = true;
+            textArea.readOnly = false;
+            var range = document.createRange();
+            range.selectNodeContents(textArea);
+            var selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            textArea.setSelectionRange(0, 999999);
+        } else {
+            textArea.select();
+        }
+
+        try {
+            document.execCommand('copy');
+            window.showToast('コピーしました');
+        } catch (err) {
+            window.showToast('コピーに失敗しました', true);
+        }
+        document.body.removeChild(textArea);
+    }
+
+    // マップURL生成
+    window.generateMapUrl = function (x, y, z) {
+        var worldName = window.dynmap ? window.dynmap.world.name : (getUrlParameter('worldname') || 'world');
+        var mapName = window.dynmap ? window.dynmap.map.name : (getUrlParameter('mapname') || 'flat');
+        var zoom = 3; // ズームレベルを3に固定
+
+        var url = location.protocol + '//' + location.host + location.pathname +
+            '?worldname=' + worldName +
+            '&mapname=' + mapName +
+            '&zoom=' + zoom +
+            '&x=' + Math.round(x) +
+            '&y=' + Math.round(y) +
+            '&z=' + Math.round(z);
+        return url;
+    };
 
 })();

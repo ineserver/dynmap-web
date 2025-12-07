@@ -958,18 +958,24 @@ img {
 }
 
 .dynmap .mapMarker .markerName16x16 {
-    top: -9.5px;
-    left: 5px;
+    top: 0;
+    left: 7px;
+    margin-left: 1px;
+    transform: translateY(-50%);
 }
 
 .dynmap .mapMarker .markerName8x8 {
-    top: -4px;
-    left: 4px;
+    top: 0;
+    left: 3px;
+    margin-left: 1px;
+    transform: translateY(-50%);
 }
 
 .dynmap .mapMarker .markerName32x32 {
-    top: -8px;
-    left: 16px;
+    top: 0;
+    left: 15px;
+    margin-left: 1px;
+    transform: translateY(-50%);
 }
 
 .dynmap .mapMarker .markerIcon16x16 {
@@ -1045,6 +1051,57 @@ img {
     vertical-align: middle !important;
     display: inline-block !important;
     margin-left: 1px !important;
+    text-shadow:
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000,
+        1px 1px 0 #000,
+        0 -1px 0 #000,
+        0 1px 0 #000,
+        -1px 0 0 #000,
+        1px 0 0 #000 !important;
+}
+
+/* 広告マーカーの2行表示コンテナ */
+.dynmap .mapMarker .markerName_ads_container {
+    position: absolute !important;
+    top: 0 !important;
+    left: 7px !important;
+    margin-left: 1px !important;
+    /* 上下の微調整 */
+    transform: translateY(-28%) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    white-space: nowrap !important;
+    pointer-events: auto !important;
+    /* クリック可能にする */
+}
+
+/* 広告マーカーの店舗名（上の行） */
+.dynmap .mapMarker .markerName_ads_name {
+    color: #FFFFFF !important;
+    font-size: 13px !important;
+    font-weight: bold !important;
+    line-height: 1.3 !important;
+    text-shadow:
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000,
+        1px 1px 0 #000,
+        0 -1px 0 #000,
+        0 1px 0 #000,
+        -1px 0 0 #000,
+        1px 0 0 #000 !important;
+}
+
+/* 広告マーカーのPR文（下の行） */
+.dynmap .mapMarker .markerName_ads_pr {
+    color: #FFD700 !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    line-height: 1.2 !important;
+    margin-top: 1px !important;
     text-shadow:
         -1px -1px 0 #000,
         1px -1px 0 #000,
@@ -1188,4 +1245,727 @@ div.statusmessage {
 
 .pinnedloginbutton {
     margin-right: 201px;
+}
+
+/*******************
+ * Custom Search & UI Styles (Migrated from custom-search.js)
+ */
+
+/* Leafletのポップアップを完全に無効化 */
+.leaflet-popup {
+    display: none !important;
+}
+
+.leaflet-popup-pane {
+    display: none !important;
+}
+
+#custom-sidebar {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    width: 360px;
+    max-height: calc(100vh - 140px);
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    font-family: 'Noto Sans JP', sans-serif;
+    transition: transform 0.3s ease, height 0.3s ease;
+    overflow: hidden;
+    /* Ensure rounded corners and content containment */
+}
+
+/* スマホ対応 - 検索窓と検索結果は上のまま */
+@media (max-width: 768px) {
+    #custom-sidebar {
+        left: 10px;
+        right: 10px;
+        width: auto;
+        max-height: 70vh;
+    }
+
+    #custom-sidebar .search-container img {
+        width: 28px !important;
+        height: 28px !important;
+        margin-right: 8px !important;
+    }
+
+    #custom-sidebar .search-container {
+        padding: 10px 12px !important;
+    }
+
+    #close-search {
+        position: absolute !important;
+        right: 12px !important;
+        top: 50% !important;
+        transform: translateY(-50%) !important;
+    }
+}
+
+.search-container {
+    padding: 12px 15px;
+    display: flex;
+    align-items: center;
+    background: #f8f9fa;
+    border-radius: 12px 12px 0 0;
+    position: relative;
+}
+
+/* 検索結果がない時は検索窓の角丸を完全に */
+#custom-sidebar:has(#search-results:not(.active)) .search-container {
+    border-radius: 12px;
+}
+
+#search-input {
+    flex: 1;
+    border: none;
+    font-size: 15px;
+    outline: none;
+    background: transparent;
+    color: #333;
+    font-family: 'Noto Sans JP', sans-serif;
+    padding-right: 30px;
+}
+
+#search-input::placeholder {
+    color: #999;
+    font-family: 'Noto Sans JP', sans-serif;
+}
+
+/* 検索結果パネル - 検索窓の下に表示 */
+#search-results {
+    overflow-y: auto;
+    background: #fff;
+    display: none;
+    max-height: 50vh;
+    border-radius: 0 0 12px 12px;
+}
+
+#search-results.active {
+    display: block;
+}
+
+/* 検索窓の下部の境界線を検索結果がある時だけ表示 */
+#custom-sidebar:has(#search-results.active) .search-container {
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.result-item {
+    padding: 12px 15px;
+    border-bottom: 1px solid #f0f0f0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    transition: background-color 0.2s;
+}
+
+.result-item:last-child {
+    border-bottom: none;
+    border-radius: 0 0 12px 12px;
+}
+
+.result-item:hover {
+    background-color: #e8f3ed;
+}
+
+.r-icon {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #e8f3ed;
+    margin-right: 12px;
+    flex-shrink: 0;
+}
+
+.r-icon i {
+    color: #5b8064;
+    font-size: 16px;
+}
+
+.r-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.r-title {
+    font-weight: 600;
+    font-size: 14px;
+    color: #202124;
+    margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.r-desc {
+    font-size: 12px;
+    color: #5f6368;
+    margin-top: 2px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.r-setname {
+    font-size: 10px;
+    color: #fff;
+    background: #5b8064;
+    padding: 2px 6px;
+    border-radius: 3px;
+    margin-left: 6px;
+    display: inline-block;
+}
+
+/* 広告アイテムを目立たせる */
+.result-item.ad-item {
+    border: 2px solid #5b8064;
+    background: linear-gradient(135deg, rgba(91, 128, 100, 0.05) 0%, rgba(91, 128, 100, 0.02) 100%);
+}
+
+.result-item.ad-item:hover {
+    background: linear-gradient(135deg, rgba(91, 128, 100, 0.15) 0%, rgba(91, 128, 100, 0.08) 100%);
+    border-color: #4a6b54;
+}
+
+.r-distance {
+    font-size: 11px;
+    color: #70757a;
+    margin-top: 2px;
+}
+
+#close-search {
+    padding: 5px 10px;
+    color: #70757a;
+    cursor: pointer;
+    font-size: 14px;
+    transition: color 0.2s, opacity 0.2s;
+    opacity: 0;
+    pointer-events: none;
+}
+
+#close-search.visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+#close-search:hover {
+    color: #202124;
+}
+
+/* 詳細パネル */
+#detail-panel {
+    display: none;
+    flex-direction: column;
+    background: white;
+    flex: 1;
+    min-height: 0;
+    /* Important for flex scrolling */
+    border-top: 1px solid #e0e0e0;
+}
+
+#detail-panel.active {
+    display: flex;
+}
+
+/* スマホでは詳細パネルだけを下から表示 */
+@media (max-width: 768px) {
+    #detail-panel {
+        position: fixed;
+        top: auto;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: auto;
+        max-height: 70vh;
+        border-radius: 16px 16px 0 0;
+        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.2);
+        border-top: none;
+        z-index: 10000;
+        transition: transform 0.3s ease;
+        transform: translateY(calc(100% - 100px));
+    }
+
+    #detail-panel.expanded {
+        transform: translateY(0);
+    }
+
+    body.detail-active #unified-control {
+        bottom: 150px !important;
+        transition: bottom 0.3s ease;
+    }
+
+    body.detail-active #rotatable-compass {
+        bottom: 190px !important;
+        transition: bottom 0.3s ease;
+    }
+
+    body.detail-active .leaflet-control-zoom {
+        bottom: 120px !important;
+        transition: bottom 0.3s ease;
+    }
+
+    /* スワイプハンドル */
+    #detail-panel .detail-header::before {
+        content: '';
+        display: block;
+        width: 40px;
+        height: 4px;
+        background: #ccc;
+        border-radius: 2px;
+        margin: 0 auto 10px auto;
+    }
+
+    /* ヘッダーをタップ/スワイプ可能に */
+    #detail-panel .detail-header {
+        cursor: grab;
+        user-select: none;
+        touch-action: none;
+    }
+
+    /* 左サイドズームエリア */
+    #left-zoom-area {
+        position: fixed;
+        left: 0;
+        top: 80px;
+        bottom: 80px;
+        width: 50px;
+        z-index: 999;
+        touch-action: none;
+    }
+}
+
+.detail-header {
+    padding: 15px;
+    border-bottom: 1px solid #e0e0e0;
+    background: #fafafa;
+}
+
+@media (max-width: 768px) {
+    .detail-header {
+        border-radius: 16px 16px 0 0;
+    }
+}
+
+.detail-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #202124;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+}
+
+.detail-title i {
+    margin-right: 8px;
+    color: #5b8064;
+}
+
+.detail-subtitle {
+    font-size: 12px;
+    color: #5f6368;
+}
+
+.detail-content {
+    padding: 15px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.toast-notification {
+    position: fixed;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(33, 33, 33, 0.95);
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 30px;
+    font-size: 13px;
+    font-weight: 500;
+    z-index: 100000;
+    opacity: 0;
+    transition: opacity 0.3s, transform 0.3s;
+    pointer-events: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.toast-notification.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+.detail-section {
+    margin-bottom: 1px;
+    background: rgba(91, 128, 100, 0.08);
+    /* テーマカラーの薄い背景 */
+    border-radius: 0;
+    padding: 12px;
+}
+
+.detail-section.first-section {
+    border-radius: 12px 12px 0 0;
+}
+
+.detail-section.last-section {
+    border-radius: 0 0 12px 12px;
+}
+
+.copy-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #5b8064;
+    padding: 2px 6px;
+    margin-left: 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    border: 1px solid #5b8064;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.copy-btn:hover {
+    background: #5b8064;
+    color: white;
+}
+
+.url-copy-section {
+    margin-top: 12px;
+    text-align: center;
+    padding-top: 8px;
+}
+
+.url-copy-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #5b8064;
+    font-size: 12px;
+    text-decoration: none;
+    padding: 4px 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.url-copy-btn:hover {
+    color: #3d5a44;
+    text-decoration: none;
+}
+
+.pr-section {
+    margin: 0 0 12px 0;
+    background: #fff3e0;
+    border: 2px solid #ff9800;
+    border-radius: 8px;
+    padding: 12px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.detail-section-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #70757a;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    letter-spacing: 0.5px;
+}
+
+.detail-section-content {
+    font-size: 14px;
+    color: #202124;
+    line-height: 1.6;
+}
+
+.coord-value {
+    margin-right: 12px;
+    font-family: monospace;
+    font-size: 14px;
+}
+
+.detail-actions {
+    padding: 12px 15px;
+    border-top: 1px solid #e0e0e0;
+    display: flex;
+    gap: 8px;
+    background: #fafafa;
+}
+
+/* PC版では詳細パネルの最下部を角丸に */
+@media (min-width: 769px) {
+    .detail-actions {
+        border-radius: 0 0 12px 12px;
+    }
+}
+
+/* スマホでボタンを縦並びに */
+@media (max-width: 480px) {
+    .detail-actions {
+        flex-direction: column;
+    }
+}
+
+.detail-btn {
+    flex: 1;
+    padding: 8px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    text-align: center;
+}
+
+.detail-btn-primary {
+    background: #5b8064;
+    color: white;
+}
+
+.detail-btn-primary:hover {
+    background: #4a6b54;
+}
+
+.detail-btn-secondary {
+    background: #e0e0e0;
+    color: #202124;
+}
+
+.detail-btn-secondary:hover {
+    background: #d0d0d0;
+}
+
+.coord-info {
+    display: inline-block;
+    background: #e8f4f8;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 12px;
+    margin-right: 8px;
+    margin-top: 4px;
+}
+
+/* 広告PR文の目立つスタイル */
+.ad-pr-section {
+    background: linear-gradient(135deg, rgba(255, 152, 0, 0.15) 0%, rgba(255, 152, 0, 0.05) 100%);
+    border: 2px solid #FF9800;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 16px;
+}
+
+.ad-pr-content {
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    color: #333 !important;
+    line-height: 1.5 !important;
+}
+
+/* 静的コンパスを非表示 */
+.compass,
+.compass_NE,
+.compass_SE,
+.compass_NW,
+.compass_SW,
+.compass_N,
+.compass_E,
+.compass_W,
+.compass_S,
+.compass_flat,
+.mobilecompass {
+    display: none !important;
+}
+
+/* デフォルトのLeafletレイヤーコントロールを非表示 */
+.leaflet-control-layers,
+.leaflet-top .leaflet-control-layers,
+.leaflet-right .leaflet-control-layers,
+.leaflet-top.leaflet-right .leaflet-control-layers,
+.leaflet-control-layers-list,
+.leaflet-control-layers-toggle,
+/* サイドバー全体を非表示（MapTypes + Players） */
+.worldlist,
+.maplist,
+.maptype,
+.playerlist,
+.sidebar,
+.dynmap .sidebar,
+.panel,
+.hitbar,
+.pinbar,
+.listsection,
+.section:has(.worldlist),
+.section:has(.playerlist) {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+}
+
+/* カスタム統合コントロール（マップ + レイヤー） */
+#unified-control {
+    position: fixed;
+    bottom: 50px;
+    left: 10px;
+    z-index: 1001;
+}
+
+#unified-control-btn {
+    width: 44px;
+    height: 44px;
+    background: rgba(0, 0, 0, 0.6);
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#unified-control-btn:hover {
+    background: rgba(0, 0, 0, 0.8);
+}
+
+#unified-control-panel {
+    display: none;
+    position: absolute;
+    bottom: 50px;
+    left: 0;
+    background: rgba(0, 0, 0, 0.85);
+    border-radius: 8px;
+    min-width: 200px;
+    max-height: 400px;
+    overflow-y: auto;
+    padding: 8px 0;
+}
+
+#unified-control-panel.active {
+    display: block;
+}
+
+.control-section-title {
+    padding: 8px 16px;
+    font-size: 11px;
+    color: #999;
+    text-transform: uppercase;
+    font-weight: 600;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.control-item {
+    padding: 10px 16px;
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    font-size: 13px;
+}
+
+.control-item:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.control-item.selected {
+    background: rgba(91, 128, 100, 0.3);
+}
+
+.control-item input {
+    margin-right: 10px;
+}
+
+/* ズームコントロールを右下に配置 */
+.leaflet-control-zoom {
+    position: fixed !important;
+    bottom: 20px !important;
+    right: 20px !important;
+    left: auto !important;
+    top: auto !important;
+    background: rgba(0, 0, 0, 0.6) !important;
+    border: none !important;
+    border-radius: 4px !important;
+    z-index: 1000 !important;
+}
+
+.leaflet-control-zoom a {
+    width: 34px !important;
+    height: 34px !important;
+    line-height: 34px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: transparent !important;
+    color: white !important;
+    border: none !important;
+    font-size: 18px !important;
+}
+
+.leaflet-control-zoom a:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* Locationとリンク生成を非表示 */
+.leaflet-control-coordinates,
+.leaflet-control-link,
+.dynmap .leaflet-control-coordinates,
+.dynmap .leaflet-control-link,
+.leaflet-bottom .leaflet-control-coordinates,
+.leaflet-bottom .leaflet-control-link,
+.mapcontrols .coord-control,
+.coord-control,
+#coord-control,
+.link-control,
+#link-control {
+    display: none !important;
+}
+
+/* デフォルトのLeafletコントロールコンテナを非表示/リセット */
+.leaflet-top.leaflet-left,
+.leaflet-top.leaflet-right,
+.leaflet-bottom.leaflet-left,
+.leaflet-bottom.leaflet-right {
+    position: static !important;
+}
+
+/* 左上のURLコピーボタンを非表示 */
+.dynmap .largeclock,
+a[href*="link"],
+.leaflet-control-link,
+#linkbutton,
+.link-button,
+button[title*="link"],
+button[title*="Link"],
+button[title*="URL"],
+.dynmap-link,
+#dynmap-link,
+.dynmap a[onclick*="link"],
+[class*="link-control"],
+[id*="link-control"] {
+    display: none !important;
+    visibility: hidden !important;
+}
+
+/* 固定コンパス */
+#rotatable-compass {
+    position: fixed;
+    bottom: 90px;
+    right: 20px;
+    width: 34px;
+    height: 34px;
+    z-index: 1001;
+    pointer-events: none;
+}
+
+#rotatable-compass svg {
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
 }
