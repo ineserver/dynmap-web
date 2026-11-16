@@ -49,12 +49,30 @@
         return q.split(/\s+/).map(normalizeForSearch).filter(function (t) { return t.length > 0; });
     }
 
-    // ■ カテゴリのチップ（検索窓の下のボタン）
+    // ■ カテゴリのチップ（検索窓の横・下のボタン）
+    // icon は 24×24 の線画（色は付けず、文字と同じ色 currentColor で描く）
     var CATEGORIES = [
-        { key: 'station', label: '駅', sets: ['station'], icon: 'station' },
-        { key: 'shop', label: 'お店', sets: ['ads', 'commercial'], icon: 'commercial' },
-        { key: 'public', label: '施設', sets: ['public'], icon: 'public' },
-        { key: 'residential', label: '住宅街', sets: ['residential'], icon: 'residential' }
+        {
+            key: 'station', label: '駅', sets: ['station'],
+            // 電車の正面
+            icon: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14"/>' +
+                '<path d="M8.5 13.5h.01M15.5 13.5h.01"/><path d="M8 21l2-4M16 21l-2-4"/>'
+        },
+        {
+            key: 'shop', label: 'お店', sets: ['ads', 'commercial'],
+            // 買い物袋
+            icon: '<path d="M5.5 8h13l-1 12.5h-11z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'
+        },
+        {
+            key: 'public', label: '施設', sets: ['public'],
+            // 柱のある公共の建物
+            icon: '<path d="M3 9.5L12 4l9 5.5"/><path d="M5.5 10v8M10 10v8M14 10v8M18.5 10v8"/><path d="M3 20.5h18"/>'
+        },
+        {
+            key: 'residential', label: '住宅街', sets: ['residential'],
+            // 家
+            icon: '<path d="M3.5 11L12 4l8.5 7"/><path d="M6 9v11h12V9"/><path d="M10 20v-5h4v5"/>'
+        }
     ];
     var activeCategory = null;
 
@@ -1219,8 +1237,11 @@
         return n;
     }
 
+    // カテゴリのアイコン（白黒の線画。色はボタンの文字色に合わせる）
     function categoryIconHtml(cat, size) {
-        return window.createMarkerSVGIcon ? '<img src="' + window.createMarkerSVGIcon(cat.icon, size) + '" alt="">' : '';
+        return '<svg class="category-icon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none"' +
+            ' stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            cat.icon + '</svg>';
     }
 
     function renderCategoryChips() {
@@ -1230,11 +1251,9 @@
         for (var i = 0; i < CATEGORIES.length; i++) {
             var cat = CATEGORIES[i];
             if (countCategoryItems(cat) === 0) continue;
-            // PC はアイコンだけの丸いボタン（名前はカーソルを合わせると出る）、スマホは名前付き
             html += '<button type="button" class="category-chip' + (activeCategory === cat.key ? ' active' : '') +
-                '" data-category="' + cat.key + '" aria-pressed="' + (activeCategory === cat.key) + '"' +
-                ' title="' + escapeHtml(cat.label) + '" aria-label="' + escapeHtml(cat.label) + '">' +
-                categoryIconHtml(cat, 24) + '<span>' + escapeHtml(cat.label) + '</span></button>';
+                '" data-category="' + cat.key + '" aria-pressed="' + (activeCategory === cat.key) + '">' +
+                categoryIconHtml(cat, 20) + '<span>' + escapeHtml(cat.label) + '</span></button>';
         }
         box.innerHTML = html;
         box.style.display = html ? '' : 'none';

@@ -2449,7 +2449,7 @@ textarea,
    ===================================================================== */
 
 /* ---- カテゴリのチップ（検索カードの外。地図の上に浮かせる）---- */
-/* PC：検索窓の右に、アイコンだけの丸いボタンを横並び。
+/* PC：検索窓の右に横並び。
    検索カードは top 10px・left 10px・幅 360px、検索窓の行は高さ 48px で、ボタンも同じ 48px */
 #category-chips {
     position: absolute;
@@ -2474,18 +2474,16 @@ textarea,
 .category-chip {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
     gap: 6px;
     flex-shrink: 0;
-    width: 48px;
-    height: 48px;
-    padding: 0;
+    height: 48px;               /* 検索窓と同じ高さ */
+    padding: 0 18px 0 14px;
     border: none;
-    border-radius: 50%;
+    border-radius: 24px;
     background: #fff;
-    color: #3c4043;
+    color: #3c4043;             /* アイコンもこの色（白黒の線画） */
     font-family: 'Noto Sans JP', sans-serif;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     line-height: 1;
     white-space: nowrap;
@@ -2494,15 +2492,10 @@ textarea,
     transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 
-.category-chip img {
-    width: 24px;
-    height: 24px;
-    image-rendering: auto;
-}
-
-/* PC は名前を出さない（title と aria-label で名前は分かる） */
-.category-chip span {
-    display: none;
+.category-chip .category-icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
 }
 
 .category-chip:hover {
@@ -2546,13 +2539,13 @@ textarea,
     cursor: pointer;
 }
 
-#active-category-tag img {
+#active-category-tag .category-icon {
     width: 14px;
     height: 14px;
-    image-rendering: auto;
 }
 
-#active-category-tag svg {
+/* 札の右の × は少し薄く */
+#active-category-tag svg:not(.category-icon) {
     opacity: 0.8;
 }
 
@@ -2566,23 +2559,18 @@ textarea,
         gap: 6px;
     }
 
-    /* スマホは今までどおり、アイコンと名前の入った横長のチップ */
+    /* スマホは小さめのチップ */
     .category-chip {
-        justify-content: flex-start;
-        width: auto;
+        gap: 4px;
         height: 30px;
-        padding: 0 12px 0 8px;
-        border-radius: 16px;
+        padding: 0 12px 0 9px;
+        border-radius: 15px;
         font-size: 12px;
     }
 
-    .category-chip img {
+    .category-chip .category-icon {
         width: 16px;
         height: 16px;
-    }
-
-    .category-chip span {
-        display: inline;
     }
 
     /* 検索結果の一覧・詳細パネルを開いている間はチップを隠し、検索窓の札で選んだカテゴリを示す */
