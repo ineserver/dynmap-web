@@ -1803,8 +1803,9 @@
         if (lat !== undefined && lng !== undefined) {
             // 選んだ場所の大きな赤いピン（Google マップと同じ、赤いしずく形に濃い赤の丸）。
             // 先端（下の真ん中）が場所を指す
+            // 大きさは 28×37（地図のピン 22px より一回り大きい。markers.js の SELECTED_PIN と同じ）
             var redPinSvg = 'data:image/svg+xml;base64,' + btoa(
-                '<svg width="36" height="47" viewBox="0 0 26 34" xmlns="http://www.w3.org/2000/svg">' +
+                '<svg width="28" height="37" viewBox="0 0 26 34" xmlns="http://www.w3.org/2000/svg">' +
                 '<path d="M13 1C6.4 1 1 6.2 1 12.8 1 21.6 13 33 13 33s12-11.4 12-20.2C25 6.2 19.6 1 13 1z" ' +
                 'fill="#EA4335" stroke="#B31412" stroke-width="1"/>' +
                 '<circle cx="13" cy="12.5" r="4.5" fill="#B31412"/>' +
@@ -1813,18 +1814,19 @@
 
             var icon = L.icon({
                 iconUrl: redPinSvg,
-                iconSize: [36, 47],
-                iconAnchor: [18, 46]
+                iconSize: [28, 37],
+                iconAnchor: [14, 36]
             });
 
+            // いちばん手前に出す（住宅街のマーカー z-index 20000 よりも手前）
             highlightMarker = L.marker([lat, lng], {
                 icon: icon,
-                zIndexOffset: 10000  // 常に最前面に表示
+                zIndexOffset: 30000
             }).addTo(d.map);
 
             // マップのズームやパン時も最前面を維持
             if (highlightMarker._icon) {
-                highlightMarker._icon.style.zIndex = 10000;
+                highlightMarker._icon.style.zIndex = 30000;
             }
 
             // 赤いピンと二重にならないよう、選んだマーカーのもとのピン（駅は四角）は隠す

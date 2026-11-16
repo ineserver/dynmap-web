@@ -285,7 +285,7 @@ window.InesabaMarkers = function (dynmap, configuration) {
 	// 画面の外も、上下左右に画面 1 枚ぶんまでは置き場所を決めておく（地図を動かして入ってきたときにすぐ出るように）
 	var SET_PRIORITY = { markers: 3, station: 4, ads: 5, commercial: 6, public: 7 };
 	var TOP_PRIORITY_SET = 'residential';  // 最重要のマーカーセット（何よりも先に置き、隠さない）
-	var SELECTED_PIN = { w: 36, h: 47 };  // 選んだ場所の赤いピンの大きさ（custom-search.js と同じ）
+	var SELECTED_PIN = { w: 28, h: 37 };  // 選んだ場所の赤いピンの大きさ（custom-search.js と同じ）
 
 	function overlaps(a, list) {
 		for (var i = 0; i < list.length; i++) {

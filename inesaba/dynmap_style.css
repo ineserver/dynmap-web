@@ -2938,7 +2938,7 @@ body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit.labe
     visibility: hidden !important;
 }
 
-/* ---- 住宅街：最重要。どんなときも、ほかのマーカー（選んだ場所の赤いピンも）より手前に出す ---- */
+/* ---- 住宅街：最重要。ほかのマーカーより手前に出す（選んだ場所の赤いピン z-index 30000 だけは、さらに手前）---- */
 .dynmap .mapMarker.has-pin[data-set="residential"] {
     z-index: 20000 !important;
 }
