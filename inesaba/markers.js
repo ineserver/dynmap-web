@@ -1,7 +1,18 @@
+/*
+ * いねさばマップのマーカー表示
+ *
+ * Dynmap 標準の js/markers.js をもとに、いねさば用の見た目
+ * （SVGアイコン、広告の2行ラベル、市町村・字の点線とラベル、
+ *   クリックで左の詳細パネルを開く）に変えたもの。
+ * js/inesaba-markers.js から読み込まれ、window.InesabaMarkers として起動される。
+ *
+ * Dynmap 本体の markers.js が大きく変わった場合（新しいマーカーの種類が増えた等）は、
+ * 本体の変更をこのファイルにも取り込む。
+ */
 
 var dynmapmarkersets = {};
 
-componentconstructors['markers'] = function (dynmap, configuration) {
+window.InesabaMarkers = function (dynmap, configuration) {
 	var me = this;
 
 	function removeAllMarkers() {
@@ -177,9 +188,9 @@ componentconstructors['markers'] = function (dynmap, configuration) {
 			shopPr: ''
 		};
 
-		// DOMパーサーを使用してHTMLを解析
-		var tempDiv = document.createElement('div');
-		tempDiv.innerHTML = desc;
+		// DOMParser で解析する（画像の読み込みやイベント属性が動かない、切り離された文書になる）
+		// ※ 戻り値は textContent（ただの文字列）なので、HTML に差し込むときは必ずエスケープすること
+		var tempDiv = new DOMParser().parseFromString('<!DOCTYPE html><body>' + desc + '</body>', 'text/html').body;
 
 		// クラス名がある場合はクラス名で検索
 		var nameEl = tempDiv.querySelector('.shop-name');
