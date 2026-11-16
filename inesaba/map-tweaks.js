@@ -3,6 +3,8 @@
  *   - ズーム操作の細かさ（ホイール・ピンチ）
  *   - 左下の縮尺バー
  *   - 右クリックメニュー（ピンを刺す・共有する・座標をコピー）
+ *   - 距離を測る
+ *   - 右下の天気と時刻
  *
  * js/inesaba.js から読み込まれる。Dynmap 本体の map.js には手を入れない。
  */
@@ -308,4 +310,118 @@
 	map.on('movestart', function () {
 		coordPopup.style.display = 'none';
 	});
+
+	// ---- 天気と時刻（右下、ズームボタンの左）----
+	// Dynmap が数秒ごとに受け取っている更新（worldupdated）の hasStorm・isThundering・servertime を使う。
+	// 通信は増えない。servertime はその日の時刻（tick。0 = 朝6時、1日 = 24000）
+	var TICKS_PER_SECOND = 20;
+	var INFO_ICONS = {
+		// 晴れ（昼）：太陽
+		sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>',
+		// 晴れ（夜）：月
+		moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+		// 雨：雲としずく
+		rain: '<path d="M6.5 15a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6 1.2A3.4 3.4 0 0 1 17.5 15z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/>',
+		// 雷雨：雲といなずま
+		thunder: '<path d="M6.5 15a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6 1.2A3.4 3.4 0 0 1 17.5 15z"/><path d="M13 15.5l-2.5 3.5h3.5L11.5 23"/>'
+	};
+
+	var info = document.createElement('div');
+	info.id = 'world-info';
+	info.setAttribute('role', 'status');
+	info.hidden = true; // データが来て、時刻が進むワールドだと分かるまでは出さない
+	info.innerHTML =
+		'<svg class="world-info-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"' +
+		' stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>' +
+		'<span class="world-info-time"></span>';
+	document.body.appendChild(info);
+	var infoIcon = info.querySelector('.world-info-icon');
+	var infoTime = info.querySelector('.world-info-time');
+
+	var infoState = null;   // { ticks, at（受け取った時刻）, hasStorm, isThundering, advancing }
+	var requestWorld = null;
+
+	function isDaytime(ticks) {
+		// Dynmap 本体（map.js）と同じ判定
+		return ticks > 23100 || ticks < 12900;
+	}
+
+	// tick を「17:31」の形に
+	function formatTicks(ticks) {
+		var hours = (Math.floor(ticks / 1000) + 6) % 24;
+		var minutes = Math.floor((ticks % 1000) * 60 / 1000);
+		return hours + ':' + (minutes < 10 ? '0' : '') + minutes;
+	}
+
+	// 前の更新からの経過時間ぶん時計を進めた、今の tick
+	function currentTicks() {
+		var elapsed = (Date.now() - infoState.at) / 1000;
+		return Math.floor(infoState.ticks + elapsed * TICKS_PER_SECOND) % 24000;
+	}
+
+	function renderInfo() {
+		// ネザー・エンドなど時刻が進まないワールドでは、天気も時刻も変わらないので出さない
+		if (!infoState || !infoState.advancing) {
+			info.hidden = true;
+			return;
+		}
+		var ticks = currentTicks();
+		var day = isDaytime(ticks);
+		var kind, label;
+		if (infoState.isThundering) {
+			kind = 'thunder'; label = '雷雨';
+		} else if (infoState.hasStorm) {
+			kind = 'rain'; label = '雨';
+		} else {
+			kind = day ? 'sun' : 'moon'; label = '晴れ';
+		}
+		var time = formatTicks(ticks);
+		if (info._kind !== kind) {
+			infoIcon.innerHTML = INFO_ICONS[kind];
+			info._kind = kind;
+		}
+		if (infoTime.textContent !== time) {
+			infoTime.textContent = time;
+			var title = ((me.world && (me.world.title || me.world.name)) || '') +
+				'　天気：' + label + '　ゲーム内の時刻：' + time + '（' + (day ? '昼' : '夜') + '）';
+			info.title = title;
+			info.setAttribute('aria-label', title);
+		}
+		info.hidden = false;
+	}
+
+	// 更新を頼んだときのワールドを覚えておく（ワールドを切り替える前に頼んだ分の結果を使わないため）
+	$(me).bind('worldupdating', function () {
+		requestWorld = me.world;
+	});
+
+	$(me).bind('worldupdated', function (event, update) {
+		if (requestWorld !== me.world || typeof update.servertime !== 'number') return;
+		var ticks = update.servertime;
+		var advancing = infoState ? infoState.advancing : false;
+		if (infoState && Date.now() - infoState.at >= 1000) {
+			// 1秒以上たっても時刻が同じなら、時刻が進まないワールド
+			advancing = ticks !== infoState.ticks;
+		}
+		infoState = {
+			ticks: ticks,
+			at: Date.now(),
+			hasStorm: !!update.hasStorm,
+			isThundering: !!update.isThundering,
+			advancing: advancing
+		};
+		renderInfo();
+	});
+
+	// ワールドを変えたら、時刻が進むかどうかを見直す
+	$(me).bind('worldchanged', function () {
+		infoState = null;
+		requestWorld = null;
+		renderInfo();
+	});
+
+	// 更新の間も時計を進める（ゲーム内の1分は現実の約0.8秒）
+	setInterval(function () {
+		if (infoState && infoState.advancing) renderInfo();
+	}, 500);
 })();

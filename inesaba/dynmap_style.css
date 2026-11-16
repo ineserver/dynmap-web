@@ -2400,6 +2400,47 @@ button[title*="URL"],
     visibility: hidden !important;
 }
 
+/* 天気と時刻（右下、ズームボタンの左。Google マップの天気の表示に似せた白い札） */
+#world-info {
+    position: fixed;
+    right: 62px;                /* ズームボタン（右から 20px・幅 34px）の左に 8px あける */
+    bottom: 20px;               /* ズームボタンと下端をそろえる */
+    z-index: 1000;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    box-sizing: border-box;
+    padding: 0 12px 0 10px;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+    color: #3c4043;             /* アイコンもこの色（カテゴリのチップと同じ白黒の線画） */
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;   /* 時刻が変わっても幅が揺れないように */
+    line-height: 1;
+    white-space: nowrap;
+    cursor: default;
+}
+
+#world-info[hidden] {
+    display: none;
+}
+
+#world-info .world-info-icon {
+    flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+    /* 詳細パネル（下からのシート）や計測パネルと重なるので、その間は隠す */
+    body.detail-active #world-info,
+    body.inesaba-measuring #world-info {
+        display: none;
+    }
+}
+
 /* 固定コンパス */
 #rotatable-compass {
     position: fixed;
