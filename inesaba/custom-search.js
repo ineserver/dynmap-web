@@ -1253,7 +1253,7 @@
             if (countCategoryItems(cat) === 0) continue;
             html += '<button type="button" class="category-chip' + (activeCategory === cat.key ? ' active' : '') +
                 '" data-category="' + cat.key + '" aria-pressed="' + (activeCategory === cat.key) + '">' +
-                categoryIconHtml(cat, 20) + '<span>' + escapeHtml(cat.label) + '</span></button>';
+                categoryIconHtml(cat, 18) + '<span>' + escapeHtml(cat.label) + '</span></button>';
         }
         box.innerHTML = html;
         box.style.display = html ? '' : 'none';

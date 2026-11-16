@@ -2449,11 +2449,11 @@ textarea,
    ===================================================================== */
 
 /* ---- カテゴリのチップ（検索カードの外。地図の上に浮かせる）---- */
-/* PC：検索窓の右に横並び。
-   検索カードは top 10px・left 10px・幅 360px、検索窓の行は高さ 48px で、ボタンも同じ 48px */
+/* PC：検索窓の右に横並び（Google マップのように小さめのチップ）。
+   検索カードは top 10px・left 10px・幅 360px、検索窓の行は高さ 48px */
 #category-chips {
     position: absolute;
-    top: 6px;               /* 検索窓と上下をそろえる（10px から上下の余白 4px を引く） */
+    top: 14px;              /* 検索窓の縦の中央（10 + 48/2 = 34px）に高さ 32px のチップをそろえる（上下の余白 4px 込み） */
     left: 378px;            /* カードの右端（370px）から少しあける（左の余白 4px 込み） */
     z-index: 9998;
     box-sizing: border-box;
@@ -2476,14 +2476,14 @@ textarea,
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
-    height: 48px;               /* 検索窓と同じ高さ */
-    padding: 0 18px 0 14px;
+    height: 32px;
+    padding: 0 14px 0 10px;
     border: none;
-    border-radius: 24px;
+    border-radius: 16px;
     background: #fff;
     color: #3c4043;             /* アイコンもこの色（白黒の線画） */
     font-family: 'Noto Sans JP', sans-serif;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
     line-height: 1;
     white-space: nowrap;
@@ -2493,8 +2493,8 @@ textarea,
 }
 
 .category-chip .category-icon {
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
     flex-shrink: 0;
 }
 
