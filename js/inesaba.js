@@ -9,7 +9,8 @@
  *   1. Dynmap 標準の UI が一瞬見えないよう、最低限の非表示 CSS をすぐ入れる
  *   2. 標準の standalone.css / dynmap_style.css を止め、inesaba/ の CSS に差し替える
  *   3. ファビコンなど index.html 側の見た目を差し替える
- *   4. inesaba/ の UI スクリプトを読み込む
+ *   4. 地図の更新（天気・時刻など）を預かっておく（後から読み込む UI スクリプトが最初の更新を取り逃さないように）
+ *   5. inesaba/ の UI スクリプトを読み込む
  *
  * Dynmap 本体のファイル（index.html, js/map.js, css/ など）には手を入れない。
  * マーカー表示は js/inesaba-markers.js（type: inesaba-markers）が担当する。
@@ -103,7 +104,24 @@ componentconstructors['inesaba'] = function (dynmap, configuration) {
 		viewport.setAttribute('content', viewport.getAttribute('content') + ', viewport-fit=cover');
 	}
 
-	// ---- 4. UI スクリプト ----
+	// ---- 4. 地図の更新を預かっておく ----
+	// Dynmap は数秒ごとにサーバーから更新（天気・時刻など）を受け取る。最初の更新は、下で読み込む
+	// inesaba/map-tweaks.js（右下の天気）の準備より先に届くことがあるので、ここで受け取っておき、
+	// map-tweaks.js が読み込まれたときに使えるようにする。
+	//   requestWorld … いま頼んでいる更新のワールド（ワールドを切り替える前に頼んだ分の結果を見分けるため）
+	//   last         … 最後に届いた更新 { update, world（頼んだときのワールド）, at（届いた時刻）}
+	var updates = window.inesabaUpdates = { requestWorld: null, last: null };
+	$(dynmap).bind('worldupdating', function () {
+		updates.requestWorld = dynmap.world;
+	});
+	$(dynmap).bind('worldupdated', function (event, update) {
+		updates.last = { update: update, world: updates.requestWorld, at: Date.now() };
+	});
+	$(dynmap).bind('worldchanged', function () {
+		updates.requestWorld = null;
+	});
+
+	// ---- 5. UI スクリプト ----
 	// お互いの関数はクリック時に呼ぶだけなので、並べて読み込んでよい（表示が早くなる）
 	window.inesabaDynmap = dynmap;
 	var scripts = ['map-tweaks.js', 'custom-search.js'];

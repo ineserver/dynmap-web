@@ -354,7 +354,17 @@
 	var infoCount = info.querySelector('.world-info-count');
 
 	var infoState = null;   // { ticks, at（受け取った時刻）, hasStorm, isThundering, players, advancing }
-	var requestWorld = null;
+
+	// ワールドごとに「時刻が進むか」を覚えておき、次からは確かめるのを待たずにすぐ出す
+	// （初めてのワールドだけ、2回分の更新を見比べるまで出さない）
+	var ADVANCING_KEY = 'inesaba-world-advancing';
+	var advancingMemo = {};
+	try { advancingMemo = JSON.parse(localStorage.getItem(ADVANCING_KEY) || '{}') || {}; } catch (e) { advancingMemo = {}; }
+	function rememberAdvancing(world, advancing) {
+		if (!world || advancingMemo[world.name] === advancing) return;
+		advancingMemo[world.name] = advancing;
+		try { localStorage.setItem(ADVANCING_KEY, JSON.stringify(advancingMemo)); } catch (e) { /* 覚えられなくても動く */ }
+	}
 
 	// 開いているかどうか（前に開いていたら、次に来たときも開いておく）
 	var infoOpen = false;
@@ -434,34 +444,52 @@
 		info.hidden = false;
 	}
 
-	// 更新を頼んだときのワールドを覚えておく（ワールドを切り替える前に頼んだ分の結果を使わないため）
-	$(me).bind('worldupdating', function () {
-		requestWorld = me.world;
-	});
-
-	$(me).bind('worldupdated', function (event, update) {
-		if (requestWorld !== me.world || typeof update.servertime !== 'number') return;
+	// 更新を1つ取り込む。at は更新が届いた時刻
+	function handleUpdate(update, at) {
+		if (typeof update.servertime !== 'number') return;
 		var ticks = update.servertime;
-		var advancing = infoState ? infoState.advancing : false;
-		if (infoState && Date.now() - infoState.at >= 1000) {
-			// 1秒以上たっても時刻が同じなら、時刻が進まないワールド
+		var advancing;
+		if (infoState && at - infoState.at >= 1000) {
+			// 1秒以上たっても時刻が同じなら、時刻が進まないワールド（ネザー・エンドなど）
 			advancing = ticks !== infoState.ticks;
+			rememberAdvancing(me.world, advancing);
+		} else if (infoState) {
+			advancing = infoState.advancing;
+		} else {
+			// このワールドの最初の更新：前に確かめたことがあれば、その結果ですぐ出す
+			advancing = me.world ? advancingMemo[me.world.name] === true : false;
 		}
 		infoState = {
 			ticks: ticks,
-			at: Date.now(),
+			at: at,
 			hasStorm: !!update.hasStorm,
 			isThundering: !!update.isThundering,
 			players: typeof update.currentcount === 'number' ? update.currentcount : null,
 			advancing: advancing
 		};
 		renderInfo();
+	}
+
+	// 更新を頼んだときのワールド（js/inesaba.js が覚えている）。
+	// ワールドを切り替える前に頼んだ分の結果は使わない
+	function requestedWorld() {
+		return window.inesabaUpdates ? window.inesabaUpdates.requestWorld : me.world;
+	}
+
+	$(me).bind('worldupdated', function (event, update) {
+		if (requestedWorld() !== me.world) return;
+		handleUpdate(update, Date.now());
 	});
+
+	// このファイルが読み込まれる前に届いていた更新を使う（最初の更新を取り逃さないように）
+	var lastUpdate = window.inesabaUpdates && window.inesabaUpdates.last;
+	if (lastUpdate && lastUpdate.world === me.world) {
+		handleUpdate(lastUpdate.update, lastUpdate.at);
+	}
 
 	// ワールドを変えたら、時刻が進むかどうかを見直す
 	$(me).bind('worldchanged', function () {
 		infoState = null;
-		requestWorld = null;
 		renderInfo();
 	});
 
