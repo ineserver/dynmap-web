@@ -249,7 +249,7 @@
         sidebar.innerHTML = `
             <div class="search-container">
                 <a href="https://www.1necat.net" target="_blank" style="display: flex; align-items: center; text-decoration: none; flex-shrink: 0;">
-                    <img src="https://img.1necat.net/%E6%96%B0%E3%83%AD%E3%82%B4.png" alt="Logo" style="width: 36px; height: 36px; margin-right: 12px; border-radius: 50%; object-fit: cover;">
+                    <img src="https://img.1necat.net/%E6%96%B0%E3%83%AD%E3%82%B4.png" alt="Logo" style="width: 32px; height: 32px; margin-right: 12px; border-radius: 50%; object-fit: cover;">
                 </a>
                 <button type="button" id="active-category-tag" title="カテゴリの絞り込みをやめる"></button>
                 <input type="text" id="search-input" placeholder="ここで検索..." autocomplete="off">
@@ -1230,9 +1230,11 @@
         for (var i = 0; i < CATEGORIES.length; i++) {
             var cat = CATEGORIES[i];
             if (countCategoryItems(cat) === 0) continue;
+            // PC はアイコンだけの丸いボタン（名前はカーソルを合わせると出る）、スマホは名前付き
             html += '<button type="button" class="category-chip' + (activeCategory === cat.key ? ' active' : '') +
-                '" data-category="' + cat.key + '" aria-pressed="' + (activeCategory === cat.key) + '">' +
-                categoryIconHtml(cat, 16) + '<span>' + escapeHtml(cat.label) + '</span></button>';
+                '" data-category="' + cat.key + '" aria-pressed="' + (activeCategory === cat.key) + '"' +
+                ' title="' + escapeHtml(cat.label) + '" aria-label="' + escapeHtml(cat.label) + '">' +
+                categoryIconHtml(cat, 24) + '<span>' + escapeHtml(cat.label) + '</span></button>';
         }
         box.innerHTML = html;
         box.style.display = html ? '' : 'none';
