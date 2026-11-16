@@ -1496,11 +1496,6 @@ div.statusmessage {
         transform: translateY(0);
     }
 
-    body.detail-active #unified-control {
-        bottom: 150px !important;
-        transition: bottom 0.3s ease;
-    }
-
     body.detail-active #rotatable-compass {
         bottom: 200px !important;   /* ズームボタン（120px）との間を 10px ほどあける */
         transition: bottom 0.3s ease;
@@ -2263,17 +2258,40 @@ div.statusmessage {
     }
 }
 
+/* スマホ：平面⇔俯瞰のサムネイルは出さず、レイヤのボタン（押すとシート）だけを
+   右上、カテゴリのチップの列の下に置く（Google マップのアプリと同じ位置） */
 @media (max-width: 768px) {
+    #unified-control {
+        /* 検索カードの下端（JS が --inesaba-search-bottom に入れる）＋チップの列（約 40px）＋すき間 */
+        top: calc(var(--inesaba-search-bottom, 58px) + 50px);
+        right: 10px;
+        bottom: auto;
+        left: auto;
+    }
+
+    /* チップが隠れているとき（一覧・詳細パネルを開いている間、チップのないワールド）は、検索カードのすぐ下へ */
+    body:has(#search-results.active) #unified-control,
+    body.detail-active #unified-control,
+    body:has(#category-chips:empty) #unified-control {
+        top: calc(var(--inesaba-search-bottom, 58px) + 10px);
+    }
+
     #map-toggle {
-        width: 56px;
-        height: 56px;
+        display: none;
     }
 
-    #map-toggle .map-toggle-label {
-        font-size: 11px;
+    #unified-control-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
     }
 
-    /* 計測パネル（下の中央）と重なるので、計測中は隠す */
+    #unified-control-btn svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    /* 計測中はチップと同じく隠す（地図に点を置く操作のじゃまをしない） */
     body.inesaba-measuring #unified-control {
         display: none;
     }
