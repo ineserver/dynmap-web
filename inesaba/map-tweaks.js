@@ -72,6 +72,7 @@
 	var svgPin = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#E74C3C" style="vertical-align: middle; margin-right: 8px;"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>';
 	var svgShare = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1976d2" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>';
 	var svgCopy = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5f6368" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>';
+	var svgRuler = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5b8064" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>';
 
 	function notify(message) {
 		if (window.showToast) {
@@ -97,7 +98,10 @@
 			'</div>' +
 			'<div id="menu-pin" style="' + menuItemStyle + '" ' + menuItemHover + '>' + svgPin + 'ピンを刺す</div>' +
 			'<div id="menu-share" style="' + menuItemStyle + '" ' + menuItemHover + '>' + svgShare + '共有する</div>' +
-			'<div id="menu-copy" style="' + menuItemStyle + 'border-bottom: none;" ' + menuItemHover + '>' + svgCopy + '座標をコピー</div>';
+			'<div id="menu-copy" style="' + menuItemStyle + '" ' + menuItemHover + '>' + svgCopy + '座標をコピー</div>' +
+			'<div id="menu-measure" style="' + menuItemStyle + 'border-bottom: none;" ' + menuItemHover + '>' + svgRuler + '距離を測る</div>';
+
+		var clickLoc = { x: loc.x, z: loc.z };
 
 		coordPopup.style.display = 'block';
 		coordPopup.style.left = e.originalEvent.clientX + 'px';
@@ -150,7 +154,150 @@
 				});
 			}
 		};
+
+		document.getElementById('menu-measure').onclick = function () {
+			coordPopup.style.display = 'none';
+			startMeasure(clickLoc);
+		};
 	});
+
+	// ---- 距離を測る ----
+	// 地図をクリックするたびに点を足し、折れ線の合計距離を出す。
+	// 点はワールド座標で持つので、マップタイプ（平面/俯瞰）を切り替えても描き直せる。
+	var WALK_SPEED = 4.317;   // ブロック/秒（歩き）
+	var SPRINT_SPEED = 5.612; // ブロック/秒（ダッシュ）
+	var measure = null;
+
+	function formatNumber(n) {
+		return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+	}
+
+	function formatDuration(seconds) {
+		if (seconds < 60) {
+			return '約' + Math.max(1, Math.round(seconds)) + '秒';
+		}
+		var m = Math.floor(seconds / 60);
+		var s = Math.round((seconds - m * 60) / 10) * 10;
+		if (s === 60) { m++; s = 0; }
+		return '約' + m + '分' + (s ? s + '秒' : '');
+	}
+
+	function measureTotal() {
+		var total = 0;
+		for (var i = 1; i < measure.points.length; i++) {
+			var a = measure.points[i - 1], b = measure.points[i];
+			total += Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.z - a.z) * (b.z - a.z));
+		}
+		return total;
+	}
+
+	function drawMeasure() {
+		if (!measure) return;
+		measure.layer.clearLayers();
+		var proj = me.getProjection();
+		var latlngs = measure.points.map(function (p) {
+			return proj.fromLocationToLatLng({ x: p.x, y: 64, z: p.z });
+		});
+		if (latlngs.length >= 2) {
+			// 白い縁取り＋青い線で、どの地図の上でも見えるように
+			L.polyline(latlngs, { color: '#ffffff', weight: 7, opacity: 0.8, interactive: false }).addTo(measure.layer);
+			L.polyline(latlngs, { color: '#1a73e8', weight: 3, opacity: 1, interactive: false }).addTo(measure.layer);
+		}
+		latlngs.forEach(function (ll) {
+			L.circleMarker(ll, { radius: 5, color: '#1a73e8', weight: 2, fillColor: '#ffffff', fillOpacity: 1, interactive: false }).addTo(measure.layer);
+		});
+		updateMeasurePanel();
+	}
+
+	function updateMeasurePanel() {
+		if (!measure) return;
+		var total = measureTotal();
+		var n = measure.points.length;
+		measure.panel.querySelector('.measure-total').innerHTML = n >= 2
+			? '合計 <strong>' + formatNumber(total) + '</strong> ブロック'
+			: '<span class="measure-placeholder">― ブロック</span>';
+		measure.panel.querySelector('.measure-sub').textContent = n >= 2
+			? '徒歩 ' + formatDuration(total / WALK_SPEED) + '・ダッシュ ' + formatDuration(total / SPRINT_SPEED)
+			: '';
+		measure.panel.querySelector('.measure-hint').textContent = n === 0
+			? '地図をクリックして、始点を置いてください'
+			: '地図をクリックして、点を追加';
+		measure.panel.querySelector('#measure-undo').disabled = (n === 0);
+	}
+
+	function startMeasure(start) {
+		stopMeasure();
+		// 詳細パネルが開いていたら閉じる（スマホでは下のパネルと重なるため）
+		if (document.body.classList.contains('detail-active')) {
+			var closeBtn = document.getElementById('detail-close');
+			if (closeBtn) closeBtn.click();
+		}
+
+		var panel = document.createElement('div');
+		panel.id = 'measure-panel';
+		panel.innerHTML =
+			'<div class="measure-head">' + svgRuler + '<span>距離を測る</span></div>' +
+			'<div class="measure-total"></div>' +
+			'<div class="measure-sub"></div>' +
+			'<div class="measure-hint"></div>' +
+			'<div class="measure-actions">' +
+			'<button type="button" id="measure-undo">1つ戻す</button>' +
+			'<button type="button" id="measure-end">終了</button>' +
+			'</div>';
+		document.body.appendChild(panel);
+
+		measure = { points: [], layer: L.layerGroup().addTo(map), panel: panel };
+		document.body.classList.add('inesaba-measuring');
+		// ダブルクリックで点が2つ入ってズームしてしまうのを防ぐ
+		if (map.doubleClickZoom) map.doubleClickZoom.disable();
+
+		panel.querySelector('#measure-undo').onclick = function (e) {
+			e.stopPropagation();
+			if (measure && measure.points.length) {
+				measure.points.pop();
+				drawMeasure();
+			}
+		};
+		panel.querySelector('#measure-end').onclick = function (e) {
+			e.stopPropagation();
+			stopMeasure();
+		};
+
+		if (start) measure.points.push({ x: start.x, z: start.z });
+		drawMeasure();
+	}
+
+	function stopMeasure() {
+		if (!measure) return;
+		map.removeLayer(measure.layer);
+		if (measure.panel.parentNode) measure.panel.parentNode.removeChild(measure.panel);
+		measure = null;
+		document.body.classList.remove('inesaba-measuring');
+		if (map.doubleClickZoom) map.doubleClickZoom.enable();
+	}
+
+	map.on('click', function (e) {
+		if (!measure) return;
+		var loc = me.getProjection().fromLatLngToLocation(e.latlng, 64);
+		measure.points.push({ x: loc.x, z: loc.z });
+		drawMeasure();
+	});
+
+	// マップタイプを切り替えたら描き直し、ワールドを変えたら終了
+	$(me).bind('mapchanged', function () { drawMeasure(); });
+	$(me).bind('worldchanged', function () { stopMeasure(); });
+
+	// Esc は計測の終了だけに使う（検索結果や詳細パネルは閉じない）。
+	// capture で先に受け取り、ほかの Esc の処理に渡さない
+	document.addEventListener('keydown', function (e) {
+		if (e.key === 'Escape' && measure) {
+			stopMeasure();
+			e.stopPropagation();
+		}
+	}, true);
+
+	window.inesabaStartMeasure = startMeasure;
+	window.inesabaIsMeasuring = function () { return !!measure; };
 
 	// メニュー外のクリック・地図の移動で閉じる
 	document.addEventListener('click', function (e) {
