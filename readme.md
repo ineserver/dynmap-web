@@ -14,8 +14,8 @@ Dynmap は `configuration.txt` の `components` に書かれた `type` ごとに
 |---|---|
 | `js/inesaba.js` | 読み込み口（`type: inesaba`）。標準のCSSを止めて `inesaba/` のCSSに差し替え、ファビコンなどを整え、UIスクリプトを読み込む |
 | `js/inesaba-markers.js` | マーカー表示の読み込み口（`type: inesaba-markers`）。標準の `js/markers.js` の代わりに `inesaba/markers.js` を使わせる |
-| `inesaba/custom-search.js` | 検索、詳細パネル、マップタイプ・レイヤー切替、コンパス、スマホ操作 |
-| `inesaba/map-tweaks.js` | ズームの細かさ、縮尺バー、右クリックメニュー（ピン・共有・座標コピー） |
+| `inesaba/custom-search.js` | 検索（表記ゆれ吸収・カテゴリのチップ）、詳細パネル（住所・最寄り駅と徒歩時間・面積や長さ・場所ごとのリンク）、マップタイプ・レイヤー切替、コンパス、スマホ操作 |
+| `inesaba/map-tweaks.js` | ズームの細かさ、縮尺バー、右クリックメニュー（ピン・共有・座標コピー・距離を測る）、距離の計測 |
 | `inesaba/markers.js` | SVGアイコン、広告の2行ラベル、市町村・字の点線とラベル、クリックで詳細パネル |
 | `inesaba/standalone.css`<br>`inesaba/dynmap_style.css` | 見た目。標準の `css/standalone.css` / `css/dynmap_style.css` の代わりに使う |
 
