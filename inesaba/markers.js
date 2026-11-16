@@ -240,7 +240,9 @@ window.InesabaMarkers = function (dynmap, configuration) {
 	// マーカーの見た目（ピン。駅は四角いアイコンも）を作る。marker の div（.mapMarker）には色を --pin-color で渡す
 	function createPinElement(markerDiv, set, marker) {
 		var style = pinStyleFor(set.id, marker.icon);
-		markerDiv.classList.add('has-pin');
+		// 作った直後は隠しておき、relayoutMarkers が置き場所を決めてから出す
+		// （Dynmap はズームのたびにマーカーを作り直すので、決める前の全部が一瞬見えてしまう）
+		markerDiv.classList.add('has-pin', 'layout-pending');
 		markerDiv.setAttribute('data-set', set.id);
 		markerDiv.style.setProperty('--pin-color', style.color);
 
@@ -281,7 +283,7 @@ window.InesabaMarkers = function (dynmap, configuration) {
 	// 同じカテゴリの中は登録順（地図を動かすたびに出る名前が入れ替わらないように）
 	var MARKER_EXTRA_ZOOM = 2;  // 最小ズームより何段階引いたところまで、空いていれば出すか
 	var LAYOUT_PAD = 4;         // ピン・名前のまわりにとる余白
-	var LAYOUT_MARGIN = 80;     // 画面の外でも、これだけ内側に近いものは並べる
+	// 画面の外も、上下左右に画面 1 枚ぶんまでは置き場所を決めておく（地図を動かして入ってきたときにすぐ出るように）
 	var SET_PRIORITY = { markers: 3, station: 4, ads: 5, commercial: 6, public: 7, residential: 8 };
 	var SELECTED_PIN = { w: 36, h: 47 };  // 選んだ場所の赤いピンの大きさ（custom-search.js と同じ）
 
@@ -297,6 +299,7 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		var map = dynmap.map;
 		if (!map) return;
 		var size = map.getSize();
+		var margin = Math.max(size.x, size.y);
 		var mapRect = map.getContainer().getBoundingClientRect();
 		var filterSets = window.inesabaFilterSets;
 		var selected = window.inesabaSelectedMarker;
@@ -326,9 +329,10 @@ window.InesabaMarkers = function (dynmap, configuration) {
 				var el = layer.getElement ? layer.getElement() : null;
 				if (!el) return;
 				order++;
-				el.classList.remove('label-left', 'label-hidden', 'declutter-hidden');
 				var pt = map.latLngToContainerPoint(layer.getLatLng());
-				if (pt.x < -LAYOUT_MARGIN || pt.y < -LAYOUT_MARGIN || pt.x > size.x + LAYOUT_MARGIN || pt.y > size.y + LAYOUT_MARGIN) return;
+				// 遠くのものは触らない（まだ置き場所を決めていないものは、隠れたまま）
+				if (pt.x < -margin || pt.y < -margin || pt.x > size.x + margin || pt.y > size.y + margin) return;
+				el.classList.remove('label-left', 'label-hidden', 'declutter-hidden', 'layout-pending');
 				var isSelected = marker === selected;
 				var isHit = !!(filterSets && filterSets.indexOf(set.id) >= 0);
 				var prio = SET_PRIORITY[set.id] || 9;
@@ -394,11 +398,16 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		});
 	}
 
-	// 地図を動かし終わったとき・マーカーが増減したときなどに置き直す（まとめて 1 回にする）
-	var relayoutTimer = null;
+	// 地図を動かし終わったとき・マーカーが増減したときなどに置き直す。
+	// ズームでマーカーが一斉に作り直されるときも 1 回にまとめ、画面に描かれる前（今の処理が終わった直後）に行う
+	var relayoutQueued = false;
 	function scheduleRelayout() {
-		clearTimeout(relayoutTimer);
-		relayoutTimer = setTimeout(relayoutMarkers, 30);
+		if (relayoutQueued) return;
+		relayoutQueued = true;
+		Promise.resolve().then(function () {
+			relayoutQueued = false;
+			relayoutMarkers();
+		});
 	}
 	window.inesabaRelayoutMarkers = scheduleRelayout;
 	dynmap.map.on('moveend zoomend resize layeradd layerremove', scheduleRelayout);

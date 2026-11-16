@@ -2932,3 +2932,8 @@ body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit.labe
 .dynmap .mapMarker.declutter-hidden {
     display: none !important;
 }
+
+/* 作ったばかりで、まだ置き場所が決まっていないマーカー（大きさは測れるよう visibility で隠す） */
+.dynmap .mapMarker.layout-pending {
+    visibility: hidden !important;
+}
