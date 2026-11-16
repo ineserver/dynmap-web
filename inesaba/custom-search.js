@@ -313,14 +313,14 @@
             chooseCategory(null);
         });
 
-        // 可動式コンパスを追加
+        // 可動式コンパスを追加（白い丸に、北が赤・南が灰色の針）
         var compass = document.createElement('div');
         compass.id = 'rotatable-compass';
         compass.innerHTML = `
             <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="50" cy="50" r="48" fill="rgba(0,0,0,0.6)" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+                <circle cx="50" cy="50" r="48" fill="#fff"/>
                 <polygon points="50,12 42,50 50,42 58,50" fill="#E74C3C"/>
-                <polygon points="50,88 42,50 50,58 58,50" fill="#fff"/>
+                <polygon points="50,88 42,50 50,58 58,50" fill="#9aa0a6"/>
                 <circle cx="50" cy="50" r="4" fill="#fff"/>
             </svg>
         `;
