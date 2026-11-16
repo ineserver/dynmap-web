@@ -1672,16 +1672,14 @@
             if (!isStation) {
                 var nearestStation = findNearestStation(x, z);
                 if (nearestStation) {
+                    // 駅のアイコンは地図・上のカテゴリのボタンと同じもの（markers.js の createMarkerSVGIcon）
+                    var stationIcon = window.createMarkerSVGIcon
+                        ? '<img src="' + window.createMarkerSVGIcon('station', 16) + '" alt="" style="width: 16px; height: 16px; vertical-align: middle; margin-right: 4px; image-rendering: auto;">'
+                        : '';
                     content += '<div class="detail-section">' +
                         '<div class="detail-section-title">最寄り駅</div>' +
                         '<div class="detail-section-content">' +
-                        '<svg width="14" height="14" viewBox="0 0 16 16" style="vertical-align: middle; margin-right: 4px;">' +
-                        '<rect x="1" y="1" width="14" height="14" rx="3" fill="#000000"/>' +
-                        '<rect x="3" y="4" width="4" height="3" fill="#FFFFFF"/>' +
-                        '<rect x="9" y="4" width="4" height="3" fill="#FFFFFF"/>' +
-                        '<circle cx="5" cy="10" r="1.5" fill="#FFFFFF"/>' +
-                        '<circle cx="11" cy="10" r="1.5" fill="#FFFFFF"/>' +
-                        '</svg>' +
+                        stationIcon +
                         '<strong>' + labelHtml(nearestStation.label) + '</strong><br>' +
                         '<span style="margin-top: 4px; display: inline-block;">約 ' + formatNumber(nearestStation.distance) + ' ブロック</span>' +
                         '<div class="travel-time">' + travelTimeText(nearestStation.distance) + '（直線距離）</div>' +

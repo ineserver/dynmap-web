@@ -119,6 +119,9 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		return dynmap.getProjection().fromLocationToLatLng({ x: marker.x, y: marker.y, z: marker.z });
 	}
 
+	// 電車の線画（24×24）。上のカテゴリのボタン（custom-search.js の CATEGORIES）・ピンと同じ形
+	var STATION_GLYPH = '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M8.5 13.5h.01M15.5 13.5h.01M8 21l2-4M16 21l-2-4"/>';
+
 	// SVGアイコン生成関数
 	function createSVGIcon(setId, size) {
 		size = size || 16;
@@ -126,16 +129,11 @@ window.InesabaMarkers = function (dynmap, configuration) {
 
 		// カテゴリ別のSVGアイコン
 		if (setId === 'station') {
-			// 駅 - 角丸四角＋電車のアイコン
+			// 駅 - 黒い角丸四角に、上のカテゴリのボタン（駅）・ピンと同じ電車の線画を白で
 			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 16 16">' +
 				'<rect x="1" y="1" width="14" height="14" rx="3" fill="#000000" stroke="#FFFFFF" stroke-width="1.5"/>' +
-				'<g transform="translate(4.5, 4.5)">' +
-				'<rect x="0.5" y="0.5" width="6" height="5" rx="0.5" fill="#FFFFFF"/>' +
-				'<rect x="1" y="1.5" width="2" height="2" fill="#000000"/>' +
-				'<rect x="4" y="1.5" width="2" height="2" fill="#000000"/>' +
-				'<circle cx="2" cy="5.2" r="0.5" fill="#000000"/>' +
-				'<circle cx="5" cy="5.2" r="0.5" fill="#000000"/>' +
-				'</g>' +
+				'<g transform="translate(2 2) scale(0.5)" fill="none" stroke="#FFFFFF" stroke-width="2.4"' +
+				' stroke-linecap="round" stroke-linejoin="round">' + STATION_GLYPH + '</g>' +
 				'</svg>';
 		} else if (setId === 'public') {
 			// 公共施設 - 白縁+灰色円+白丸
@@ -202,7 +200,7 @@ window.InesabaMarkers = function (dynmap, configuration) {
 	};
 	// 絵柄（24×24 の線画。白い線で描く）
 	var PIN_GLYPHS = {
-		train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M8.5 13.5h.01M15.5 13.5h.01M8 21l2-4M16 21l-2-4"/>',
+		train: STATION_GLYPH,
 		bag: '<path d="M5.5 8h13l-1 12.5h-11z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
 		facility: '<path d="M3 9.5L12 4l9 5.5"/><path d="M5.5 10v8M10 10v8M14 10v8M18.5 10v8M3 20.5h18"/>',
 		office: '<rect x="6" y="3" width="12" height="18" rx="1"/><path d="M10 7h.01M14 7h.01M10 11h.01M14 11h.01M10 15h.01M14 15h.01M11 21v-3h2v3"/>',
