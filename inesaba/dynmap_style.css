@@ -1811,41 +1811,142 @@ div.statusmessage {
     opacity: 0 !important;
 }
 
-/* カスタム統合コントロール（マップ + レイヤー） */
+/* カスタム統合コントロール（左下：切り替えサムネイル + 一覧ボタン） */
 #unified-control {
     position: fixed;
-    bottom: 50px;
+    bottom: 46px;           /* 下の縮尺バーと重ならない高さ */
     left: 10px;
     z-index: 1001;
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
 }
 
+/* 平面⇔俯瞰の切り替えサムネイル（Google マップの「レイヤ」風） */
+#map-toggle {
+    position: relative;
+    width: 68px;
+    height: 68px;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.2);
+    transition: box-shadow 0.2s;
+}
+
+#map-toggle:hover {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+#map-toggle:focus-visible,
+#unified-control-btn:focus-visible {
+    outline: 2px solid #5b8064;
+    outline-offset: 2px;
+}
+
+#map-toggle .map-toggle-tiles {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background-color: #2b2b2b;  /* 絵の読み込み中・まだ描かれていない場所 */
+    border-radius: 8px;
+}
+
+#map-toggle .map-toggle-tiles img {
+    position: absolute;
+    max-width: none;
+    image-rendering: auto;      /* 縮小表示なので、ドット絵風ではなくなめらかに */
+    pointer-events: none;
+}
+
+#map-toggle .map-toggle-label {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 12px 2px 4px;
+    background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.75));
+    color: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+/* 切り替え先がないワールド（shizai など）：今の地図を暗く出し、「俯瞰なし」と書く */
+#unified-control.no-alt #map-toggle .map-toggle-tiles {
+    filter: grayscale(1) brightness(0.6);
+}
+
+#unified-control.no-alt #map-toggle .map-toggle-label {
+    top: 0;
+    padding: 0 2px;
+    background: none;
+    font-size: 11px;
+}
+
+/* 一覧（マップタイプ・ワールド・オーバーレイ・ツール）を開く小さいボタン */
 #unified-control-btn {
-    width: 44px;
-    height: 44px;
-    background: rgba(0, 0, 0, 0.6);
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    background: #fff;
+    color: #3c4043;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.15);
+    transition: background-color 0.2s, color 0.2s;
 }
 
 #unified-control-btn:hover {
-    background: rgba(0, 0, 0, 0.8);
+    background: #f1f3f4;
+}
+
+#unified-control-btn[aria-expanded="true"] {
+    background: #e8f3ed;
+    color: #5b8064;
 }
 
 #unified-control-panel {
     display: none;
     position: absolute;
-    bottom: 50px;
+    bottom: calc(100% + 8px);   /* サムネイルの上に開く */
     left: 0;
     background: rgba(0, 0, 0, 0.85);
     border-radius: 8px;
     min-width: 200px;
-    max-height: 400px;
+    max-height: min(400px, 60vh);
     overflow-y: auto;
     padding: 8px 0;
+}
+
+@media (max-width: 768px) {
+    #map-toggle {
+        width: 56px;
+        height: 56px;
+    }
+
+    #map-toggle .map-toggle-label {
+        font-size: 11px;
+    }
+
+    /* 計測パネル（下の中央）と重なるので、計測中は隠す */
+    body.inesaba-measuring #unified-control {
+        display: none;
+    }
 }
 
 #unified-control-panel.active {
@@ -2000,12 +2101,19 @@ textarea,
    追加機能（カテゴリのチップ・徒歩時間・距離を測る）
    ===================================================================== */
 
-/* ---- カテゴリのチップ（検索窓の下）---- */
+/* ---- カテゴリのチップ（検索カードの外。地図の上に浮かせる）---- */
+/* PC：検索窓の右に横並び。検索カードは left 10px・幅 360px、検索窓の行は高さ 60px */
 #category-chips {
+    position: absolute;
+    top: 20px;              /* 検索窓の縦の中央（10 + 60/2）に、高さ 32px のチップをそろえる（上下の余白 4px 込み） */
+    left: 378px;            /* カードの右端（370px）から少しあける（左の余白 4px 込み） */
+    z-index: 9998;
+    box-sizing: border-box;
+    width: max-content;     /* チップの分だけの幅にして、すき間の地図は普通に触れるようにする */
+    max-width: calc(100vw - 388px);
     display: flex;
-    gap: 6px;
-    padding: 0 15px 10px;
-    background: #f8f9fa;
+    gap: 8px;
+    padding: 4px;           /* はみ出した影が切れないように */
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
@@ -2018,61 +2126,111 @@ textarea,
 .category-chip {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     flex-shrink: 0;
-    padding: 4px 12px;
-    border: 1px solid #dadce0;
+    height: 32px;
+    padding: 0 14px 0 10px;
+    border: none;
     border-radius: 16px;
     background: #fff;
     color: #3c4043;
     font-family: 'Noto Sans JP', sans-serif;
-    font-size: 12px;
-    line-height: 1.5;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
     cursor: pointer;
-    transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+    box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+    transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 
 .category-chip img {
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
+    image-rendering: auto;
 }
 
 .category-chip:hover {
-    background: #e8f3ed;
-    border-color: #5b8064;
+    background: #f1f3f4;
+    box-shadow: 0 1px 3px rgba(60, 64, 67, 0.3), 0 4px 8px 3px rgba(60, 64, 67, 0.15);
 }
 
+/* 選択中：地図は緑が多く、濃い緑だと溶け込むので、薄い緑に濃い文字と緑の縁取りにする */
 .category-chip.active {
+    background: #dcebe0;
+    color: #24452d;
+    box-shadow: inset 0 0 0 2px #5b8064, 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+}
+
+.category-chip.active:hover {
+    background: #cfe3d5;
+}
+
+.category-chip:focus-visible {
+    outline: 2px solid #5b8064;
+    outline-offset: 2px;
+}
+
+/* 検索窓の中の「選んでいるカテゴリ」の札（スマホでチップが隠れている間だけ出す） */
+#active-category-tag {
+    display: none;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    margin-right: 8px;
+    padding: 4px 8px;
+    border: none;
+    border-radius: 12px;
     background: #5b8064;
-    border-color: #5b8064;
     color: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
 }
 
-/* チップがあるときは、検索窓ではなくチップの行がカードの下端になる */
-body:not(.detail-active) #custom-sidebar:has(#category-chips:not(:empty)) .search-container {
-    border-radius: 12px 12px 0 0;
+#active-category-tag img {
+    width: 14px;
+    height: 14px;
+    image-rendering: auto;
 }
 
-body:not(.detail-active) #custom-sidebar:has(#search-results:not(.active)) #category-chips {
-    border-radius: 0 0 12px 12px;
+#active-category-tag svg {
+    opacity: 0.8;
 }
 
-body:not(.detail-active) #custom-sidebar:has(#search-results.active):has(#category-chips:not(:empty)) .search-container {
-    border-bottom: none;
-}
-
-#custom-sidebar:has(#search-results.active) #category-chips {
-    border-bottom: 1px solid #e0e0e0;
-}
-
-/* 詳細パネルを開いている間はチップを隠す */
-body.detail-active #category-chips {
-    display: none !important;
-}
-
+/* スマホ：検索窓の下に浮かせる */
 @media (max-width: 768px) {
     #category-chips {
-        padding: 0 12px 10px;
+        /* 検索カードの下端（JS が --inesaba-search-bottom に入れる）から 8px 下。余白 4px 込み */
+        top: calc(var(--inesaba-search-bottom, 58px) + 4px);
+        left: 6px;
+        max-width: calc(100vw - 12px);
+        gap: 6px;
+    }
+
+    .category-chip {
+        height: 30px;
+        padding: 0 12px 0 8px;
+        font-size: 12px;
+    }
+
+    /* 検索結果の一覧・詳細パネルを開いている間はチップを隠し、検索窓の札で選んだカテゴリを示す */
+    body:has(#search-results.active) #category-chips,
+    body.detail-active #category-chips {
+        display: none !important;
+    }
+
+    body:has(#search-results.active) #active-category-tag.show,
+    body.detail-active #active-category-tag.show {
+        display: inline-flex;
+    }
+
+    /* 計測中はチップを隠す（地図に点を置く操作のじゃまをしない） */
+    body.inesaba-measuring #category-chips {
+        display: none !important;
     }
 }
 

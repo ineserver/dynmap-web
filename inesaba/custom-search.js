@@ -3,6 +3,7 @@
 (function () {
     var selectedMarker = null;
     var highlightMarker = null; // 選択中マーカーの赤いピン
+    var closeUnifiedPanel = function () {}; // 左下の一覧パネルを閉じる（injectUI で中身を入れる）
 
     // ■ HTML に差し込む文字列の安全化
     // プレイヤーが書いた文字（店名・PR文など）は、必ずこれを通してから innerHTML に入れる
@@ -250,6 +251,7 @@
                 <a href="https://www.1necat.net" target="_blank" style="display: flex; align-items: center; text-decoration: none; flex-shrink: 0;">
                     <img src="https://img.1necat.net/%E6%96%B0%E3%83%AD%E3%82%B4.png" alt="Logo" style="width: 36px; height: 36px; margin-right: 12px; border-radius: 50%; object-fit: cover;">
                 </a>
+                <button type="button" id="active-category-tag" title="カテゴリの絞り込みをやめる"></button>
                 <input type="text" id="search-input" placeholder="ここで検索..." autocomplete="off">
                 <div id="close-search" title="閉じる" style="flex-shrink: 0; margin-left: 8px;">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -257,7 +259,6 @@
                     </svg>
                 </div>
             </div>
-            <div id="category-chips"></div>
             <div id="search-options" style="padding: 6px 15px; border-bottom: 1px solid #e0e0e0; background: #fafafa; display: none;">
                 <label style="display: flex; align-items: center; cursor: pointer; font-size: 12px; color: #5f6368;">
                     <input type="checkbox" id="include-protection" style="margin-right: 6px;">
@@ -289,6 +290,29 @@
         `;
         document.body.appendChild(sidebar);
 
+        // カテゴリのチップは検索カードの外に置き、地図の上に浮かせる
+        // （PC は検索窓の右に横並び、スマホは検索窓の下）
+        var chipBox = document.createElement('div');
+        chipBox.id = 'category-chips';
+        document.body.appendChild(chipBox);
+
+        // スマホではチップを検索カードのすぐ下に置くので、カードの下端の位置を CSS に渡す
+        // （「領域保護を含める」の行が出るとカードが伸びるため、固定値にはしない）
+        function updateSearchBottom() {
+            var bottom = Math.round(sidebar.getBoundingClientRect().bottom);
+            document.documentElement.style.setProperty('--inesaba-search-bottom', bottom + 'px');
+        }
+        if (window.ResizeObserver) {
+            new ResizeObserver(updateSearchBottom).observe(sidebar);
+        }
+        window.addEventListener('resize', updateSearchBottom);
+        updateSearchBottom();
+
+        document.getElementById('active-category-tag').addEventListener('click', function (e) {
+            e.stopPropagation();
+            chooseCategory(null);
+        });
+
         // 可動式コンパスを追加
         var compass = document.createElement('div');
         compass.id = 'rotatable-compass';
@@ -302,14 +326,21 @@
         `;
         document.body.appendChild(compass);
 
-        // 統合コントロール（マップタイプ + レイヤー）を追加
+        // 統合コントロール（左下）
+        //   大きいサムネイル … 押すと平面⇔俯瞰をすぐ切り替える（Google マップの「レイヤ」風）
+        //   横の小さいボタン … マップタイプ・ワールド・オーバーレイ・ツールの一覧を開く
         var unifiedControl = document.createElement('div');
         unifiedControl.id = 'unified-control';
         unifiedControl.innerHTML = `
-            <button id="unified-control-btn">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M12 2L3 7L12 12L21 7L12 2Z" fill="white" fill-opacity="0.8"/>
-                    <path d="M3 17L12 22L21 17M3 12L12 17L21 12" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <button type="button" id="map-toggle">
+                <span class="map-toggle-tiles"></span>
+                <span class="map-toggle-label"></span>
+            </button>
+            <button type="button" id="unified-control-btn" title="マップ・オーバーレイ・ツール" aria-label="マップ・オーバーレイ・ツールの一覧" aria-expanded="false">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3L2 8l10 5 10-5-10-5z"/>
+                    <path d="M2 13l10 5 10-5"/>
+                    <path d="M2 18l10 5 10-5" opacity="0.5"/>
                 </svg>
             </button>
             <div id="unified-control-panel"></div>
@@ -377,7 +408,7 @@
             panel.querySelectorAll('.tool-item[data-tool="measure"]').forEach(function (item) {
                 item.onclick = function (e) {
                     e.stopPropagation();
-                    document.getElementById('unified-control-panel').classList.remove('active');
+                    setUnifiedPanelOpen(false);
                     if (window.inesabaStartMeasure) window.inesabaStartMeasure(null);
                 };
             });
@@ -390,7 +421,7 @@
                     var world = d.worlds[worldName];
                     if (world && world.maps[mapName]) {
                         d.selectMapAndPan(world.maps[mapName], null);
-                        document.getElementById('unified-control-panel').classList.remove('active');
+                        setUnifiedPanelOpen(false);
                         setTimeout(updateUnifiedControlPanel, 100);
                     }
                 };
@@ -493,21 +524,39 @@
             });
         }
 
-        // ボタンクリックでパネル表示/非表示
+        // 一覧パネルの開け閉め
+        function setUnifiedPanelOpen(open) {
+            var panel = document.getElementById('unified-control-panel');
+            if (open) updateUnifiedControlPanel();
+            panel.classList.toggle('active', open);
+            document.getElementById('unified-control-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+        closeUnifiedPanel = function () { setUnifiedPanelOpen(false); };
+
+        // 小さいボタンで一覧を開く/閉じる
         document.getElementById('unified-control-btn').onclick = function (e) {
             e.stopPropagation();
-            var panel = document.getElementById('unified-control-panel');
-            if (!panel.classList.contains('active')) {
-                updateUnifiedControlPanel();
-            }
-            panel.classList.toggle('active');
+            setUnifiedPanelOpen(!document.getElementById('unified-control-panel').classList.contains('active'));
         };
+
+        // サムネイル：切り替え先があればすぐ切り替え、なければ一覧を開く
+        document.getElementById('map-toggle').onclick = function (e) {
+            e.stopPropagation();
+            var target = findToggleTarget();
+            if (target) {
+                setUnifiedPanelOpen(false);
+                window.dynmap.selectMap(target);
+            } else {
+                setUnifiedPanelOpen(!document.getElementById('unified-control-panel').classList.contains('active'));
+            }
+        };
+        setupMapToggleThumbnail();
 
         // パネル外クリックで閉じる
         document.addEventListener('click', function (e) {
             var control = document.getElementById('unified-control');
             if (control && !control.contains(e.target)) {
-                document.getElementById('unified-control-panel').classList.remove('active');
+                setUnifiedPanelOpen(false);
             }
         });
 
@@ -699,6 +748,186 @@
         }
     }
 
+    // ■ 左下のマップ切り替えサムネイル
+    // 切り替え先（平面⇔俯瞰）の地図を、今見ている場所で小さく表示する。
+    // 地図に載っていないレイヤーでは getTileInfo() が使う _getZoomForUrl() の値が取れないので、
+    // ズームの段階は自分で計算し、その値を返す「身代わり」のオブジェクト（Object.create）からタイル名を作る。
+    // こうすると Dynmap 本体と同じタイル名・URL になり、切り替えたあとはブラウザのキャッシュも効く。
+    var THUMB_ZOOM_OUT = 2;   // 今のズームより何段階引いた絵にするか（少し広めに見せて場所を分かりやすく）
+    var THUMB_MAX_TILES = 16; // 念のための上限（通常は 4 枚以下）
+
+    // 真上から見た地図か（Dynmap の HD マップは、視点の角度が 90 度なら平面）
+    function isFlatMap(map) {
+        var o = (map && map.options) || {};
+        return o.name === 'flat' || /_90(_|$)/.test(o.perspective || '');
+    }
+
+    function mapKindLabel(map) {
+        return isFlatMap(map) ? '平面' : '俯瞰';
+    }
+
+    // 今のワールドで、平面⇔俯瞰の切り替え先を探す（なければ null）
+    function findToggleTarget() {
+        var d = window.dynmap;
+        if (!d || !d.world || !d.maptype) return null;
+        var maps = d.world.maps;
+        var wantFlat = !isFlatMap(d.maptype);
+        var preferred = maps[wantFlat ? 'flat' : 'surface'];
+        if (preferred && preferred !== d.maptype && isFlatMap(preferred) === wantFlat) return preferred;
+        for (var name in maps) {
+            if (maps[name] !== d.maptype && isFlatMap(maps[name]) === wantFlat) return maps[name];
+        }
+        return null;
+    }
+
+    // layer の地図で、今の地図の中心のあたりを size×size（CSS px）に収めるタイルの一覧を作る
+    function thumbnailTiles(layer, size) {
+        var d = window.dynmap;
+        var o = layer.options;
+        // 中心のワールド座標を、切り替え先の地図の座標に直す（selectMap と同じく y=64 で計算）
+        var loc = d.getProjection().fromLatLngToLocation(d.map.getCenter(), 64);
+        var latlng = layer.getProjection().fromLocationToLatLng(loc);
+
+        var minZoom = o.minZoom || 0;
+        var maxNative = typeof o.maxNativeZoom === 'number' ? o.maxNativeZoom : o.maxZoom;
+        // 見せたいズーム（小数）と、実際に読むタイルのズーム（整数。細かい方を縮小して使う）
+        var zoom = Math.max(minZoom, Math.min(o.maxZoom, d.map.getZoom() - THUMB_ZOOM_OUT));
+        var tileZoom = Math.max(minZoom, Math.min(maxNative, Math.ceil(zoom)));
+        var scale = Math.pow(2, zoom - tileZoom);
+        var tileSize = typeof o.tileSize === 'number' ? o.tileSize : (o.tileSize && o.tileSize.x) || 256;
+
+        // Leaflet の _getZoomForUrl() と同じ計算
+        var urlZoom = (o.zoomReverse ? o.maxZoom - tileZoom : tileZoom) + (o.zoomOffset || 0);
+        var proxy = Object.create(layer);
+        proxy._getZoomForUrl = function () { return urlZoom; };
+
+        var center = d.map.options.crs.latLngToPoint(latlng, tileZoom);
+        var half = size / 2 / scale;
+        var x0 = Math.floor((center.x - half) / tileSize), x1 = Math.floor((center.x + half) / tileSize);
+        var y0 = Math.floor((center.y - half) / tileSize), y1 = Math.floor((center.y + half) / tileSize);
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) > THUMB_MAX_TILES) return [];
+
+        var tiles = [];
+        for (var y = y0; y <= y1; y++) {
+            for (var x = x0; x <= x1; x++) {
+                var name = proxy.getTileName({ x: x, y: y, z: tileZoom });
+                // 端を整数にそろえて、タイルのすき間（細い線）が出ないようにする
+                var left = Math.round((x * tileSize - center.x) * scale + size / 2);
+                var top = Math.round((y * tileSize - center.y) * scale + size / 2);
+                var right = Math.round(((x + 1) * tileSize - center.x) * scale + size / 2);
+                var bottom = Math.round(((y + 1) * tileSize - center.y) * scale + size / 2);
+                tiles.push({
+                    url: layer.getTileUrlFromName ? layer.getTileUrlFromName(name) : d.getTileUrl(name),
+                    left: left, top: top, width: right - left, height: bottom - top
+                });
+            }
+        }
+        return tiles;
+    }
+
+    // タイルを並べる。古い絵は、新しい絵が読み込み終わってから消す（切り替え時にちらつかないように）
+    var thumbGeneration = 0;
+    function renderThumbnailTiles(box, tiles) {
+        var gen = ++thumbGeneration;
+        var existing = {};
+        var imgs = box.querySelectorAll('img');
+        for (var i = 0; i < imgs.length; i++) {
+            existing[imgs[i].getAttribute('data-url')] = imgs[i];
+        }
+
+        var pending = 0;
+        function sweep() {
+            if (gen !== thumbGeneration) return; // もっと新しい描画が始まっている
+            var all = box.querySelectorAll('img');
+            for (var j = 0; j < all.length; j++) {
+                if (all[j]._thumbGen !== gen) all[j].parentNode.removeChild(all[j]);
+            }
+        }
+        function onDone() {
+            pending--;
+            if (pending === 0) sweep();
+        }
+
+        tiles.forEach(function (t) {
+            var img = existing[t.url];
+            if (!img) {
+                img = document.createElement('img');
+                img.alt = '';
+                img.draggable = false;
+                img.setAttribute('data-url', t.url);
+                pending++;
+                img.onload = onDone;
+                img.onerror = function () {
+                    // まだ描かれていない場所など。背景色のままにする
+                    this.style.visibility = 'hidden';
+                    onDone();
+                };
+                img.src = t.url;
+                box.appendChild(img);
+            }
+            img._thumbGen = gen;
+            img.style.left = t.left + 'px';
+            img.style.top = t.top + 'px';
+            img.style.width = t.width + 'px';
+            img.style.height = t.height + 'px';
+        });
+
+        if (pending === 0) {
+            sweep();
+        } else {
+            setTimeout(sweep, 1500); // 読み込みが遅いときも、いつまでも古い絵を残さない
+        }
+    }
+
+    function setupMapToggleThumbnail() {
+        var d = window.dynmap;
+        var control = document.getElementById('unified-control');
+        var button = document.getElementById('map-toggle');
+        var box = button.querySelector('.map-toggle-tiles');
+        var label = button.querySelector('.map-toggle-label');
+        var timer = null;
+        var LABEL_ICON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 8l10 5 10-5-10-5z"/><path d="M2 13l10 5 10-5"/></svg>';
+
+        function update() {
+            timer = null;
+            if (!d || !d.map || !d.maptype) return;
+            var target = findToggleTarget();
+            // 切り替え先がないワールド（shizai など）では、今の地図を暗く出して「俯瞰なし」と書く。
+            // 押すと一覧が開くので、そこから別のワールドを選べる
+            var shown = target || d.maptype;
+            var missing = isFlatMap(d.maptype) ? '俯瞰' : '平面';
+            control.classList.toggle('no-alt', !target);
+            label.innerHTML = target ? LABEL_ICON + '<span>' + escapeHtml(mapKindLabel(target)) + '</span>'
+                : '<span>' + escapeHtml(missing + 'なし') + '</span>';
+            var title = target ? mapKindLabel(target) + 'マップに切り替え'
+                : 'このワールドには' + missing + 'マップがありません（押すとマップの一覧を開きます）';
+            button.title = title;
+            button.setAttribute('aria-label', title);
+            box.style.backgroundColor = shown.options.background || '';
+
+            var size = box.clientWidth;
+            if (!size) return;
+            var tiles = [];
+            try {
+                tiles = thumbnailTiles(shown, size);
+            } catch (err) {
+                // タイル名が作れない種類の地図など。絵なし（背景色だけ）で続ける
+                console.warn('サムネイルのタイルを作れませんでした', err);
+            }
+            renderThumbnailTiles(box, tiles);
+        }
+
+        function schedule() {
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(update, 150);
+        }
+
+        d.map.on('moveend zoomend', schedule);
+        $(d).bind('mapchanged', schedule);
+        window.addEventListener('resize', schedule);
+        update();
+    }
+
     // エリアの中心座標を計算する関数
     function calculateAreaCenter(area) {
         if (!area.x || !area.z || area.x.length === 0) {
@@ -765,6 +994,10 @@
         return n;
     }
 
+    function categoryIconHtml(cat, size) {
+        return window.createMarkerSVGIcon ? '<img src="' + window.createMarkerSVGIcon(cat.icon, size) + '" alt="">' : '';
+    }
+
     function renderCategoryChips() {
         var box = document.getElementById('category-chips');
         if (!box) return;
@@ -772,9 +1005,9 @@
         for (var i = 0; i < CATEGORIES.length; i++) {
             var cat = CATEGORIES[i];
             if (countCategoryItems(cat) === 0) continue;
-            var icon = window.createMarkerSVGIcon ? '<img src="' + window.createMarkerSVGIcon(cat.icon, 14) + '" alt="">' : '';
             html += '<button type="button" class="category-chip' + (activeCategory === cat.key ? ' active' : '') +
-                '" data-category="' + cat.key + '">' + icon + '<span>' + escapeHtml(cat.label) + '</span></button>';
+                '" data-category="' + cat.key + '" aria-pressed="' + (activeCategory === cat.key) + '">' +
+                categoryIconHtml(cat, 16) + '<span>' + escapeHtml(cat.label) + '</span></button>';
         }
         box.innerHTML = html;
         box.style.display = html ? '' : 'none';
@@ -782,25 +1015,53 @@
             chip.onclick = function (e) {
                 e.stopPropagation();
                 var key = this.getAttribute('data-category');
-                setActiveCategory(activeCategory === key ? null : key);
-                var input = document.getElementById('search-input');
-                var closeBtn = document.getElementById('close-search');
-                if (activeCategory || input.value.length > 0) {
-                    closeBtn.classList.add('visible');
-                } else {
-                    closeBtn.classList.remove('visible');
-                }
-                performHybridSearch({ target: input });
+                chooseCategory(activeCategory === key ? null : key);
             };
         });
+        renderCategoryTag();
+    }
+
+    // カテゴリを選ぶ（null で解除）。詳細パネルを開いていたら閉じて、一覧に切り替える
+    function chooseCategory(key) {
+        setActiveCategory(key);
+        if (document.body.classList.contains('detail-active')) {
+            closeDetailPanel();
+        }
+        var input = document.getElementById('search-input');
+        var closeBtn = document.getElementById('close-search');
+        if (activeCategory || input.value.length > 0) {
+            closeBtn.classList.add('visible');
+        } else {
+            closeBtn.classList.remove('visible');
+        }
+        performHybridSearch({ target: input });
     }
 
     function setActiveCategory(key) {
         activeCategory = key;
         var chips = document.querySelectorAll('#category-chips .category-chip');
         for (var i = 0; i < chips.length; i++) {
-            chips[i].classList.toggle('active', chips[i].getAttribute('data-category') === key);
+            var on = chips[i].getAttribute('data-category') === key;
+            chips[i].classList.toggle('active', on);
+            chips[i].setAttribute('aria-pressed', on);
         }
+        renderCategoryTag();
+    }
+
+    // 検索窓の中の「選んでいるカテゴリ」の札
+    // スマホでチップが隠れている間（一覧・詳細パネルを開いている間）に、何で絞り込んでいるかを示す
+    function renderCategoryTag() {
+        var tag = document.getElementById('active-category-tag');
+        if (!tag) return;
+        var cat = activeCategory ? getCategory(activeCategory) : null;
+        if (!cat) {
+            tag.classList.remove('show');
+            tag.innerHTML = '';
+            return;
+        }
+        tag.innerHTML = categoryIconHtml(cat, 14) + '<span>' + escapeHtml(cat.label) + '</span>' +
+            '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+        tag.classList.add('show');
     }
 
     // ■ 2. 強力な検索ロジック (dynmapmarkersetsから直接データ取得)
@@ -1451,6 +1712,7 @@
                 if (searchInput) searchInput.focus();
             }
             if (e.key === 'Escape') {
+                closeUnifiedPanel();
                 // 距離の計測中は計測の終了だけ（map-tweaks.js 側で処理）
                 if (window.inesabaIsMeasuring && window.inesabaIsMeasuring()) return;
                 var searchResults = document.getElementById('search-results');
