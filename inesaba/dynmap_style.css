@@ -1502,7 +1502,7 @@ div.statusmessage {
     }
 
     body.detail-active #rotatable-compass {
-        bottom: 190px !important;
+        bottom: 200px !important;   /* ズームボタン（120px）との間を 10px ほどあける */
         transition: bottom 0.3s ease;
     }
 
@@ -1927,7 +1927,9 @@ div.statusmessage {
     bottom: calc(100% + 8px);   /* サムネイルの上に開く */
     left: 0;
     min-width: 220px;
-    max-height: min(400px, 60vh);
+    /* ふつうの画面では全部入って、スクロールバーが出ない高さ。
+       上は検索カード（下端 70px あたり）にかからないところまで */
+    max-height: calc(100vh - 210px);
     overflow-y: auto;
     padding: 6px;
     background: #fff;
@@ -1935,6 +1937,37 @@ div.statusmessage {
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.15);
     font-family: 'Noto Sans JP', sans-serif;
     color: #202124;
+}
+
+/* 画面が低くてスクロールが要るときは、矢印なしの細いスクロールバーにする
+   （Chrome・Safari は ::-webkit-scrollbar、それ以外は scrollbar-width） */
+#unified-control-panel::-webkit-scrollbar,
+.layer-sheet-body::-webkit-scrollbar {
+    width: 6px;
+}
+
+#unified-control-panel::-webkit-scrollbar-track,
+.layer-sheet-body::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+#unified-control-panel::-webkit-scrollbar-thumb,
+.layer-sheet-body::-webkit-scrollbar-thumb {
+    background: #dadce0;
+    border-radius: 3px;
+}
+
+#unified-control-panel::-webkit-scrollbar-button,
+.layer-sheet-body::-webkit-scrollbar-button {
+    display: none;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+    #unified-control-panel,
+    .layer-sheet-body {
+        scrollbar-width: thin;
+        scrollbar-color: #dadce0 transparent;
+    }
 }
 
 /* 2つ目以降の見出しの上に区切り線 */
@@ -2370,7 +2403,7 @@ button[title*="URL"],
 /* 固定コンパス */
 #rotatable-compass {
     position: fixed;
-    bottom: 90px;
+    bottom: 100px;              /* ズームボタン（下から 20px＋高さ 69px）との間を 10px ほどあける */
     right: 20px;
     width: 34px;
     height: 34px;
