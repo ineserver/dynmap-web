@@ -2810,3 +2810,91 @@ body.inesaba-measuring .leaflet-overlay-pane .leaflet-interactive {
         display: none;
     }
 }
+
+/* =====================================================================
+   マーカーのピン（白いしずく形の中に色の丸と白い絵柄）
+   ===================================================================== */
+
+/* ---- ピンの形（Fable が書いたもの。ここは変えない）---- */
+.map-pin__icon {
+  --s: 28px; --rim: 3px;
+  width: var(--s); height: var(--s);
+  position: relative; z-index: 1;
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* 白いしずくは疑似要素にして、これだけを回す */
+.map-pin__icon::before {
+  content: "";
+  position: absolute; inset: 0; z-index: -1;
+  background: #fff;
+  border-radius: 50% 50% 50% 10%;   /* 最後の値が先端の丸み */
+  transform: rotate(-45deg);
+}
+
+.map-pin__inner {
+  width: calc(var(--s) - var(--rim) * 2);
+  height: calc(var(--s) - var(--rim) * 2);
+  border-radius: 50%;
+  background: #f08300;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff;
+  font-size: calc(var(--s) / 2);
+}
+
+.map-pin__inner i {
+  display: block; width: 1em; height: 1em;
+  line-height: 1; text-align: center;
+  transform: translateX(.04em);      /* 取っ手ぶんの見た目補正 */
+}
+
+/* ---- 地図のマーカーに使うための指定 ----
+   マーカーの div（.mapMarker.has-pin）は地図上の場所に置かれる大きさ 0 の箱。
+   --pin-s（ピンの大きさ）と --pin-color（丸の色。markers.js がカテゴリごとに入れる）をここで受け取る */
+.dynmap .mapMarker.has-pin {
+    --pin-s: 28px;
+}
+
+/* しずくを回すと、先端は丸の中心から下に 約 0.666 × 大きさ（角の丸み 10% ぶん引いた値）。
+   その先端がちょうどマーカーの場所に来るよう、ピンをずらす */
+.dynmap .mapMarker.has-pin .map-pin__icon {
+    --s: var(--pin-s);
+    position: absolute;
+    left: calc(var(--s) / -2);
+    top: calc(var(--s) * -1.166);
+}
+
+.dynmap .mapMarker.has-pin .map-pin__inner {
+    background: var(--pin-color, #f08300);
+}
+
+.dynmap .mapMarker.has-pin .map-pin__inner i svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* 名前はピンの丸の右に、丸の中心と高さをそろえて出す */
+.dynmap .mapMarker.has-pin .markerName,
+.dynmap .mapMarker.has-pin .markerName-show {
+    top: calc(var(--pin-s) * -0.666);
+    left: calc(var(--pin-s) / 2);
+    margin-left: 0;
+    transform: translateY(-50%);
+}
+
+.dynmap .mapMarker.has-pin .markerName_ads_container {
+    top: calc(var(--pin-s) * -0.666) !important;
+    left: calc(var(--pin-s) / 2) !important;
+    margin-left: 0 !important;
+    transform: translateY(-50%) !important;
+}
+
+/* ---- カテゴリで絞り込んでいる間（案B）----
+   当てはまるマーカーは大きな赤いピンにして手前に、ほかのマーカーは小さく薄くする。
+   「当てはまる」の指定は、カテゴリとマーカーセットの対応を持っている custom-search.js が書き足す */
+body.inesaba-category-filtering .dynmap .mapMarker.has-pin {
+    --pin-s: 22px;
+    opacity: 0.45;
+}

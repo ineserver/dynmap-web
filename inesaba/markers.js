@@ -2,7 +2,7 @@
  * いねさばマップのマーカー表示
  *
  * Dynmap 標準の js/markers.js をもとに、いねさば用の見た目
- * （SVGアイコン、広告の2行ラベル、市町村・字の点線とラベル、
+ * （ピン形のマーカー、広告の2行ラベル、市町村・字の点線とラベル、
  *   クリックで左の詳細パネルを開く）に変えたもの。
  * js/inesaba-markers.js から読み込まれ、window.InesabaMarkers として起動される。
  *
@@ -174,8 +174,62 @@ window.InesabaMarkers = function (dynmap, configuration) {
 	}
 
 
-	// グローバルに公開
+	// グローバルに公開（検索結果の一覧・詳細パネルのアイコンで使う）
 	window.createMarkerSVGIcon = createSVGIcon;
+
+	// ■ 地図上のマーカーのピン
+	// 見た目は dynmap_style.css の .map-pin__icon / .map-pin__inner（白いしずく形の中に色の丸と白い絵柄）。
+	// 色はマーカーセット（カテゴリ）で、絵柄はマーカーに設定された Dynmap のアイコン名で決める。
+	// アイコン名が default などで対応表にないときは、カテゴリの絵柄にする。
+	var PIN_SET_STYLES = {
+		station: { color: '#202124', glyph: 'train' },
+		ads: { color: '#f08300', glyph: 'bag' },
+		commercial: { color: '#f08300', glyph: 'bag' },
+		public: { color: '#7b7f85', glyph: 'facility' },
+		residential: { color: '#1e88e5', glyph: 'house' }
+	};
+	var PIN_DEFAULT_STYLE = { color: '#e74c3c', glyph: 'dot' };
+	// Dynmap のアイコン名 → 絵柄
+	var PIN_ICON_GLYPHS = {
+		station: 'train', bank: 'facility', bookshelf: 'book', cart: 'cart', truck: 'truck',
+		house: 'house', bighouse: 'house', building: 'office', world: 'globe'
+	};
+	// 絵柄（24×24 の線画。白い線で描く）
+	var PIN_GLYPHS = {
+		train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M8.5 13.5h.01M15.5 13.5h.01M8 21l2-4M16 21l-2-4"/>',
+		bag: '<path d="M5.5 8h13l-1 12.5h-11z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+		facility: '<path d="M3 9.5L12 4l9 5.5"/><path d="M5.5 10v8M10 10v8M14 10v8M18.5 10v8M3 20.5h18"/>',
+		office: '<rect x="6" y="3" width="12" height="18" rx="1"/><path d="M10 7h.01M14 7h.01M10 11h.01M14 11h.01M10 15h.01M14 15h.01M11 21v-3h2v3"/>',
+		house: '<path d="M3.5 11L12 4l8.5 7"/><path d="M6 9v11h12V9"/><path d="M10 20v-5h4v5"/>',
+		book: '<path d="M3 5h6a3 3 0 0 1 3 3v12a2.5 2.5 0 0 0-2.5-2.5H3z"/><path d="M21 5h-6a3 3 0 0 0-3 3v12a2.5 2.5 0 0 1 2.5-2.5H21z"/>',
+		cart: '<path d="M3 4h2.5l2.2 10.5h10.3L20 7H7"/><circle cx="9.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/>',
+		truck: '<path d="M2 6h11v10H2z"/><path d="M13 9h4.5l3.5 3.5V16h-8"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/>',
+		globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>',
+		dot: '<circle cx="12" cy="12" r="4" fill="currentColor"/>'
+	};
+
+	function pinStyleFor(setId, iconName) {
+		var base = PIN_SET_STYLES[setId] || PIN_DEFAULT_STYLE;
+		var glyph = (iconName && PIN_ICON_GLYPHS[iconName]) || base.glyph;
+		return { color: base.color, glyph: glyph };
+	}
+
+	// ピンの要素を作る。marker の div（.mapMarker）には色を --pin-color で渡す
+	function createPinElement(markerDiv, set, marker) {
+		var style = pinStyleFor(set.id, marker.icon);
+		markerDiv.classList.add('has-pin');
+		markerDiv.setAttribute('data-set', set.id);
+		markerDiv.style.setProperty('--pin-color', style.color);
+
+		var icon = document.createElement('div');
+		icon.className = 'map-pin__icon';
+		var inner = document.createElement('div');
+		inner.className = 'map-pin__inner';
+		inner.innerHTML = '<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"' +
+			' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + PIN_GLYPHS[style.glyph] + '</svg></i>';
+		icon.appendChild(inner);
+		return icon;
+	}
 
 	// 広告のdescから情報を抽出するヘルパー関数
 	function parseAdDescription(desc) {
@@ -258,30 +312,12 @@ window.InesabaMarkers = function (dynmap, configuration) {
 				var markerPosition = getPosition(marker);
 				marker.our_layer.setLatLng(markerPosition);
 
-				// すべてのマーカーでSVGアイコンを強制的に使用
-				var dimMatch = marker.dim ? marker.dim.match(/\d+/) : null;
-				var iconSize = dimMatch ? parseInt(dimMatch[0]) : 16;
-				// 広告マーカーのアイコンサイズを大きくする
+				// すべてのマーカーをピンで表示する（ピンの先がマーカーの場所を指す）
 				var isAd = set.id === 'ads';
-				if (isAd) {
-					iconSize = 12;
-				}
-				var iconUrl = createSVGIcon(set.id, iconSize);
-
-				var imgElement = $('<img/>').addClass('markerIcon' + marker.dim).attr({ src: iconUrl });
-				// 広告の場合は明示的にサイズを設定
-				if (isAd) {
-					imgElement.css({
-						'width': '12px',
-						'height': '12px',
-						'display': 'inline-block',
-						'vertical-align': 'middle'
-					});
-				}
 				$(div)
 					.addClass('Marker')
 					.addClass('mapMarker')
-					.append(imgElement);
+					.append(createPinElement(div, set, marker));
 
 				// 広告マーカーの場合は店舗名とPR文を2行で表示
 				if (isAd && marker.desc) {
@@ -382,28 +418,7 @@ window.InesabaMarkers = function (dynmap, configuration) {
 				set.layergroup.addLayer(marker.our_layer);
 			}
 
-			// アイコンをSVGに更新
-			if (marker.icon) {
-				var dimMatch = marker.dim ? marker.dim.match(/\d+/) : null;
-				var iconSize = dimMatch ? parseInt(dimMatch[0]) : 16;
-				// 広告マーカーのアイコンサイズを大きくする
-				var isAd = set.id === 'ads';
-				if (isAd) {
-					iconSize = 16;
-				}
-				var iconUrl = createSVGIcon(set.id, iconSize);
-				var imgElement = marker.our_layer.getElement()?.querySelector('img');
-				if (imgElement) {
-					imgElement.src = iconUrl;
-					// 広告の場合は明示的にサイズを設定
-					if (isAd) {
-						imgElement.style.width = '16px';
-						imgElement.style.height = '16px';
-						imgElement.style.display = 'inline-block';
-						imgElement.style.verticalAlign = 'middle';
-					}
-				}
-			}
+			// マーカーの見た目（ピン）は createMarker で作るので、ここでは描き直さない
 		}
 
 		// citiesエリアのラベルマーカーの透明度をズームレベルに応じて調整

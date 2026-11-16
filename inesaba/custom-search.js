@@ -1292,6 +1292,32 @@
             chips[i].setAttribute('aria-pressed', on);
         }
         renderCategoryTag();
+        updateCategoryPins();
+    }
+
+    // 地図のマーカー：選んだカテゴリのマーカーだけ大きな赤いピンにして手前に出し、
+    // ほかは小さく薄くする（Google マップで「レストラン」などを探したときの見え方）。
+    // ほかを薄くする指定は dynmap_style.css、どのマーカーが当てはまるかはここで書き足す
+    // （マーカーは地図を動かすたびに作り直されるので、要素に印を付けるのではなく CSS で指定する）
+    function updateCategoryPins() {
+        var style = document.getElementById('inesaba-category-pins');
+        if (!style) {
+            style = document.createElement('style');
+            style.id = 'inesaba-category-pins';
+            document.head.appendChild(style);
+        }
+        var cat = activeCategory ? getCategory(activeCategory) : null;
+        document.body.classList.toggle('inesaba-category-filtering', !!cat);
+        if (!cat) {
+            style.textContent = '';
+            return;
+        }
+        var escape = window.CSS && CSS.escape ? CSS.escape : function (s) { return s; };
+        var selector = cat.sets.map(function (setId) {
+            return 'body.inesaba-category-filtering .dynmap .mapMarker.has-pin[data-set="' + escape(setId) + '"]';
+        }).join(',');
+        style.textContent = selector +
+            '{--pin-s:34px;--pin-color:#ea4335 !important;opacity:1;z-index:10000 !important;}';
     }
 
     // 検索窓の中の「選んでいるカテゴリ」の札
@@ -1774,19 +1800,20 @@
         }
 
         if (lat !== undefined && lng !== undefined) {
-            // 赤いピンのSVGアイコンを作成（背景なし、より目立つデザイン）
+            // 選んだ場所の大きな赤いピン（Google マップと同じ、赤いしずく形に濃い赤の丸）。
+            // 先端（下の真ん中）が場所を指す
             var redPinSvg = 'data:image/svg+xml;base64,' + btoa(
-                '<svg width="40" height="40" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">' +
-                '<path d="M12 2 C8.5 2 6 4.5 6 8 C6 12.5 12 20 12 20 S18 12.5 18 8 C18 4.5 15.5 2 12 2 Z" ' +
-                'fill="#FF0000" stroke="#FFFFFF" stroke-width="1.5"/>' +
-                '<circle cx="12" cy="8" r="3" fill="#FFFFFF"/>' +
+                '<svg width="36" height="47" viewBox="0 0 26 34" xmlns="http://www.w3.org/2000/svg">' +
+                '<path d="M13 1C6.4 1 1 6.2 1 12.8 1 21.6 13 33 13 33s12-11.4 12-20.2C25 6.2 19.6 1 13 1z" ' +
+                'fill="#EA4335" stroke="#B31412" stroke-width="1"/>' +
+                '<circle cx="13" cy="12.5" r="4.5" fill="#B31412"/>' +
                 '</svg>'
             );
 
             var icon = L.icon({
                 iconUrl: redPinSvg,
-                iconSize: [40, 40],
-                iconAnchor: [20, 40]
+                iconSize: [36, 47],
+                iconAnchor: [18, 46]
             });
 
             highlightMarker = L.marker([lat, lng], {
