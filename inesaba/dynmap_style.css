@@ -1894,8 +1894,9 @@ div.statusmessage {
     font-size: 11px;
 }
 
-/* 一覧（マップタイプ・ワールド・オーバーレイ・ツール）を開く小さいボタン */
+/* 小さいボタン（スマホ・タッチ端末だけ。押すと下からシートが出る） */
 #unified-control-btn {
+    display: none;
     width: 32px;
     height: 32px;
     padding: 0;
@@ -1904,7 +1905,6 @@ div.statusmessage {
     border: none;
     border-radius: 8px;
     cursor: pointer;
-    display: flex;
     align-items: center;
     justify-content: center;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.15);
@@ -1920,6 +1920,7 @@ div.statusmessage {
     color: #5b8064;
 }
 
+/* PC：並びの「その他」で開く一覧（オーバーレイ・ツール） */
 #unified-control-panel {
     display: none;
     position: absolute;
@@ -1931,6 +1932,293 @@ div.statusmessage {
     max-height: min(400px, 60vh);
     overflow-y: auto;
     padding: 8px 0;
+}
+
+/* ---- PC：サムネイルにカーソルを合わせると右に出る、マップの種類の並び ---- */
+#map-type-row {
+    position: absolute;
+    left: calc(100% + 8px);     /* サムネイルの右 */
+    bottom: 0;
+    display: flex;
+    align-items: stretch;
+    padding: 6px;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.2);
+    opacity: 0;
+    visibility: hidden;         /* 隠れている間は、下の地図を普通に触れる */
+    transform: translateX(-8px);
+    transition: opacity 0.15s, transform 0.15s, visibility 0s linear 0.15s;
+}
+
+/* サムネイルと並びのすき間を通るときに閉じないよう、見えない橋をかける */
+#map-type-row::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -8px;
+    width: 8px;
+}
+
+#unified-control.row-open #map-type-row {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 0.15s, transform 0.15s;
+}
+
+#map-type-row .map-type-list {
+    display: flex;
+    gap: 2px;
+}
+
+#map-type-row .map-type-sep {
+    width: 1px;
+    margin: 6px 4px;
+    background: #e0e0e0;
+}
+
+/* マップの種類の1つ分（PC の並び・スマホのシートで共通） */
+.map-type-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 66px;
+    padding: 5px 2px 3px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: #3c4043;
+    font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+.map-type-item:hover {
+    background: #f1f3f4;
+}
+
+.map-type-item:focus-visible {
+    outline: 2px solid #5b8064;
+    outline-offset: -2px;
+}
+
+.map-type-thumb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    overflow: hidden;
+    background-color: #2b2b2b;  /* 絵の読み込み中・まだ描かれていない場所 */
+}
+
+.map-type-thumb img {
+    position: absolute;
+    max-width: none;
+    image-rendering: auto;
+    pointer-events: none;
+}
+
+/* 表示中の地図 */
+.map-type-item.selected .map-type-thumb {
+    outline: 2px solid #5b8064;
+    outline-offset: 2px;
+}
+
+.map-type-labels {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    min-height: 26px;
+    margin-top: 5px;
+    line-height: 1.15;
+}
+
+.map-type-world {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10px;
+    color: #70757a;
+}
+
+.map-type-kind {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.map-type-item.selected .map-type-kind {
+    color: #5b8064;
+}
+
+.map-type-more .map-type-thumb {
+    background-color: #f1f3f4;
+    color: #5f6368;
+}
+
+.map-type-more[aria-expanded="true"] .map-type-thumb {
+    background-color: #e8f3ed;
+    color: #5b8064;
+}
+
+/* ---- スマホ・タッチ端末：下から出るシート（マップの種類・オーバーレイ・ツール）---- */
+/* 並び・シート・小さいボタンは、CSS が読み込まれるまで HTML の hidden で隠してある。
+   ここで display を指定して、読み込み後は CSS の指定（visibility など）で出し入れする */
+#layer-sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 10002;             /* 詳細パネル（10000）・計測パネル（10001）より上 */
+    background: rgba(0, 0, 0, 0.35);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.25s, visibility 0s linear 0.25s;
+}
+
+#layer-sheet-backdrop.open {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.25s;
+}
+
+#layer-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10003;
+    max-width: 560px;           /* タブレットで横に広がりすぎないように */
+    max-height: 75vh;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: #fff;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.2);
+    font-family: 'Noto Sans JP', sans-serif;
+    color: #202124;
+    transform: translateY(100%);
+    visibility: hidden;
+    transition: transform 0.3s ease, visibility 0s linear 0.3s;
+}
+
+#layer-sheet.open {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.3s ease;
+}
+
+.layer-sheet-header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 12px 4px 20px;
+    touch-action: none;         /* 下にスワイプして閉じる */
+    cursor: grab;
+}
+
+/* スワイプのつまみ */
+.layer-sheet-header::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: 2px;
+    background: #ccc;
+}
+
+.layer-sheet-title {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.layer-sheet-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: #f1f3f4;
+    color: #3c4043;
+    cursor: pointer;
+}
+
+.layer-sheet-body {
+    overflow-y: auto;
+    padding: 0 16px 16px;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+
+.layer-sheet-section-title {
+    margin: 14px 4px 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #5f6368;
+}
+
+.map-type-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));   /* 375px 幅のスマホで 5 つ並ぶ */
+    gap: 4px;
+}
+
+#layer-sheet .map-type-item {
+    width: auto;
+    padding: 6px 2px 4px;
+}
+
+#layer-sheet .map-type-thumb {
+    width: 60px;
+    height: 60px;
+    border-radius: 10px;
+}
+
+#layer-sheet .control-item {
+    padding: 10px 8px;
+    border-radius: 8px;
+    color: #202124;
+    font-size: 14px;
+}
+
+#layer-sheet .control-item:hover {
+    background: #f1f3f4;
+}
+
+#layer-sheet .control-item input {
+    width: 18px;
+    height: 18px;
+    margin-right: 12px;
+    accent-color: #5b8064;
+}
+
+/* ホバーできない端末・狭い画面では、並びの代わりに小さいボタン（シート）を使う
+   （custom-search.js の SHEET_MEDIA と同じ条件） */
+@media (max-width: 768px), (hover: none), (pointer: coarse) {
+    #map-type-row {
+        display: none;
+    }
+
+    #unified-control-btn {
+        display: flex;
+    }
 }
 
 @media (max-width: 768px) {

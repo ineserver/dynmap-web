@@ -3,7 +3,7 @@
 (function () {
     var selectedMarker = null;
     var highlightMarker = null; // 選択中マーカーの赤いピン
-    var closeUnifiedPanel = function () {}; // 左下の一覧パネルを閉じる（injectUI で中身を入れる）
+    var closeLayerUI = function () {}; // 左下の並び・一覧・シートを閉じる（setupUnifiedControl で中身を入れる）
 
     // ■ HTML に差し込む文字列の安全化
     // プレイヤーが書いた文字（店名・PR文など）は、必ずこれを通してから innerHTML に入れる
@@ -326,239 +326,8 @@
         `;
         document.body.appendChild(compass);
 
-        // 統合コントロール（左下）
-        //   大きいサムネイル … 押すと平面⇔俯瞰をすぐ切り替える（Google マップの「レイヤ」風）
-        //   横の小さいボタン … マップタイプ・ワールド・オーバーレイ・ツールの一覧を開く
-        var unifiedControl = document.createElement('div');
-        unifiedControl.id = 'unified-control';
-        unifiedControl.innerHTML = `
-            <button type="button" id="map-toggle">
-                <span class="map-toggle-tiles"></span>
-                <span class="map-toggle-label"></span>
-            </button>
-            <button type="button" id="unified-control-btn" title="マップ・オーバーレイ・ツール" aria-label="マップ・オーバーレイ・ツールの一覧" aria-expanded="false">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 3L2 8l10 5 10-5-10-5z"/>
-                    <path d="M2 13l10 5 10-5"/>
-                    <path d="M2 18l10 5 10-5" opacity="0.5"/>
-                </svg>
-            </button>
-            <div id="unified-control-panel"></div>
-        `;
-        document.body.appendChild(unifiedControl);
-
-        // パネル内容を動的に生成
-        function updateUnifiedControlPanel() {
-            var panel = document.getElementById('unified-control-panel');
-            var d = window.dynmap;
-            if (!d || !d.worlds) return;
-
-            var html = '';
-
-            // マップタイプセクション
-            html += '<div class="control-section-title">マップタイプ</div>';
-
-            for (var worldName in d.worlds) {
-                var world = d.worlds[worldName];
-                for (var mapName in world.maps) {
-                    var map = world.maps[mapName];
-                    var isSelected = d.maptype && d.maptype.options.name === mapName && d.world && d.world.name === worldName;
-                    html += '<div class="control-item' + (isSelected ? ' selected' : '') + '" data-world="' + escapeHtml(worldName) + '" data-map="' + escapeHtml(mapName) + '">';
-                    html += '<input type="radio" name="maptype" ' + (isSelected ? 'checked' : '') + '>';
-                    html += escapeHtml(worldName) + ' - ' + labelHtml(map.options.title || mapName);
-                    html += '</div>';
-                }
-            }
-
-            // オーバーレイセクション
-            html += '<div class="control-section-title">オーバーレイ</div>';
-
-            // プレイヤー表示の切り替え
-            var playersVisible = true;
-            if (window.dynmap && window.dynmap.players) {
-                playersVisible = window.dynmap.options.showplayermarkers !== false;
-            }
-            html += '<div class="control-item overlay-item" data-type="players">';
-            html += '<input type="checkbox" ' + (playersVisible ? 'checked' : '') + '>';
-            html += 'プレイヤー';
-            html += '</div>';
-
-            // マーカーセット
-            if (window.dynmapmarkersets && Object.keys(window.dynmapmarkersets).length > 0) {
-                for (var setKey in window.dynmapmarkersets) {
-                    var set = window.dynmapmarkersets[setKey];
-                    var isVisible = !set.hide;
-                    html += '<div class="control-item overlay-item" data-set="' + escapeHtml(setKey) + '">';
-                    html += '<input type="checkbox" ' + (isVisible ? 'checked' : '') + '>';
-                    html += labelHtml(set.label || setKey);
-                    html += '</div>';
-                }
-            }
-
-            // ツール
-            html += '<div class="control-section-title">ツール</div>';
-            html += '<div class="control-item tool-item" data-tool="measure">';
-            html += '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5b8064" stroke-width="2" style="margin-right: 6px; vertical-align: middle;"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>';
-            html += '距離を測る';
-            html += '</div>';
-
-            panel.innerHTML = html;
-
-            // ツールのクリックイベント
-            panel.querySelectorAll('.tool-item[data-tool="measure"]').forEach(function (item) {
-                item.onclick = function (e) {
-                    e.stopPropagation();
-                    setUnifiedPanelOpen(false);
-                    if (window.inesabaStartMeasure) window.inesabaStartMeasure(null);
-                };
-            });
-
-            // マップタイプクリックイベント
-            panel.querySelectorAll('.control-item[data-map]').forEach(function (item) {
-                item.onclick = function () {
-                    var worldName = this.getAttribute('data-world');
-                    var mapName = this.getAttribute('data-map');
-                    var world = d.worlds[worldName];
-                    if (world && world.maps[mapName]) {
-                        d.selectMapAndPan(world.maps[mapName], null);
-                        setUnifiedPanelOpen(false);
-                        setTimeout(updateUnifiedControlPanel, 100);
-                    }
-                };
-            });
-
-            // オーバーレイクリックイベント
-            panel.querySelectorAll('.overlay-item').forEach(function (item) {
-                item.onclick = function (e) {
-                    e.stopPropagation();
-                    var checkbox = this.querySelector('input');
-                    checkbox.checked = !checkbox.checked;
-
-                    // プレイヤー表示の切り替え
-                    if (this.getAttribute('data-type') === 'players') {
-                        if (window.dynmap) {
-                            var isChecked = checkbox.checked;
-                            window.dynmap.options.showplayermarkers = isChecked;
-
-                            if (!isChecked) {
-                                // プレイヤー非表示: addPlayer関数をオーバーライド
-                                if (!window.dynmap._originalAddPlayer) {
-                                    window.dynmap._originalAddPlayer = window.dynmap.addPlayer;
-                                }
-
-                                // プレイヤー追加を無効化
-                                window.dynmap.addPlayer = function (update) {
-                                    // プレイヤーデータは保持するが、マーカーは追加しない
-                                    var player = this.players[update.account] = {
-                                        name: update.name,
-                                        location: new Location(this.worlds[update.world], parseFloat(update.x), parseFloat(update.y), parseFloat(update.z)),
-                                        health: update.health,
-                                        armor: update.armor,
-                                        account: update.account,
-                                        sort: update.sort
-                                    };
-                                    // イベントは発火させる
-                                    $(this).trigger('playeradded', [player]);
-                                    // メニューアイテムやマーカーは追加しない
-                                };
-
-                                // 既存のプレイヤーマーカーとメニューアイテムを削除
-                                if (window.dynmap.players) {
-                                    for (var account in window.dynmap.players) {
-                                        var player = window.dynmap.players[account];
-                                        if (player.menuitem) {
-                                            player.menuitem.remove();
-                                            delete player.menuitem;
-                                        }
-                                        if (player.marker && window.dynmap.map) {
-                                            window.dynmap.map.removeLayer(player.marker);
-                                            delete player.marker;
-                                        }
-                                    }
-                                }
-                            } else {
-                                // プレイヤー表示: 元のaddPlayer関数を復元
-                                if (window.dynmap._originalAddPlayer) {
-                                    window.dynmap.addPlayer = window.dynmap._originalAddPlayer;
-                                    delete window.dynmap._originalAddPlayer;
-                                }
-
-                                // 既存のプレイヤーを再追加
-                                if (window.dynmap.players) {
-                                    for (var account in window.dynmap.players) {
-                                        var player = window.dynmap.players[account];
-                                        // プレイヤーデータを使って再追加
-                                        window.dynmap.addPlayer({
-                                            account: player.account,
-                                            name: player.name,
-                                            world: player.location.world.name,
-                                            x: player.location.x,
-                                            y: player.location.y,
-                                            z: player.location.z,
-                                            health: player.health,
-                                            armor: player.armor,
-                                            sort: player.sort
-                                        });
-                                    }
-                                }
-                            }
-                        }
-                        return;
-                    }
-
-                    // マーカーセットの表示/非表示を切り替え
-                    var setKey = this.getAttribute('data-set');
-                    if (window.dynmapmarkersets && window.dynmapmarkersets[setKey]) {
-                        var set = window.dynmapmarkersets[setKey];
-                        set.hide = !checkbox.checked;
-                        // layergroupの追加/削除で表示を切り替え
-                        if (window.dynmap && window.dynmap.map && set.layergroup) {
-                            if (checkbox.checked) {
-                                window.dynmap.map.addLayer(set.layergroup);
-                            } else {
-                                window.dynmap.map.removeLayer(set.layergroup);
-                            }
-                        }
-                    }
-                };
-            });
-        }
-
-        // 一覧パネルの開け閉め
-        function setUnifiedPanelOpen(open) {
-            var panel = document.getElementById('unified-control-panel');
-            if (open) updateUnifiedControlPanel();
-            panel.classList.toggle('active', open);
-            document.getElementById('unified-control-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
-        }
-        closeUnifiedPanel = function () { setUnifiedPanelOpen(false); };
-
-        // 小さいボタンで一覧を開く/閉じる
-        document.getElementById('unified-control-btn').onclick = function (e) {
-            e.stopPropagation();
-            setUnifiedPanelOpen(!document.getElementById('unified-control-panel').classList.contains('active'));
-        };
-
-        // サムネイル：切り替え先があればすぐ切り替え、なければ一覧を開く
-        document.getElementById('map-toggle').onclick = function (e) {
-            e.stopPropagation();
-            var target = findToggleTarget();
-            if (target) {
-                setUnifiedPanelOpen(false);
-                window.dynmap.selectMap(target);
-            } else {
-                setUnifiedPanelOpen(!document.getElementById('unified-control-panel').classList.contains('active'));
-            }
-        };
-        setupMapToggleThumbnail();
-
-        // パネル外クリックで閉じる
-        document.addEventListener('click', function (e) {
-            var control = document.getElementById('unified-control');
-            if (control && !control.contains(e.target)) {
-                setUnifiedPanelOpen(false);
-            }
-        });
+        // 左下：平面⇔俯瞰のサムネイル、マップの種類の並び（PC）・シート（スマホ）
+        setupUnifiedControl();
 
         // スマホ用: 詳細パネルのスワイプジェスチャー
         if (window.innerWidth <= 768) {
@@ -748,8 +517,24 @@
         }
     }
 
-    // ■ 左下のマップ切り替えサムネイル
-    // 切り替え先（平面⇔俯瞰）の地図を、今見ている場所で小さく表示する。
+    // ■ 左下の統合コントロール
+    //   大きいサムネイル … 押すと平面⇔俯瞰をすぐ切り替える（Google マップの「レイヤ」風）
+    //   PC（マウス）     … サムネイルにカーソルを合わせると、右にマップの種類がずらっと並ぶ。
+    //                       最後の「その他」で、オーバーレイ・ツールの一覧を開く
+    //   スマホ・タッチ   … 横の小さいボタンで、マップの種類・オーバーレイ・ツールをまとめた
+    //                       下からのシートを開く
+    // ホバーできない端末や狭い画面ではシートにする（dynmap_style.css の同じ条件と合わせること）
+    var SHEET_MEDIA = '(max-width: 768px), (hover: none), (pointer: coarse)';
+    function isSheetMode() {
+        return window.matchMedia ? window.matchMedia(SHEET_MEDIA).matches : window.innerWidth <= 768;
+    }
+
+    var LAYER_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 8l10 5 10-5-10-5z"/><path d="M2 13l10 5 10-5"/><path d="M2 18l10 5 10-5" opacity="0.5"/></svg>';
+    var MORE_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+    var MEASURE_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5b8064" stroke-width="2" style="margin-right: 6px; vertical-align: middle;"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>';
+    var CLOSE_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+
+    // ---- サムネイル（地図の小さな絵）----
     // 地図に載っていないレイヤーでは getTileInfo() が使う _getZoomForUrl() の値が取れないので、
     // ズームの段階は自分で計算し、その値を返す「身代わり」のオブジェクト（Object.create）からタイル名を作る。
     // こうすると Dynmap 本体と同じタイル名・URL になり、切り替えたあとはブラウザのキャッシュも効く。
@@ -780,13 +565,35 @@
         return null;
     }
 
-    // layer の地図で、今の地図の中心のあたりを size×size（CSS px）に収めるタイルの一覧を作る
+    // サムネイルの中心にする場所（ワールド座標）
+    // 今のワールドの地図は今の中心。別のワールドは、切り替えたときに表示される場所（前回見ていた位置か初期位置）
+    function thumbnailLocation(map) {
+        var d = window.dynmap;
+        var world = map.options.world;
+        if (world === d.world) {
+            // selectMap と同じく y=64 で計算
+            return d.getProjection().fromLatLngToLocation(d.map.getCenter(), 64);
+        }
+        return world.lastcenter || $.extend({ x: 0, y: 64, z: 0 }, world.center);
+    }
+
+    // タイルの URL（dynmap.getTileUrl と同じ形）
+    // dynmap.getTileUrl は「今のワールド」の名前で URL を作り、タイル名だけをキーに覚えてしまうので、
+    // 別のワールドの絵に使うと URL もキャッシュもおかしくなる。ここで自分で組み立てる。
+    function thumbnailTileUrl(world, tileName) {
+        var d = window.dynmap;
+        var url = d.options.url.tiles + escape(world.name + '/' + tileName);
+        if (typeof d.inittime !== 'undefined') {
+            url += (url.indexOf('?') === -1 ? '?timestamp=' : '&timestamp=') + d.inittime;
+        }
+        return url;
+    }
+
+    // layer の地図で、thumbnailLocation() のあたりを size×size（CSS px）に収めるタイルの一覧を作る
     function thumbnailTiles(layer, size) {
         var d = window.dynmap;
         var o = layer.options;
-        // 中心のワールド座標を、切り替え先の地図の座標に直す（selectMap と同じく y=64 で計算）
-        var loc = d.getProjection().fromLatLngToLocation(d.map.getCenter(), 64);
-        var latlng = layer.getProjection().fromLocationToLatLng(loc);
+        var latlng = layer.getProjection().fromLocationToLatLng(thumbnailLocation(layer));
 
         var minZoom = o.minZoom || 0;
         var maxNative = typeof o.maxNativeZoom === 'number' ? o.maxNativeZoom : o.maxZoom;
@@ -817,7 +624,7 @@
                 var right = Math.round(((x + 1) * tileSize - center.x) * scale + size / 2);
                 var bottom = Math.round(((y + 1) * tileSize - center.y) * scale + size / 2);
                 tiles.push({
-                    url: layer.getTileUrlFromName ? layer.getTileUrlFromName(name) : d.getTileUrl(name),
+                    url: thumbnailTileUrl(o.world, name),
                     left: left, top: top, width: right - left, height: bottom - top
                 });
             }
@@ -826,9 +633,8 @@
     }
 
     // タイルを並べる。古い絵は、新しい絵が読み込み終わってから消す（切り替え時にちらつかないように）
-    var thumbGeneration = 0;
     function renderThumbnailTiles(box, tiles) {
-        var gen = ++thumbGeneration;
+        var gen = box._thumbGen = (box._thumbGen || 0) + 1;
         var existing = {};
         var imgs = box.querySelectorAll('img');
         for (var i = 0; i < imgs.length; i++) {
@@ -837,7 +643,7 @@
 
         var pending = 0;
         function sweep() {
-            if (gen !== thumbGeneration) return; // もっと新しい描画が始まっている
+            if (gen !== box._thumbGen) return; // もっと新しい描画が始まっている
             var all = box.querySelectorAll('img');
             for (var j = 0; j < all.length; j++) {
                 if (all[j]._thumbGen !== gen) all[j].parentNode.removeChild(all[j]);
@@ -879,42 +685,457 @@
         }
     }
 
-    function setupMapToggleThumbnail() {
+    // box（中身が空の要素）に、地図 map のサムネイルを描く。見えていない（幅 0）ときは何もしない
+    function drawThumbnail(box, map) {
+        box.style.backgroundColor = map.options.background || '';
+        var size = box.clientWidth;
+        if (!size) return;
+        var tiles = [];
+        try {
+            tiles = thumbnailTiles(map, size);
+        } catch (err) {
+            // タイル名が作れない種類の地図など。絵なし（背景色だけ）で続ける
+            console.warn('サムネイルのタイルを作れませんでした', err);
+        }
+        renderThumbnailTiles(box, tiles);
+    }
+
+    // ---- マップの種類の一覧（PC の横の並び・スマホのシートで共通）----
+    function buildMapTypeItems(list) {
         var d = window.dynmap;
-        var control = document.getElementById('unified-control');
-        var button = document.getElementById('map-toggle');
-        var box = button.querySelector('.map-toggle-tiles');
-        var label = button.querySelector('.map-toggle-label');
-        var timer = null;
+        var html = '';
+        for (var worldName in d.worlds) {
+            var world = d.worlds[worldName];
+            // 同じ種類（平面/俯瞰）が2つ以上あるワールドは、地図の名前で区別する
+            var kinds = {};
+            for (var m in world.maps) {
+                var k = mapKindLabel(world.maps[m]);
+                kinds[k] = (kinds[k] || 0) + 1;
+            }
+            var worldHtml = labelHtml(world.title || world.name);
+            for (var mapName in world.maps) {
+                var map = world.maps[mapName];
+                var kind = mapKindLabel(map);
+                var kindHtml = kinds[kind] > 1 ? labelHtml(map.options.title || mapName) : escapeHtml(kind);
+                html += '<button type="button" class="map-type-item" data-world="' + escapeHtml(worldName) +
+                    '" data-map="' + escapeHtml(mapName) + '" title="' + worldHtml + '（' + kindHtml + '）">' +
+                    '<span class="map-type-thumb"></span>' +
+                    '<span class="map-type-labels"><span class="map-type-world">' + worldHtml + '</span>' +
+                    '<span class="map-type-kind">' + kindHtml + '</span></span></button>';
+            }
+        }
+        list.innerHTML = html;
+    }
+
+    function mapOfItem(item) {
+        var d = window.dynmap;
+        var world = d.worlds[item.getAttribute('data-world')];
+        return world ? world.maps[item.getAttribute('data-map')] : null;
+    }
+
+    // 表示中の印を付け直し、サムネイルを描き直す
+    function refreshMapTypeItems(list) {
+        var d = window.dynmap;
+        var items = list.querySelectorAll('.map-type-item');
+        for (var i = 0; i < items.length; i++) {
+            var map = mapOfItem(items[i]);
+            if (!map) continue;
+            var selected = map === d.maptype;
+            items[i].classList.toggle('selected', selected);
+            items[i].setAttribute('aria-pressed', selected ? 'true' : 'false');
+            drawThumbnail(items[i].querySelector('.map-type-thumb'), map);
+        }
+    }
+
+    // ---- オーバーレイ・ツール（PC の「その他」・スマホのシートで共通）----
+    function overlayItemsHtml() {
+        var html = '';
+        // プレイヤー表示の切り替え
+        var playersVisible = true;
+        if (window.dynmap && window.dynmap.players) {
+            playersVisible = window.dynmap.options.showplayermarkers !== false;
+        }
+        html += '<div class="control-item overlay-item" data-type="players">';
+        html += '<input type="checkbox" ' + (playersVisible ? 'checked' : '') + '>';
+        html += 'プレイヤー';
+        html += '</div>';
+
+        // マーカーセット
+        if (window.dynmapmarkersets) {
+            for (var setKey in window.dynmapmarkersets) {
+                var set = window.dynmapmarkersets[setKey];
+                html += '<div class="control-item overlay-item" data-set="' + escapeHtml(setKey) + '">';
+                html += '<input type="checkbox" ' + (!set.hide ? 'checked' : '') + '>';
+                html += labelHtml(set.label || setKey);
+                html += '</div>';
+            }
+        }
+        return html;
+    }
+
+    function toolItemsHtml() {
+        return '<div class="control-item tool-item" data-tool="measure">' + MEASURE_ICON + '距離を測る</div>';
+    }
+
+    // beforeMeasure: 計測を始める前に呼ぶ（パネルやシートを閉じる）
+    function bindOverlayAndToolItems(container, beforeMeasure) {
+        container.querySelectorAll('.overlay-item').forEach(function (item) {
+            item.onclick = function (e) {
+                e.stopPropagation();
+                toggleOverlayItem(this, e);
+            };
+        });
+        container.querySelectorAll('.tool-item[data-tool="measure"]').forEach(function (item) {
+            item.onclick = function (e) {
+                e.stopPropagation();
+                beforeMeasure();
+                if (window.inesabaStartMeasure) window.inesabaStartMeasure(null);
+            };
+        });
+    }
+
+    // オーバーレイの表示/非表示を切り替える
+    function toggleOverlayItem(item, e) {
+        var checkbox = item.querySelector('input');
+        // チェックボックスそのものを押したときは、ブラウザがもう切り替えているので反転しない
+        if (!e || e.target !== checkbox) {
+            checkbox.checked = !checkbox.checked;
+        }
+
+        // プレイヤー表示の切り替え
+        if (item.getAttribute('data-type') === 'players') {
+            if (window.dynmap) {
+                var isChecked = checkbox.checked;
+                window.dynmap.options.showplayermarkers = isChecked;
+
+                if (!isChecked) {
+                    // プレイヤー非表示: addPlayer関数をオーバーライド
+                    if (!window.dynmap._originalAddPlayer) {
+                        window.dynmap._originalAddPlayer = window.dynmap.addPlayer;
+                    }
+
+                    // プレイヤー追加を無効化
+                    window.dynmap.addPlayer = function (update) {
+                        // プレイヤーデータは保持するが、マーカーは追加しない
+                        var player = this.players[update.account] = {
+                            name: update.name,
+                            location: new Location(this.worlds[update.world], parseFloat(update.x), parseFloat(update.y), parseFloat(update.z)),
+                            health: update.health,
+                            armor: update.armor,
+                            account: update.account,
+                            sort: update.sort
+                        };
+                        // イベントは発火させる
+                        $(this).trigger('playeradded', [player]);
+                        // メニューアイテムやマーカーは追加しない
+                    };
+
+                    // 既存のプレイヤーマーカーとメニューアイテムを削除
+                    if (window.dynmap.players) {
+                        for (var account in window.dynmap.players) {
+                            var player = window.dynmap.players[account];
+                            if (player.menuitem) {
+                                player.menuitem.remove();
+                                delete player.menuitem;
+                            }
+                            if (player.marker && window.dynmap.map) {
+                                window.dynmap.map.removeLayer(player.marker);
+                                delete player.marker;
+                            }
+                        }
+                    }
+                } else {
+                    // プレイヤー表示: 元のaddPlayer関数を復元
+                    if (window.dynmap._originalAddPlayer) {
+                        window.dynmap.addPlayer = window.dynmap._originalAddPlayer;
+                        delete window.dynmap._originalAddPlayer;
+                    }
+
+                    // 既存のプレイヤーを再追加
+                    if (window.dynmap.players) {
+                        for (var account2 in window.dynmap.players) {
+                            var p = window.dynmap.players[account2];
+                            // プレイヤーデータを使って再追加
+                            window.dynmap.addPlayer({
+                                account: p.account,
+                                name: p.name,
+                                world: p.location.world.name,
+                                x: p.location.x,
+                                y: p.location.y,
+                                z: p.location.z,
+                                health: p.health,
+                                armor: p.armor,
+                                sort: p.sort
+                            });
+                        }
+                    }
+                }
+            }
+            return;
+        }
+
+        // マーカーセットの表示/非表示を切り替え
+        var setKey = item.getAttribute('data-set');
+        if (window.dynmapmarkersets && window.dynmapmarkersets[setKey]) {
+            var set = window.dynmapmarkersets[setKey];
+            set.hide = !checkbox.checked;
+            // layergroupの追加/削除で表示を切り替え
+            if (window.dynmap && window.dynmap.map && set.layergroup) {
+                if (checkbox.checked) {
+                    window.dynmap.map.addLayer(set.layergroup);
+                } else {
+                    window.dynmap.map.removeLayer(set.layergroup);
+                }
+            }
+        }
+    }
+
+    // ---- 組み立て ----
+    // inesaba/dynmap_style.css は後から読み込まれるので、それまでの間に並びやシートが素のまま
+    // 見えてしまわないよう hidden を付けておく。CSS 側でそれぞれ display を指定しているので、
+    // CSS が読み込まれたあとは CSS の指定（visibility などで隠す）が優先される。
+    function setupUnifiedControl() {
+        var d = window.dynmap;
+
+        var control = document.createElement('div');
+        control.id = 'unified-control';
+        control.innerHTML =
+            '<button type="button" id="map-toggle">' +
+                '<span class="map-toggle-tiles"></span>' +
+                '<span class="map-toggle-label"></span>' +
+            '</button>' +
+            // PC：カーソルを合わせると出る、マップの種類の並び
+            '<div id="map-type-row" role="group" aria-label="マップの種類" hidden>' +
+                '<div class="map-type-list"></div>' +
+                '<span class="map-type-sep"></span>' +
+                '<button type="button" class="map-type-item map-type-more" title="オーバーレイ・ツール" aria-expanded="false">' +
+                    '<span class="map-type-thumb">' + MORE_ICON + '</span>' +
+                    '<span class="map-type-labels"><span class="map-type-kind">その他</span></span>' +
+                '</button>' +
+            '</div>' +
+            // スマホ：シートを開くボタン
+            '<button type="button" id="unified-control-btn" title="マップ・オーバーレイ・ツール" aria-label="マップ・オーバーレイ・ツールを開く" aria-expanded="false" hidden>' +
+                LAYER_ICON +
+            '</button>' +
+            // PC：「その他」で開く一覧
+            '<div id="unified-control-panel"></div>';
+        document.body.appendChild(control);
+
+        // スマホ：下から出るシート（マップの種類・オーバーレイ・ツールをまとめたもの）
+        var backdrop = document.createElement('div');
+        backdrop.id = 'layer-sheet-backdrop';
+        backdrop.hidden = true;
+        document.body.appendChild(backdrop);
+
+        var sheet = document.createElement('div');
+        sheet.id = 'layer-sheet';
+        sheet.hidden = true;
+        sheet.setAttribute('role', 'dialog');
+        sheet.setAttribute('aria-label', 'マップと表示の設定');
+        sheet.innerHTML =
+            '<div class="layer-sheet-header">' +
+                '<div class="layer-sheet-title">マップ</div>' +
+                '<button type="button" class="layer-sheet-close" aria-label="閉じる">' + CLOSE_ICON + '</button>' +
+            '</div>' +
+            '<div class="layer-sheet-body">' +
+                '<div class="layer-sheet-section-title">マップの種類</div>' +
+                '<div class="map-type-list map-type-grid"></div>' +
+                '<div class="layer-sheet-section-title">オーバーレイ</div>' +
+                '<div class="layer-sheet-overlays"></div>' +
+                '<div class="layer-sheet-section-title">ツール</div>' +
+                '<div class="layer-sheet-tools"></div>' +
+            '</div>';
+        document.body.appendChild(sheet);
+
+        var toggle = control.querySelector('#map-toggle');
+        var toggleBox = toggle.querySelector('.map-toggle-tiles');
+        var toggleLabel = toggle.querySelector('.map-toggle-label');
+        var row = control.querySelector('#map-type-row');
+        var rowList = row.querySelector('.map-type-list');
+        var moreBtn = row.querySelector('.map-type-more');
+        var sheetBtn = control.querySelector('#unified-control-btn');
+        var panel = control.querySelector('#unified-control-panel');
+        var sheetList = sheet.querySelector('.map-type-list');
+
+        buildMapTypeItems(rowList);
+        buildMapTypeItems(sheetList);
+
+        // ---- 開け閉め ----
+        function isRowOpen() { return control.classList.contains('row-open'); }
+        function isPanelOpen() { return panel.classList.contains('active'); }
+        function isSheetOpen() { return sheet.classList.contains('open'); }
+
+        function setRowOpen(open) {
+            if (open && isSheetMode()) open = false;
+            if (open === isRowOpen()) return;
+            control.classList.toggle('row-open', open);
+            if (open) refreshMapTypeItems(rowList);
+        }
+
+        // PC の「その他」（オーバーレイ・ツールの一覧）
+        function setPanelOpen(open) {
+            if (open) {
+                panel.innerHTML =
+                    '<div class="control-section-title">オーバーレイ</div>' + overlayItemsHtml() +
+                    '<div class="control-section-title">ツール</div>' + toolItemsHtml();
+                bindOverlayAndToolItems(panel, function () { setPanelOpen(false); });
+            }
+            panel.classList.toggle('active', open);
+            moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+
+        function setSheetOpen(open) {
+            if (open === isSheetOpen()) return;
+            if (open) {
+                sheet.querySelector('.layer-sheet-overlays').innerHTML = overlayItemsHtml();
+                sheet.querySelector('.layer-sheet-tools').innerHTML = toolItemsHtml();
+                bindOverlayAndToolItems(sheet, function () { setSheetOpen(false); });
+            }
+            sheet.classList.toggle('open', open);
+            backdrop.classList.toggle('open', open);
+            sheetBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (open) {
+                // 隠れている間も（visibility: hidden なので）大きさは決まっているので、すぐ描ける
+                refreshMapTypeItems(sheetList);
+                sheet.querySelector('.layer-sheet-close').focus({ preventScroll: true });
+            } else if (sheet.contains(document.activeElement)) {
+                sheetBtn.focus({ preventScroll: true });
+            }
+        }
+
+        function closeAll() {
+            setRowOpen(false);
+            setPanelOpen(false);
+            setSheetOpen(false);
+        }
+        closeLayerUI = closeAll;
+
+        // ---- サムネイル（切り替え）----
+        // 切り替え先があればすぐ切り替える。ないワールド（shizai など）では、マップの種類を開く
+        toggle.onclick = function (e) {
+            e.stopPropagation();
+            var target = findToggleTarget();
+            if (target) {
+                setPanelOpen(false);
+                d.selectMap(target);
+            } else if (isSheetMode()) {
+                setSheetOpen(true);
+            } else {
+                setRowOpen(true);
+            }
+        };
+
+        // ---- PC：カーソルを合わせると並びを出す ----
+        // サムネイルと並びの間を通るときに消えないよう、閉じるのは少し待つ
+        var rowTimer = null;
+        function scheduleRow(open, delay) {
+            clearTimeout(rowTimer);
+            rowTimer = setTimeout(function () { setRowOpen(open); }, delay);
+        }
+        control.addEventListener('mouseenter', function () { clearTimeout(rowTimer); });
+        control.addEventListener('mouseleave', function () { scheduleRow(false, 300); });
+        toggle.addEventListener('mouseenter', function () {
+            if (!isSheetMode()) scheduleRow(true, 60);
+        });
+        // キーボードで選んだときも出す
+        toggle.addEventListener('focus', function () {
+            if (!isSheetMode()) setRowOpen(true);
+        });
+        control.addEventListener('focusout', function (e) {
+            if (!control.contains(e.relatedTarget)) setRowOpen(false);
+        });
+
+        // 並びの地図を押したら切り替え（並びは開いたまま。表示中の印が移る）
+        rowList.addEventListener('click', function (e) {
+            var item = e.target.closest('.map-type-item');
+            if (!item) return;
+            e.stopPropagation();
+            var map = mapOfItem(item);
+            if (map && map !== d.maptype) d.selectMap(map);
+        });
+
+        moreBtn.onclick = function (e) {
+            e.stopPropagation();
+            var open = !isPanelOpen();
+            setRowOpen(false);
+            setPanelOpen(open);
+        };
+
+        // ---- スマホ：シート ----
+        sheetBtn.onclick = function (e) {
+            e.stopPropagation();
+            setSheetOpen(!isSheetOpen());
+        };
+        backdrop.addEventListener('click', function () { setSheetOpen(false); });
+        sheet.querySelector('.layer-sheet-close').addEventListener('click', function () { setSheetOpen(false); });
+
+        // シートの地図を押したら切り替えて閉じる（地図が見えるように）
+        sheetList.addEventListener('click', function (e) {
+            var item = e.target.closest('.map-type-item');
+            if (!item) return;
+            var map = mapOfItem(item);
+            if (map && map !== d.maptype) d.selectMap(map);
+            setSheetOpen(false);
+        });
+
+        // 見出しを下にスワイプして閉じる
+        var sheetHeader = sheet.querySelector('.layer-sheet-header');
+        var swipeStartY = null, swipeDY = 0;
+        sheetHeader.addEventListener('touchstart', function (e) {
+            swipeStartY = e.touches[0].clientY;
+            swipeDY = 0;
+            sheet.style.transition = 'none';
+        }, { passive: true });
+        sheetHeader.addEventListener('touchmove', function (e) {
+            if (swipeStartY === null) return;
+            swipeDY = Math.max(0, e.touches[0].clientY - swipeStartY);
+            sheet.style.transform = 'translateY(' + swipeDY + 'px)';
+        }, { passive: true });
+        sheetHeader.addEventListener('touchend', function () {
+            if (swipeStartY === null) return;
+            swipeStartY = null;
+            sheet.style.transition = '';
+            sheet.style.transform = '';
+            if (swipeDY > 80) setSheetOpen(false);
+        });
+
+        // パネル外クリックで、PC の並びと「その他」を閉じる
+        document.addEventListener('click', function (e) {
+            if (!control.contains(e.target)) {
+                setRowOpen(false);
+                setPanelOpen(false);
+            }
+        });
+
+        // PC 表示とスマホ表示が入れ替わったら（画面の回転・ウィンドウの幅など）いったん全部閉じる
+        if (window.matchMedia) {
+            var mql = window.matchMedia(SHEET_MEDIA);
+            if (mql.addEventListener) mql.addEventListener('change', closeAll);
+            else if (mql.addListener) mql.addListener(closeAll);
+        }
+
+        // ---- 描き直し ----
         var LABEL_ICON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 8l10 5 10-5-10-5z"/><path d="M2 13l10 5 10-5"/></svg>';
+        var timer = null;
 
         function update() {
             timer = null;
             if (!d || !d.map || !d.maptype) return;
             var target = findToggleTarget();
-            // 切り替え先がないワールド（shizai など）では、今の地図を暗く出して「俯瞰なし」と書く。
-            // 押すと一覧が開くので、そこから別のワールドを選べる
+            // 切り替え先がないワールド（shizai など）では、今の地図を暗く出して「俯瞰なし」と書く
             var shown = target || d.maptype;
             var missing = isFlatMap(d.maptype) ? '俯瞰' : '平面';
             control.classList.toggle('no-alt', !target);
-            label.innerHTML = target ? LABEL_ICON + '<span>' + escapeHtml(mapKindLabel(target)) + '</span>'
+            toggleLabel.innerHTML = target ? LABEL_ICON + '<span>' + escapeHtml(mapKindLabel(target)) + '</span>'
                 : '<span>' + escapeHtml(missing + 'なし') + '</span>';
             var title = target ? mapKindLabel(target) + 'マップに切り替え'
-                : 'このワールドには' + missing + 'マップがありません（押すとマップの一覧を開きます）';
-            button.title = title;
-            button.setAttribute('aria-label', title);
-            box.style.backgroundColor = shown.options.background || '';
+                : 'このワールドには' + missing + 'マップがありません（押すとマップの種類を開きます）';
+            toggle.title = title;
+            toggle.setAttribute('aria-label', title);
+            drawThumbnail(toggleBox, shown);
 
-            var size = box.clientWidth;
-            if (!size) return;
-            var tiles = [];
-            try {
-                tiles = thumbnailTiles(shown, size);
-            } catch (err) {
-                // タイル名が作れない種類の地図など。絵なし（背景色だけ）で続ける
-                console.warn('サムネイルのタイルを作れませんでした', err);
-            }
-            renderThumbnailTiles(box, tiles);
+            if (isRowOpen()) refreshMapTypeItems(rowList);
+            if (isSheetOpen()) refreshMapTypeItems(sheetList);
         }
 
         function schedule() {
@@ -925,6 +1146,10 @@
         d.map.on('moveend zoomend', schedule);
         $(d).bind('mapchanged', schedule);
         window.addEventListener('resize', schedule);
+        // CSS が読み込まれたとき（それまでは大きさ 0 で描けない）や、PC⇔スマホで大きさが変わったときに描き直す
+        if (window.ResizeObserver) {
+            new ResizeObserver(schedule).observe(toggleBox);
+        }
         update();
     }
 
@@ -1712,7 +1937,7 @@
                 if (searchInput) searchInput.focus();
             }
             if (e.key === 'Escape') {
-                closeUnifiedPanel();
+                closeLayerUI();
                 // 距離の計測中は計測の終了だけ（map-tweaks.js 側で処理）
                 if (window.inesabaIsMeasuring && window.inesabaIsMeasuring()) return;
                 var searchResults = document.getElementById('search-results');
