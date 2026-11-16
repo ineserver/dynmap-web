@@ -1938,7 +1938,7 @@ div.statusmessage {
 #map-type-row {
     position: absolute;
     left: calc(100% + 8px);     /* サムネイルの右 */
-    bottom: 0;
+    top: 0;                     /* サムネイルと上端をそろえる（並びの方が背が高いので、下にはみ出す） */
     display: flex;
     align-items: stretch;
     padding: 6px;
@@ -1959,6 +1959,11 @@ div.statusmessage {
     bottom: 0;
     left: -8px;
     width: 8px;
+}
+
+/* 並びの下の方が縮尺バー（z-index 9999）にかかるので、開いている間は手前に出す */
+#unified-control.row-open {
+    z-index: 10000;
 }
 
 #unified-control.row-open #map-type-row {
