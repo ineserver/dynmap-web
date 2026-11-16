@@ -1,7 +1,33 @@
 // Dynmap Custom Search Addon v4 (Google Maps Style with Detail Panel)
+// js/inesaba.js から読み込まれる。
 (function () {
     var selectedMarker = null;
     var highlightMarker = null; // 選択中マーカーの赤いピン
+
+    // ■ HTML に差し込む文字列の安全化
+    // プレイヤーが書いた文字（店名・PR文など）は、必ずこれを通してから innerHTML に入れる
+    function escapeHtml(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    // Dynmap のラベル（HTML の場合がある）を、ただの文字列にする
+    // DOMParser の文書は切り離されているので、画像の読み込みやイベント属性は動かない
+    function htmlToText(s) {
+        if (s == null) return '';
+        s = String(s);
+        if (s.indexOf('<') < 0 && s.indexOf('&') < 0) return s;
+        return new DOMParser().parseFromString('<!DOCTYPE html><body>' + s + '</body>', 'text/html').body.textContent;
+    }
+
+    // ラベルを画面表示用（エスケープ済み）にする
+    function labelHtml(s) {
+        return escapeHtml(htmlToText(s));
+    }
 
     // 最寄り駅を探す関数
     function findNearestStation(x, z) {
@@ -191,9 +217,9 @@
                 for (var mapName in world.maps) {
                     var map = world.maps[mapName];
                     var isSelected = d.maptype && d.maptype.options.name === mapName && d.world && d.world.name === worldName;
-                    html += '<div class="control-item' + (isSelected ? ' selected' : '') + '" data-world="' + worldName + '" data-map="' + mapName + '">';
+                    html += '<div class="control-item' + (isSelected ? ' selected' : '') + '" data-world="' + escapeHtml(worldName) + '" data-map="' + escapeHtml(mapName) + '">';
                     html += '<input type="radio" name="maptype" ' + (isSelected ? 'checked' : '') + '>';
-                    html += worldName + ' - ' + (map.options.title || mapName);
+                    html += escapeHtml(worldName) + ' - ' + labelHtml(map.options.title || mapName);
                     html += '</div>';
                 }
             }
@@ -216,9 +242,9 @@
                 for (var setKey in window.dynmapmarkersets) {
                     var set = window.dynmapmarkersets[setKey];
                     var isVisible = !set.hide;
-                    html += '<div class="control-item overlay-item" data-set="' + setKey + '">';
+                    html += '<div class="control-item overlay-item" data-set="' + escapeHtml(setKey) + '">';
                     html += '<input type="checkbox" ' + (isVisible ? 'checked' : '') + '>';
-                    html += (set.label || setKey);
+                    html += labelHtml(set.label || setKey);
                     html += '</div>';
                 }
             }
@@ -642,9 +668,9 @@
                 }
             }
 
-            var label = obj.label || "";
+            var label = htmlToText(obj.label || "");
             var desc = obj.desc || "";
-            var cleanDesc = desc.replace(/<[^>]*>?/gm, '');
+            var cleanDesc = htmlToText(desc);
 
             if (label.toLowerCase().includes(val) || cleanDesc.toLowerCase().includes(val)) {
                 var uniqueKey = type + "_" + label + "_" + (obj.x || 0);
@@ -743,8 +769,8 @@
                 div.innerHTML = `
                     <div class="r-icon">${iconHtml}</div>
                     <div class="r-info">
-                        <div class="r-title">${item.label}<span class="r-setname">${item.setName}</span></div>
-                        <div class="r-desc">${displayDesc}</div>
+                        <div class="r-title">${labelHtml(item.label)}<span class="r-setname">${labelHtml(item.setName)}</span></div>
+                        <div class="r-desc">${escapeHtml(displayDesc)}</div>
                         ${distanceText}
                     </div>
                 `;
@@ -801,9 +827,9 @@
             }
         }
 
-        panel.querySelector('.detail-title').innerHTML = iconHtml + item.label;
+        panel.querySelector('.detail-title').innerHTML = iconHtml + labelHtml(item.label);
         panel.querySelector('.detail-subtitle').textContent =
-            item.setName + ' - ' + getTypeLabel(item.type);
+            htmlToText(item.setName) + ' - ' + getTypeLabel(item.type);
 
         var content = '';
 
@@ -817,7 +843,7 @@
                     content += '<div class="pr-section">' +
                         '<div class="detail-section-content ad-pr-content">' +
                         '<svg width="16" height="16" viewBox="0 0 24 24" fill="#FF9800" style="vertical-align: middle; margin-right: 6px;"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>' +
-                        adInfo.shopPr +
+                        escapeHtml(adInfo.shopPr) +
                         '</div></div>';
                 }
 
@@ -825,7 +851,7 @@
                 if (adInfo.shopName) {
                     content += '<div class="detail-section">' +
                         '<div class="detail-section-title">店舗名</div>' +
-                        '<div class="detail-section-content"><strong>' + adInfo.shopName + '</strong></div>' +
+                        '<div class="detail-section-content"><strong>' + escapeHtml(adInfo.shopName) + '</strong></div>' +
                         '</div>';
                 }
 
@@ -833,7 +859,7 @@
                 if (adInfo.shopDescription) {
                     content += '<div class="detail-section">' +
                         '<div class="detail-section-title">店舗説明</div>' +
-                        '<div class="detail-section-content">' + adInfo.shopDescription + '</div>' +
+                        '<div class="detail-section-content">' + escapeHtml(adInfo.shopDescription) + '</div>' +
                         '</div>';
                 }
 
@@ -843,7 +869,7 @@
                         '<div class="detail-section-title">オーナー</div>' +
                         '<div class="detail-section-content">' +
                         '<svg width="14" height="14" viewBox="0 0 24 24" fill="#5b8064" style="vertical-align: middle; margin-right: 4px;"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>' +
-                        adInfo.shopOwner +
+                        escapeHtml(adInfo.shopOwner) +
                         '</div></div>';
                 }
             } else {
@@ -889,7 +915,7 @@
                 content += '<div class="detail-section">' +
                     '<div class="detail-section-title">住所</div>' +
                     '<div class="detail-section-content">' +
-                    '<strong>' + cityArea.label + '</strong>' +
+                    '<strong>' + labelHtml(cityArea.label) + '</strong>' +
                     '</div></div>';
             }
 
@@ -911,7 +937,7 @@
                         '<circle cx="5" cy="10" r="1.5" fill="#FFFFFF"/>' +
                         '<circle cx="11" cy="10" r="1.5" fill="#FFFFFF"/>' +
                         '</svg>' +
-                        '<strong>' + nearestStation.label + '</strong><br>' +
+                        '<strong>' + labelHtml(nearestStation.label) + '</strong><br>' +
                         '<span style="margin-top: 4px; display: inline-block;">約 ' + distance + ' ブロック</span>' +
                         '</div></div>';
                 }
@@ -1294,7 +1320,7 @@
             '<svg width="18" height="18" viewBox="0 0 24 24" fill="#F44336"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>' :
             '<svg width="18" height="18" viewBox="0 0 24 24" fill="#4CAF50"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
 
-        toast.innerHTML = icon + '<span>' + message + '</span>';
+        toast.innerHTML = icon + '<span>' + escapeHtml(message) + '</span>';
         if (isError) toast.style.color = '#ffcdd2';
 
         document.body.appendChild(toast);
