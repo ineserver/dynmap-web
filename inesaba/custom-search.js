@@ -1295,29 +1295,30 @@
         updateCategoryPins();
     }
 
-    // 地図のマーカー：選んだカテゴリのマーカーだけ大きな赤いピンにして手前に出し、
+    // 今、地図に出ているマーカーの要素ごとに fn(要素, マーカーセットのID, マーカー) を呼ぶ
+    function forEachMarkerElement(fn) {
+        var sets = window.dynmapmarkersets || {};
+        for (var setKey in sets) {
+            var markers = sets[setKey].markers || {};
+            for (var id in markers) {
+                var layer = markers[id].our_layer;
+                var el = layer && layer.getElement ? layer.getElement() : null;
+                if (el) fn(el, setKey, markers[id]);
+            }
+        }
+    }
+
+    // 地図のマーカー：選んだカテゴリのマーカーだけ赤いピンにして手前に出し、
     // ほかは小さく薄くする（Google マップで「レストラン」などを探したときの見え方）。
-    // ほかを薄くする指定は dynmap_style.css、どのマーカーが当てはまるかはここで書き足す
-    // （マーカーは地図を動かすたびに作り直されるので、要素に印を付けるのではなく CSS で指定する）
+    // 見た目は dynmap_style.css の .filter-hit。マーカーは地図を動かすと作り直されるので、
+    // 当てはまるマーカーセットを window.inesabaFilterSets に置き、markers.js も作るときに印を付ける
     function updateCategoryPins() {
-        var style = document.getElementById('inesaba-category-pins');
-        if (!style) {
-            style = document.createElement('style');
-            style.id = 'inesaba-category-pins';
-            document.head.appendChild(style);
-        }
         var cat = activeCategory ? getCategory(activeCategory) : null;
+        window.inesabaFilterSets = cat ? cat.sets.slice() : null;
         document.body.classList.toggle('inesaba-category-filtering', !!cat);
-        if (!cat) {
-            style.textContent = '';
-            return;
-        }
-        var escape = window.CSS && CSS.escape ? CSS.escape : function (s) { return s; };
-        var selector = cat.sets.map(function (setId) {
-            return 'body.inesaba-category-filtering .dynmap .mapMarker.has-pin[data-set="' + escape(setId) + '"]';
-        }).join(',');
-        style.textContent = selector +
-            '{--pin-s:34px;--pin-color:#ea4335 !important;opacity:1;z-index:10000 !important;}';
+        forEachMarkerElement(function (el, setKey) {
+            el.classList.toggle('filter-hit', !!cat && cat.sets.indexOf(setKey) >= 0);
+        });
     }
 
     // 検索窓の中の「選んでいるカテゴリ」の札
@@ -1825,7 +1826,19 @@
             if (highlightMarker._icon) {
                 highlightMarker._icon.style.zIndex = 10000;
             }
+
+            // 赤いピンと二重にならないよう、選んだマーカーのもとのピン（駅は四角）は隠す
+            // （見た目は dynmap_style.css の .is-selected。作り直されたときは markers.js が付け直す）
+            if (item.type === 'marker') {
+                window.inesabaSelectedMarker = target;
+                setSelectedMarkerClass(target, true);
+            }
         }
+    }
+
+    function setSelectedMarkerClass(marker, on) {
+        var el = marker && marker.our_layer && marker.our_layer.getElement ? marker.our_layer.getElement() : null;
+        if (el) el.classList.toggle('is-selected', on);
     }
 
     function removeHighlightMarker() {
@@ -1835,6 +1848,10 @@
                 d.map.removeLayer(highlightMarker);
             }
             highlightMarker = null;
+        }
+        if (window.inesabaSelectedMarker) {
+            setSelectedMarkerClass(window.inesabaSelectedMarker, false);
+            window.inesabaSelectedMarker = null;
         }
     }
 

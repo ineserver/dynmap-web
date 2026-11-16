@@ -214,13 +214,17 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		return { color: base.color, glyph: glyph };
 	}
 
-	// ピンの要素を作る。marker の div（.mapMarker）には色を --pin-color で渡す
+	// 今までどおりの四角いアイコンで出すマーカーセット（カテゴリで絞り込んだときだけピンになる）
+	var SQUARE_MARKER_SETS = { station: true };
+
+	// マーカーの見た目（ピン。駅は四角いアイコンも）を作る。marker の div（.mapMarker）には色を --pin-color で渡す
 	function createPinElement(markerDiv, set, marker) {
 		var style = pinStyleFor(set.id, marker.icon);
 		markerDiv.classList.add('has-pin');
 		markerDiv.setAttribute('data-set', set.id);
 		markerDiv.style.setProperty('--pin-color', style.color);
 
+		var frag = document.createDocumentFragment();
 		var icon = document.createElement('div');
 		icon.className = 'map-pin__icon';
 		var inner = document.createElement('div');
@@ -228,7 +232,26 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		inner.innerHTML = '<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"' +
 			' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + PIN_GLYPHS[style.glyph] + '</svg></i>';
 		icon.appendChild(inner);
-		return icon;
+		frag.appendChild(icon);
+
+		if (SQUARE_MARKER_SETS[set.id]) {
+			markerDiv.classList.add('square-marker');
+			var square = document.createElement('img');
+			square.className = 'marker-square';
+			square.alt = '';
+			square.src = createSVGIcon(set.id, 16);
+			frag.appendChild(square);
+		}
+
+		// カテゴリで絞り込み中・選んだ場所の印（custom-search.js が決める）。
+		// マーカーは地図を動かすと作り直されるので、作るたびに付け直す
+		if (window.inesabaFilterSets && window.inesabaFilterSets.indexOf(set.id) >= 0) {
+			markerDiv.classList.add('filter-hit');
+		}
+		if (window.inesabaSelectedMarker === marker) {
+			markerDiv.classList.add('is-selected');
+		}
+		return frag;
 	}
 
 	// 広告のdescから情報を抽出するヘルパー関数
