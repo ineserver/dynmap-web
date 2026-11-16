@@ -1319,6 +1319,8 @@
         forEachMarkerElement(function (el, setKey) {
             el.classList.toggle('filter-hit', !!cat && cat.sets.indexOf(setKey) >= 0);
         });
+        // ピンの大きさや優先度が変わるので、名前の左右・重なりを置き直す（markers.js）
+        if (window.inesabaRelayoutMarkers) window.inesabaRelayoutMarkers();
     }
 
     // 検索窓の中の「選んでいるカテゴリ」の札

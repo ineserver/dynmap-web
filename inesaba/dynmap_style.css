@@ -2820,7 +2820,7 @@ body.inesaba-measuring .leaflet-overlay-pane .leaflet-interactive {
 /* マーカーの div（.mapMarker.has-pin）は地図上の場所に置かれる大きさ 0 の箱。
    --pin-s（ピンの大きさ）と --pin-color（丸の色。markers.js がカテゴリごとに入れる）をここで受け取る */
 .dynmap .mapMarker.has-pin {
-    --pin-s: 24px;
+    --pin-s: 22px;
 }
 
 /* SVG の高さは 大きさ × 1.1657（丸の半径 0.5 ＋ 丸の中心から先端まで 0.6657）。
@@ -2875,12 +2875,12 @@ body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit .mar
    当てはまるマーカー（.filter-hit。custom-search.js と markers.js が付ける）は赤いピンにして手前に、
    ほかのマーカーは小さく薄くする */
 body.inesaba-category-filtering .dynmap .mapMarker.has-pin {
-    --pin-s: 20px;
+    --pin-s: 18px;
     opacity: 0.45;
 }
 
 body.inesaba-category-filtering .dynmap .mapMarker.has-pin.filter-hit {
-    --pin-s: 30px;
+    --pin-s: 28px;
     --pin-color: #ea4335 !important;
     opacity: 1;
     z-index: 10000 !important;
@@ -2900,4 +2900,35 @@ body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit .mar
 .dynmap .mapMarker.is-selected .map-pin,
 .dynmap .mapMarker.is-selected .marker-square {
     visibility: hidden !important;
+}
+
+/* ---- 名前の左右・重なり（markers.js の relayoutMarkers が付けるクラス）---- */
+/* 右がふさがっているときは、名前をピン（駅は四角）の左に出す */
+.dynmap .mapMarker.has-pin.label-left:not(.square-marker) .markerName-show,
+body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit.label-left .markerName-show {
+    left: auto;
+    right: calc(var(--pin-s) / 2);
+}
+
+.dynmap .mapMarker.square-marker.label-left .markerName-show {
+    left: auto;
+    right: 8px;
+    margin-left: 0;
+}
+
+.dynmap .mapMarker.has-pin.label-left .markerName_ads_container {
+    left: auto !important;
+    right: calc(var(--pin-s) / 2) !important;
+    align-items: flex-end !important;
+}
+
+/* 左右どちらもふさがっているときは、名前だけ隠す */
+.dynmap .mapMarker.label-hidden .markerName-show,
+.dynmap .mapMarker.label-hidden .markerName_ads_container {
+    display: none !important;
+}
+
+/* ほかのピンと重なる・最小ズームより引いていて名前まで出せないときは、マーカーごと隠す */
+.dynmap .mapMarker.declutter-hidden {
+    display: none !important;
 }

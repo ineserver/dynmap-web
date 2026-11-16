@@ -269,6 +269,141 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		return frag;
 	}
 
+	// ■ マーカーの出し方（Google マップ風）
+	// 優先度の高いものから順に置き、すでに置いたものと重なるかを見る。
+	//   1. 選んだ場所（大きな赤いピン）… 必ず出す。名前も動かさない
+	//   2. カテゴリの絞り込みで当てはまるもの … ピンは必ず出す
+	//   （ここで、はっきり見えている市町村の名前を置く）
+	//   3. スポーン地点 → 4. 駅 → 5. 広告 → 6. お店 → 7. 施設 → 8. 住宅街
+	//   9. 最小ズームより引いているもの（同じカテゴリの順で最後に）
+	// 1 つのマーカーは、ピン → 名前を右 → だめなら左 → だめなら名前だけ隠す、の順に試す。
+	// ほかのピンと重なるピンは、ピンごと隠す。最小ズームより引いているものは、名前まで出せるときだけ出す。
+	// 同じカテゴリの中は登録順（地図を動かすたびに出る名前が入れ替わらないように）
+	var MARKER_EXTRA_ZOOM = 2;  // 最小ズームより何段階引いたところまで、空いていれば出すか
+	var LAYOUT_PAD = 4;         // ピン・名前のまわりにとる余白
+	var LAYOUT_MARGIN = 80;     // 画面の外でも、これだけ内側に近いものは並べる
+	var SET_PRIORITY = { markers: 3, station: 4, ads: 5, commercial: 6, public: 7, residential: 8 };
+	var SELECTED_PIN = { w: 36, h: 47 };  // 選んだ場所の赤いピンの大きさ（custom-search.js と同じ）
+
+	function overlaps(a, list) {
+		for (var i = 0; i < list.length; i++) {
+			var b = list[i];
+			if (a.l < b.r + LAYOUT_PAD && a.r + LAYOUT_PAD > b.l && a.t < b.b + LAYOUT_PAD && a.b + LAYOUT_PAD > b.t) return true;
+		}
+		return false;
+	}
+
+	function relayoutMarkers() {
+		var map = dynmap.map;
+		if (!map) return;
+		var size = map.getSize();
+		var mapRect = map.getContainer().getBoundingClientRect();
+		var filterSets = window.inesabaFilterSets;
+		var selected = window.inesabaSelectedMarker;
+		var items = [];
+		var cityRects = [];
+		var order = 0;
+
+		$.each(dynmapmarkersets, function (setId, set) {
+			if (!set.layergroup || !map.hasLayer(set.layergroup)) return;
+
+			// 市町村の大きな名前（ズームアウトしてはっきり見えている間だけ、重なりの判定に入れる）
+			if (set.id === 'cities') {
+				$.each(set.areas || {}, function (id, area) {
+					var lm = area.label_marker;
+					var el = lm && set.layergroup.hasLayer(lm) && lm.getElement ? lm.getElement() : null;
+					if (!el || parseFloat(el.style.opacity || '1') < 0.5) return;
+					var span = el.querySelector('.markerName-show');
+					if (!span) return;
+					var r = span.getBoundingClientRect();
+					cityRects.push({ l: r.left - mapRect.left, t: r.top - mapRect.top, r: r.right - mapRect.left, b: r.bottom - mapRect.top });
+				});
+			}
+
+			$.each(set.markers || {}, function (id, marker) {
+				var layer = marker.our_layer;
+				if (!layer || !set.layergroup.hasLayer(layer)) return;
+				var el = layer.getElement ? layer.getElement() : null;
+				if (!el) return;
+				order++;
+				el.classList.remove('label-left', 'label-hidden', 'declutter-hidden');
+				var pt = map.latLngToContainerPoint(layer.getLatLng());
+				if (pt.x < -LAYOUT_MARGIN || pt.y < -LAYOUT_MARGIN || pt.x > size.x + LAYOUT_MARGIN || pt.y > size.y + LAYOUT_MARGIN) return;
+				var isSelected = marker === selected;
+				var isHit = !!(filterSets && filterSets.indexOf(set.id) >= 0);
+				var prio = SET_PRIORITY[set.id] || 9;
+				if (isSelected) prio = 1;
+				else if (isHit) prio = 2;
+				else if (marker._belowMin) prio += 10;
+				items.push({ el: el, pt: pt, prio: prio, order: order, isSelected: isSelected, isHit: isHit, belowMin: prio > 10 });
+			});
+		});
+
+		// 大きさはクラスを外した状態で、まとめて測る
+		items.forEach(function (it) {
+			var label = it.el.querySelector('.markerName_ads_container') || it.el.querySelector('.markerName-show');
+			it.labelW = label ? label.offsetWidth : 0;
+			it.labelH = label ? label.offsetHeight : 0;
+			it.square = it.el.classList.contains('square-marker') && !(filterSets && it.isHit);
+			it.s = parseFloat(getComputedStyle(it.el).getPropertyValue('--pin-s')) || 22;
+		});
+		items.sort(function (a, b) { return a.prio - b.prio || a.order - b.order; });
+
+		var placed = [];
+		var citiesAdded = false;
+		items.forEach(function (it) {
+			if (!citiesAdded && it.prio > 2) {
+				placed = placed.concat(cityRects);
+				citiesAdded = true;
+			}
+			var x = it.pt.x, y = it.pt.y, pin, labelOffset, labelCy;
+			if (it.isSelected) {
+				pin = { l: x - SELECTED_PIN.w / 2, r: x + SELECTED_PIN.w / 2, t: y - SELECTED_PIN.h, b: y };
+			} else if (it.square) {
+				pin = { l: x - 8, r: x + 8, t: y - 8, b: y + 8 };
+			} else {
+				pin = { l: x - it.s / 2, r: x + it.s / 2, t: y - it.s * 1.1657, b: y };
+			}
+			// 名前の位置（dynmap_style.css と同じ）：四角は 8px 横・高さは場所と同じ、ピンは丸の横・丸の中心の高さ
+			if (it.square) {
+				labelOffset = 8; labelCy = y;
+			} else {
+				labelOffset = it.s / 2; labelCy = y - it.s * 0.6657;
+			}
+			if (!it.isSelected && !it.isHit && overlaps(pin, placed)) {
+				it.el.classList.add('declutter-hidden');
+				return;
+			}
+			if (!it.labelW) {
+				placed.push(pin);
+				return;
+			}
+			var right = { l: x + labelOffset, r: x + labelOffset + it.labelW, t: labelCy - it.labelH / 2, b: labelCy + it.labelH / 2 };
+			var left = { l: x - labelOffset - it.labelW, r: x - labelOffset, t: right.t, b: right.b };
+			if (it.isSelected || !overlaps(right, placed)) {
+				placed.push(pin, right);
+			} else if (!overlaps(left, placed)) {
+				it.el.classList.add('label-left');
+				placed.push(pin, left);
+			} else if (it.belowMin) {
+				it.el.classList.add('declutter-hidden');
+			} else {
+				it.el.classList.add('label-hidden');
+				placed.push(pin);
+			}
+		});
+	}
+
+	// 地図を動かし終わったとき・マーカーが増減したときなどに置き直す（まとめて 1 回にする）
+	var relayoutTimer = null;
+	function scheduleRelayout() {
+		clearTimeout(relayoutTimer);
+		relayoutTimer = setTimeout(relayoutMarkers, 30);
+	}
+	window.inesabaRelayoutMarkers = scheduleRelayout;
+	dynmap.map.on('moveend zoomend resize layeradd layerremove', scheduleRelayout);
+	$(dynmap).bind('markersupdated mapchanged', scheduleRelayout);
+
 	// 広告のdescから情報を抽出するヘルパー関数
 	function parseAdDescription(desc) {
 		if (!desc) return null;
@@ -442,17 +577,23 @@ window.InesabaMarkers = function (dynmap, configuration) {
 			});
 		}
 
-		updateMarker(set, marker, dynmap.map.getZoom());
+		updateMarker(set, marker, dynmap.map.getZoom(), true);
 	}
 
-	function updateMarker(set, marker, mapzoom) {
+	// isPoint：点のマーカー（ピン）のとき true。エリア・ライン・サークルは false
+	function updateMarker(set, marker, mapzoom, isPoint) {
 		if (set && marker && marker.our_layer) {
 			// marker specific zoom supercedes set specific zoom
 			var minzoom = (marker.minzoom >= 0) ? marker.minzoom : set.minzoom;
 			var maxzoom = (marker.maxzoom >= 0) ? marker.maxzoom : set.maxzoom;
 			if (maxzoom < 0) maxzoom = 100;
+			// 点のマーカーは、最小ズームより MARKER_EXTRA_ZOOM 段階引いていても地図には載せておく。
+			// 実際に出すかどうかは relayoutMarkers が「周りが空いていて、名前まで出せるか」で決める
+			var lowest = minzoom;
+			if (isPoint && minzoom >= 0) lowest = minzoom - MARKER_EXTRA_ZOOM;
+			marker._belowMin = !!isPoint && minzoom >= 0 && mapzoom < minzoom;
 			set.layergroup.removeLayer(marker.our_layer);
-			if ((mapzoom >= minzoom) && (mapzoom <= maxzoom)) {
+			if ((mapzoom >= lowest) && (mapzoom <= maxzoom)) {
 				set.layergroup.addLayer(marker.our_layer);
 			}
 
@@ -950,7 +1091,7 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		var zoom = dynmap.map.getZoom();
 		$.each(dynmapmarkersets, function (setname, set) {
 			$.each(set.markers, function (mname, marker) {
-				updateMarker(set, marker, zoom);
+				updateMarker(set, marker, zoom, true);
 			});
 			$.each(set.areas, function (aname, area) {
 				updateMarker(set, area, zoom);
