@@ -311,35 +311,64 @@
 		coordPopup.style.display = 'none';
 	});
 
-	// ---- 天気と時刻（右下、ズームボタンの左）----
-	// Dynmap が数秒ごとに受け取っている更新（worldupdated）の hasStorm・isThundering・servertime を使う。
+	// ---- 天気（右下、ズームボタンの左）----
+	// ふだんは天気のアイコンと「›」だけ。押すと、ゲーム内の時刻とオンラインの人数も出る（もう一度押すと閉じる）。
+	// 時刻は 1 秒ごとに変わってうるさいので、見たい人だけ開く形にしている。開け閉めはブラウザに覚えておく。
+	// Dynmap が数秒ごとに受け取っている更新（worldupdated）の hasStorm・isThundering・servertime・currentcount を使う。
 	// 通信は増えない。servertime はその日の時刻（tick。0 = 朝6時、1日 = 24000）
 	var TICKS_PER_SECOND = 20;
+	var INFO_OPEN_KEY = 'inesaba-world-info-open';
+	var INFO_CLOUD = '<path d="M6.5 15a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6 1.2A3.4 3.4 0 0 1 17.5 15z" fill="#e8eaed" stroke="#80868b"/>';
 	var INFO_ICONS = {
-		// 晴れ（昼）：太陽
-		sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>',
+		// 晴れ（昼）：黄色い太陽
+		sun: '<circle cx="12" cy="12" r="4" fill="#fbbc04" stroke="#f9ab00"/>' +
+			'<path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4" stroke="#f9ab00"/>',
 		// 晴れ（夜）：月
-		moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
-		// 雨：雲としずく
-		rain: '<path d="M6.5 15a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6 1.2A3.4 3.4 0 0 1 17.5 15z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/>',
-		// 雷雨：雲といなずま
-		thunder: '<path d="M6.5 15a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6 1.2A3.4 3.4 0 0 1 17.5 15z"/><path d="M13 15.5l-2.5 3.5h3.5L11.5 23"/>'
+		moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="#c5cae9" stroke="#5c6bc0"/>',
+		// 雨：灰色の雲と青いしずく
+		rain: INFO_CLOUD + '<path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5" stroke="#4285f4"/>',
+		// 雷雨：灰色の雲と黄色いいなずま
+		thunder: INFO_CLOUD + '<path d="M13 15.5l-2.5 3.5h3.5L11.5 23" stroke="#f9ab00"/>'
 	};
+	var INFO_PERSON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"' +
+		' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
+	var INFO_CHEVRON_SVG = '<svg class="world-info-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"' +
+		' stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 
-	var info = document.createElement('div');
+	var info = document.createElement('button');
+	info.type = 'button';
 	info.id = 'world-info';
-	info.setAttribute('role', 'status');
 	info.hidden = true; // データが来て、時刻が進むワールドだと分かるまでは出さない
 	info.innerHTML =
-		'<svg class="world-info-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"' +
+		'<svg class="world-info-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"' +
 		' stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>' +
-		'<span class="world-info-time"></span>';
+		'<span class="world-info-details">' +
+			'<span class="world-info-time"></span>' +
+			'<span class="world-info-players" hidden>' + INFO_PERSON_SVG + '<span class="world-info-count"></span></span>' +
+		'</span>' +
+		INFO_CHEVRON_SVG;
 	document.body.appendChild(info);
 	var infoIcon = info.querySelector('.world-info-icon');
 	var infoTime = info.querySelector('.world-info-time');
+	var infoPlayers = info.querySelector('.world-info-players');
+	var infoCount = info.querySelector('.world-info-count');
 
-	var infoState = null;   // { ticks, at（受け取った時刻）, hasStorm, isThundering, advancing }
+	var infoState = null;   // { ticks, at（受け取った時刻）, hasStorm, isThundering, players, advancing }
 	var requestWorld = null;
+
+	// 開いているかどうか（前に開いていたら、次に来たときも開いておく）
+	var infoOpen = false;
+	try { infoOpen = localStorage.getItem(INFO_OPEN_KEY) === '1'; } catch (e) { /* 保存できない環境では毎回閉じた状態 */ }
+	info.classList.toggle('open', infoOpen);
+	info.setAttribute('aria-expanded', infoOpen ? 'true' : 'false');
+
+	info.addEventListener('click', function () {
+		infoOpen = !infoOpen;
+		info.classList.toggle('open', infoOpen);
+		info.setAttribute('aria-expanded', infoOpen ? 'true' : 'false');
+		try { localStorage.setItem(INFO_OPEN_KEY, infoOpen ? '1' : '0'); } catch (e) { /* 覚えられなくても動く */ }
+		renderInfo();
+	});
 
 	function isDaytime(ticks) {
 		// Dynmap 本体（map.js）と同じ判定
@@ -375,15 +404,30 @@
 		} else {
 			kind = day ? 'sun' : 'moon'; label = '晴れ';
 		}
-		var time = formatTicks(ticks);
 		if (info._kind !== kind) {
 			infoIcon.innerHTML = INFO_ICONS[kind];
 			info._kind = kind;
 		}
-		if (infoTime.textContent !== time) {
-			infoTime.textContent = time;
-			var title = ((me.world && (me.world.title || me.world.name)) || '') +
-				'　天気：' + label + '　ゲーム内の時刻：' + time + '（' + (day ? '昼' : '夜') + '）';
+
+		var worldName = (me.world && (me.world.title || me.world.name)) || '';
+		var title = worldName + '　天気：' + label;
+		if (infoOpen) {
+			// 開いているときだけ時刻と人数を書き換える（閉じているときは見えないので触らない）
+			var time = formatTicks(ticks);
+			if (infoTime.textContent !== time) infoTime.textContent = time;
+			title += '　ゲーム内の時刻：' + time + '（' + (day ? '昼' : '夜') + '）';
+			var hasCount = typeof infoState.players === 'number';
+			infoPlayers.hidden = !hasCount;
+			if (hasCount) {
+				var count = String(infoState.players);
+				if (infoCount.textContent !== count) infoCount.textContent = count;
+				title += '　オンライン：' + count + '人';
+			}
+			title += '（押すと閉じる）';
+		} else {
+			title += '（押すと時刻とオンラインの人数を表示）';
+		}
+		if (info.title !== title) {
 			info.title = title;
 			info.setAttribute('aria-label', title);
 		}
@@ -408,6 +452,7 @@
 			at: Date.now(),
 			hasStorm: !!update.hasStorm,
 			isThundering: !!update.isThundering,
+			players: typeof update.currentcount === 'number' ? update.currentcount : null,
 			advancing: advancing
 		};
 		renderInfo();
@@ -420,7 +465,7 @@
 		renderInfo();
 	});
 
-	// 更新の間も時計を進める（ゲーム内の1分は現実の約0.8秒）
+	// 更新の間も時計を進める（ゲーム内の1分は現実の約0.8秒）。昼⇔夜でアイコンも変わる
 	setInterval(function () {
 		if (infoState && infoState.advancing) renderInfo();
 	}, 500);
