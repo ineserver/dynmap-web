@@ -130,7 +130,12 @@
         if (!obj || obj.x === undefined) return null;
         if (type === 'area' && obj.x.length) {
             var c = calculateAreaCenter(obj);
-            if (c) return c;
+            if (c) {
+                // 高さは、領域の線を引く高さの真ん中（「Y 全部」の領域でも空の上にならないように）
+                var ys = shapeHeights(obj);
+                c.y = (ys[0] + ys[ys.length - 1]) / 2;
+                return c;
+            }
         }
         if (obj.x.length) {
             return {
@@ -287,6 +292,7 @@
             <div id="detail-panel">
                 <div class="detail-hero">
                     <div class="detail-hero-tiles"></div>
+                    <svg class="detail-hero-shape" aria-hidden="true"></svg>
                 </div>
                 <div class="detail-header">
                     <div class="detail-title"></div>
@@ -605,12 +611,13 @@
             size, size, THUMB_MAX_TILES);
     }
 
-    // layer の地図で、場所 location（ワールド座標）を真ん中にして、width×height（CSS px）に収めるタイルの一覧を作る。
+    // layer の地図で、場所 location（ワールド座標。地図の緯度経度 L.LatLng でもよい）を真ん中にして、
+    // width×height（CSS px）に収めるタイルの一覧を作る。
     // zoom は Leaflet のズーム（小数でよい）。地図のズームの範囲に収め、細かい方のタイルを縮小して使う
     function mapImageTiles(layer, location, zoom, width, height, maxTiles) {
         var d = window.dynmap;
         var o = layer.options;
-        var latlng = layer.getProjection().fromLocationToLatLng(location);
+        var latlng = typeof location.lat === 'number' ? location : layer.getProjection().fromLocationToLatLng(location);
 
         var minZoom = o.minZoom || 0;
         var maxNative = typeof o.maxNativeZoom === 'number' ? o.maxNativeZoom : o.maxZoom;
@@ -1548,11 +1555,13 @@
     //   → 説明 → アイコン付きの項目（住所・最寄り駅・土地・座標・広さ・ワールド）→ 付近のスポット
     //   プレイヤーが書いた文字（名前・説明・区画名・持ち主など）は、必ず escapeHtml / labelHtml を通す
     var DETAIL_IMAGE_WORLDS = ['world'];  // 絵を出すワールド（経済ワールドだけ。ほかのワールドとドロップしたピンは灰色の枠）
-    var HERO_ZOOM_DEFAULT = 6;            // 絵の最初の近さ（俯瞰マップのいちばん細かい絵から 1 段階引いたくらい）
-    var HERO_ZOOM_MIN = 4;                // ホイールで変えられる範囲
+    var HERO_ZOOM_DEFAULT = 4;            // 絵の最初の近さ（ホイールで変えられる範囲の、いちばん引いたところ）
+    var HERO_ZOOM_MIN = 4;                // ホイールで変えられる範囲（領域は、全体が入る近さまで引ける）
     var HERO_ZOOM_MAX = 8;
     var HERO_ZOOM_STEP = 0.5;
     var HERO_MAX_TILES = 48;
+    var HERO_FIT_PAD = 16;                // 領域を絵に収めるときの、ふちとのすき間（px）
+    var HERO_FULL_HEIGHT_RATIO = 0.75;    // 領域の高さがワールドの高さのこの割合以上なら「Y 全部」とみなす
     var NEARBY_SETS = ['station', 'ads', 'commercial', 'public', 'residential', 'markers'];
     var NEARBY_RADIUS = 500;              // 付近のスポットを探す範囲（ブロック）
     var NEARBY_LIMIT = 4;
@@ -1590,7 +1599,20 @@
     }
 
     // ---- 絵（俯瞰マップ）----
-    var heroState = null;   // { layer, location, zoom }。絵を出さないときは null（灰色の枠）
+    // heroState: { layer, location, zoom, shape, base, fitZoom, autoZoom }。絵を出さないときは null（灰色の枠）
+    //   shape があるとき（領域）は、全体が入る近さと真ん中を絵の大きさから決める（base は真ん中の地図の緯度経度）
+    var heroState = null;
+
+    // PC は検索窓が絵の上に浮いているので、その下の見えている部分の真ん中に場所が来るようにする。
+    // 検索窓が絵にかぶっている高さ（px）。パネルをスクロールしていても、いちばん上にあるときの値
+    function heroTopInset(hero) {
+        if (window.matchMedia('(max-width: 768px)').matches) return 0;
+        var sc = document.querySelector('#custom-sidebar .search-container');
+        var panel = document.getElementById('detail-panel');
+        if (!sc || !panel) return 0;
+        var heroTop = hero.getBoundingClientRect().top + panel.scrollTop;
+        return Math.max(0, Math.min(hero.clientHeight / 2, sc.getBoundingClientRect().bottom - heroTop));
+    }
 
     function heroLayerFor(item) {
         var d = window.dynmap;
@@ -1601,21 +1623,130 @@
         return null;
     }
 
+    // 領域の線を引く高さ。俯瞰マップは高さで絵の上の位置が変わるので、
+    // 高さが「Y 全部」のときは真ん中の高さ 1 つ、そうでなければ下と上の両方（両方が入るように収める）
+    function shapeHeights(obj) {
+        var yb = typeof obj.ybottom === 'number' ? obj.ybottom : null;
+        var yt = typeof obj.ytop === 'number' ? obj.ytop : null;
+        if (yb === null && yt === null) return [64];
+        if (yb === null || yt === null || yb === yt) return [yt !== null ? yt : yb];
+        var lo = Math.min(yb, yt), hi = Math.max(yb, yt);
+        var w = window.dynmap && window.dynmap.world;
+        var top = (w && w.worldheight) || 256;
+        var bottom = top >= 320 ? -64 : 0;   // 1.18 以降のワールドは Y -64 から
+        if (hi - lo >= (top - bottom) * HERO_FULL_HEIGHT_RATIO) return [Math.round((lo + hi) / 2)];
+        return [lo, hi];
+    }
+
+    // 領域（エリア・サークル・ライン）の線を、ワールド座標の点の列にする。マーカーは null
+    function heroShapeOf(item) {
+        var obj = item.obj;
+        if (!obj || obj.x === undefined || obj.z === undefined) return null;
+        if (item.type === 'area' && obj.x.length >= 3) {
+            return {
+                closed: true,
+                rings: shapeHeights(obj).map(function (y) {
+                    return obj.x.map(function (x, i) { return { x: x, y: y, z: obj.z[i] }; });
+                })
+            };
+        }
+        if (item.type === 'circle' && typeof obj.xr === 'number') {
+            var zr = typeof obj.zr === 'number' ? obj.zr : obj.xr;
+            var cy = typeof obj.y === 'number' ? obj.y : 64;
+            var ring = [];
+            for (var k = 0; k < 48; k++) {
+                var t = k / 48 * Math.PI * 2;
+                ring.push({ x: obj.x + obj.xr * Math.cos(t), y: cy, z: obj.z + zr * Math.sin(t) });
+            }
+            return { closed: true, rings: [ring] };
+        }
+        if (item.type === 'line' && obj.x.length >= 2) {
+            return {
+                closed: false,
+                rings: [obj.x.map(function (x, i) {
+                    return { x: x, y: obj.y && typeof obj.y[i] === 'number' ? obj.y[i] : 64, z: obj.z[i] };
+                })]
+            };
+        }
+        return null;
+    }
+
+    // 領域の全体が w×h の絵に入る近さと、真ん中を決める。
+    // 小さい領域は、点と同じいちばん引いた近さ（HERO_ZOOM_DEFAULT）のまま。大きい領域だけさらに引く
+    function fitHeroToShape(w, h) {
+        var layer = heroState.layer;
+        var crs = window.dynmap.map.options.crs;
+        var proj = layer.getProjection();
+        var REF = 10;   // 計算に使うズーム（どれでも同じ結果になる）
+        var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        heroState.shape.rings.forEach(function (ring) {
+            ring.forEach(function (p) {
+                var pt = crs.latLngToPoint(proj.fromLocationToLatLng(p), REF);
+                if (pt.x < minX) minX = pt.x;
+                if (pt.x > maxX) maxX = pt.x;
+                if (pt.y < minY) minY = pt.y;
+                if (pt.y > maxY) maxY = pt.y;
+            });
+        });
+        var fw = Math.max(w - HERO_FIT_PAD * 2, 1) / Math.max(maxX - minX, 1);
+        var fh = Math.max(h - HERO_FIT_PAD * 2, 1) / Math.max(maxY - minY, 1);
+        var fit = REF + Math.log(Math.min(fw, fh)) / Math.LN2;
+        heroState.fitZoom = Math.max(layer.options.minZoom || 0, Math.min(HERO_ZOOM_DEFAULT, fit));
+        heroState.zoom = heroState.fitZoom;
+        heroState.base = crs.pointToLatLng(L.point((minX + maxX) / 2, (minY + maxY) / 2), REF);
+    }
+
+    // 領域の線を絵に重ねる（数字だけなので、プレイヤーの文字は入らない）。center は絵の真ん中の地図の緯度経度
+    function renderHeroShape(svg, w, h, center, zoom) {
+        if (!heroState || !heroState.shape) {
+            svg.innerHTML = '';
+            return;
+        }
+        var crs = window.dynmap.map.options.crs;
+        var proj = heroState.layer.getProjection();
+        var c = crs.latLngToPoint(center, zoom);
+        var tag = heroState.shape.closed ? 'polygon' : 'polyline';
+        var html = '';
+        heroState.shape.rings.forEach(function (ring) {
+            var pts = ring.map(function (p) {
+                var pt = crs.latLngToPoint(proj.fromLocationToLatLng(p), zoom);
+                return (pt.x - c.x + w / 2).toFixed(1) + ',' + (pt.y - c.y + h / 2).toFixed(1);
+            }).join(' ');
+            html += '<' + tag + ' class="detail-hero-shape-halo" points="' + pts + '"/>' +
+                '<' + tag + ' class="detail-hero-shape-line" points="' + pts + '"/>';
+        });
+        svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+        svg.innerHTML = html;
+    }
+
     function renderDetailHero() {
         var hero = document.querySelector('#detail-panel .detail-hero');
         if (!hero) return;
         var box = hero.querySelector('.detail-hero-tiles');
+        var svg = hero.querySelector('.detail-hero-shape');
         hero.classList.toggle('is-empty', !heroState);
         hero.title = heroState ? '俯瞰マップで見る（ホイールで拡大・縮小）' : '';
         if (!heroState) {
             box.innerHTML = '';
+            svg.innerHTML = '';
             return;
         }
         var w = box.clientWidth, h = box.clientHeight;
         if (!w || !h) return;
         var tiles = [];
         try {
-            tiles = mapImageTiles(heroState.layer, heroState.location, heroState.zoom, w, h, HERO_MAX_TILES);
+            var inset = heroTopInset(hero);
+            // ホイールで近さを変えるまでは、絵の大きさ（検索窓の下の見えている部分）に合わせて収め直す
+            if (heroState.shape && heroState.autoZoom) fitHeroToShape(w, h - inset);
+            var crs = window.dynmap.map.options.crs;
+            var o = heroState.layer.options;
+            var zoom = Math.max(o.minZoom || 0, Math.min(o.maxZoom, heroState.zoom));
+            var base = heroState.base || heroState.layer.getProjection().fromLocationToLatLng(heroState.location);
+            // 見えている部分の真ん中に来るよう、絵の真ん中を検索窓のぶんの半分だけ上へずらす
+            var c = crs.latLngToPoint(base, zoom);
+            var center = crs.pointToLatLng(L.point(c.x, c.y - inset / 2), zoom);
+            tiles = mapImageTiles(heroState.layer, center, zoom, w, h, HERO_MAX_TILES);
+            renderHeroShape(svg, w, h, center, zoom);
         } catch (err) {
             console.warn('詳細パネルの絵を作れませんでした', err);
         }
@@ -1630,7 +1761,9 @@
             if (!heroState) return;
             e.preventDefault();
             var z = heroState.zoom + (e.deltaY < 0 ? HERO_ZOOM_STEP : -HERO_ZOOM_STEP);
-            heroState.zoom = Math.max(HERO_ZOOM_MIN, Math.min(HERO_ZOOM_MAX, z));
+            var min = typeof heroState.fitZoom === 'number' ? Math.min(HERO_ZOOM_MIN, heroState.fitZoom) : HERO_ZOOM_MIN;
+            heroState.zoom = Math.max(min, Math.min(HERO_ZOOM_MAX, z));
+            heroState.autoZoom = false;
             renderDetailHero();
         }, { passive: false });
         // 押すと、俯瞰マップでその場所を表示する
@@ -1639,7 +1772,7 @@
             e.stopPropagation();
             var d = window.dynmap;
             if (d.maptype === heroState.layer) {
-                d.map.panTo(heroState.layer.getProjection().fromLocationToLatLng(heroState.location));
+                d.map.panTo(heroState.base || heroState.layer.getProjection().fromLocationToLatLng(heroState.location));
             } else {
                 d.selectMapAndPan(heroState.layer, heroState.location);
             }
@@ -1892,8 +2025,26 @@
         renderDetailButtons(item);
 
         // 絵（経済ワールドの俯瞰マップ。ほかは灰色の枠）
+        // 領域（エリア・サークル・ライン）は全体が入るように収めて、線を重ねる
         var heroLayer = point ? heroLayerFor(item) : null;
-        heroState = heroLayer ? { layer: heroLayer, location: { x: point.x, y: point.y, z: point.z }, zoom: HERO_ZOOM_DEFAULT } : null;
+        heroState = null;
+        if (heroLayer) {
+            var shape = heroShapeOf(item);
+            heroState = {
+                layer: heroLayer,
+                location: { x: point.x, y: point.y, z: point.z },
+                zoom: HERO_ZOOM_DEFAULT,
+                shape: shape,
+                base: null,
+                fitZoom: null,
+                autoZoom: !!shape
+            };
+        }
+
+        // 検索結果と「領域保護を含める」は隠す（絵の位置が決まるように、絵を描く前に）
+        document.getElementById('search-results').classList.remove('active');
+        var searchOptions = document.getElementById('search-options');
+        if (searchOptions) searchOptions.style.display = 'none';
 
         panel.classList.add('active');
         panel.classList.remove('expanded');   // スマホは最初の高さから
@@ -1901,11 +2052,6 @@
         document.body.classList.add('detail-active');
         renderDetailHero();
         updateSheetPeek();
-
-        // 検索結果と「領域保護を含める」は隠す
-        document.getElementById('search-results').classList.remove('active');
-        var searchOptions = document.getElementById('search-options');
-        if (searchOptions) searchOptions.style.display = 'none';
 
         // 赤いピンを表示
         addHighlightMarker(item);

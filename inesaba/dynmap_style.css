@@ -1511,6 +1511,33 @@ div.statusmessage {
     pointer-events: none;
 }
 
+/* 領域の線（全体が入るように収めた絵の上に重ねる） */
+.detail-hero-shape {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.detail-hero-shape-halo {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.85);
+    stroke-width: 4;
+    stroke-linejoin: round;
+}
+
+.detail-hero-shape-line {
+    fill: rgba(234, 67, 53, 0.12);
+    stroke: #ea4335;
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+polyline.detail-hero-shape-line {
+    fill: none;
+}
+
 /* 名前と「カテゴリ · オーナー」 */
 .detail-header {
     flex-shrink: 0;
