@@ -2813,72 +2813,30 @@ body.inesaba-measuring .leaflet-overlay-pane .leaflet-interactive {
 
 /* =====================================================================
    マーカーのピン（白いしずく形の中に色の丸と白い絵柄）
+   形は Fable がデザインしたもの。白いしずくと色の丸を別々の要素にすると、画面の画素に
+   合わせるときに別々に動いて色の丸がずれて見えるので、markers.js で 1 枚の SVG（.map-pin）にして描く
    ===================================================================== */
 
-/* ---- ピンの形（Fable が書いたもの。ここは変えない）---- */
-.map-pin__icon {
-  --s: 28px; --rim: 3px;
-  width: var(--s); height: var(--s);
-  position: relative; z-index: 1;
-  flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-}
-
-/* 白いしずくは疑似要素にして、これだけを回す */
-.map-pin__icon::before {
-  content: "";
-  position: absolute; inset: 0; z-index: -1;
-  background: #fff;
-  border-radius: 50% 50% 50% 10%;   /* 最後の値が先端の丸み */
-  transform: rotate(-45deg);
-}
-
-.map-pin__inner {
-  width: calc(var(--s) - var(--rim) * 2);
-  height: calc(var(--s) - var(--rim) * 2);
-  border-radius: 50%;
-  background: #f08300;
-  display: flex; align-items: center; justify-content: center;
-  color: #fff;
-  font-size: calc(var(--s) / 2);
-}
-
-.map-pin__inner i {
-  display: block; width: 1em; height: 1em;
-  line-height: 1; text-align: center;
-  transform: translateX(.04em);      /* 取っ手ぶんの見た目補正 */
-}
-
-/* ---- 地図のマーカーに使うための指定 ----
-   マーカーの div（.mapMarker.has-pin）は地図上の場所に置かれる大きさ 0 の箱。
+/* マーカーの div（.mapMarker.has-pin）は地図上の場所に置かれる大きさ 0 の箱。
    --pin-s（ピンの大きさ）と --pin-color（丸の色。markers.js がカテゴリごとに入れる）をここで受け取る */
 .dynmap .mapMarker.has-pin {
-    --pin-s: 22px;
+    --pin-s: 24px;
 }
 
-/* しずくを回すと、先端は丸の中心から下に 約 0.666 × 大きさ（角の丸み 10% ぶん引いた値）。
-   その先端がちょうどマーカーの場所に来るよう、ピンをずらす */
-.dynmap .mapMarker.has-pin .map-pin__icon {
-    --s: var(--pin-s);
+/* SVG の高さは 大きさ × 1.1657（丸の半径 0.5 ＋ 丸の中心から先端まで 0.6657）。
+   下の真ん中にある先端が、ちょうどマーカーの場所に来るように置く */
+.dynmap .mapMarker.has-pin .map-pin {
     position: absolute;
-    left: calc(var(--s) / -2);
-    top: calc(var(--s) * -1.166);
-}
-
-.dynmap .mapMarker.has-pin .map-pin__inner {
-    background: var(--pin-color, #f08300);
-}
-
-/* 中の絵柄は SVG で真ん中に描いているので、Fable の CSS の右へのずらし（アイコンフォントの
-   取っ手ぶんの補正）は打ち消す。打ち消さないと、どの絵柄も少し右に寄って見える */
-.dynmap .mapMarker.has-pin .map-pin__inner i {
-    transform: none;
-}
-
-.dynmap .mapMarker.has-pin .map-pin__inner i svg {
     display: block;
-    width: 100%;
-    height: 100%;
+    width: var(--pin-s);
+    height: calc(var(--pin-s) * 1.1657);
+    left: calc(var(--pin-s) / -2);
+    top: calc(var(--pin-s) * -1.1657);
+    overflow: visible;
+}
+
+.dynmap .mapMarker.has-pin .map-pin__dot {
+    fill: var(--pin-color, #f08300);
 }
 
 /* 名前はピンの丸の右に、丸の中心と高さをそろえて出す */
@@ -2886,14 +2844,14 @@ body.inesaba-measuring .leaflet-overlay-pane .leaflet-interactive {
 .dynmap .mapMarker.has-pin:not(.square-marker) .markerName-show,
 body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit .markerName,
 body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit .markerName-show {
-    top: calc(var(--pin-s) * -0.666);
+    top: calc(var(--pin-s) * -0.6657);
     left: calc(var(--pin-s) / 2);
     margin-left: 0;
     transform: translateY(-50%);
 }
 
 .dynmap .mapMarker.has-pin .markerName_ads_container {
-    top: calc(var(--pin-s) * -0.666) !important;
+    top: calc(var(--pin-s) * -0.6657) !important;
     left: calc(var(--pin-s) / 2) !important;
     margin-left: 0 !important;
     transform: translateY(-50%) !important;
@@ -2909,7 +2867,7 @@ body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit .mar
     image-rendering: auto;
 }
 
-.dynmap .mapMarker.square-marker .map-pin__icon {
+.dynmap .mapMarker.square-marker .map-pin {
     display: none;
 }
 
@@ -2917,19 +2875,19 @@ body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit .mar
    当てはまるマーカー（.filter-hit。custom-search.js と markers.js が付ける）は赤いピンにして手前に、
    ほかのマーカーは小さく薄くする */
 body.inesaba-category-filtering .dynmap .mapMarker.has-pin {
-    --pin-s: 18px;
+    --pin-s: 20px;
     opacity: 0.45;
 }
 
 body.inesaba-category-filtering .dynmap .mapMarker.has-pin.filter-hit {
-    --pin-s: 28px;
+    --pin-s: 30px;
     --pin-color: #ea4335 !important;
     opacity: 1;
     z-index: 10000 !important;
 }
 
-body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit .map-pin__icon {
-    display: flex;
+body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit .map-pin {
+    display: block;
 }
 
 body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit .marker-square {
@@ -2937,18 +2895,9 @@ body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit .mar
 }
 
 /* ---- 選んだ場所（案C）----
-   大きな赤いピン（custom-search.js）が出ている間は、そのマーカーのもとのピン・四角は隠し、
-   名前は赤いピンの丸の右に移す（赤いピンは幅 36px・先端から丸の中心まで約 29px） */
-.dynmap .mapMarker.is-selected .map-pin__icon,
+   大きな赤いピン（custom-search.js）が出ている間は、そのマーカーのもとのピン・四角は隠す。
+   名前は動かさない（Google マップと同じ） */
+.dynmap .mapMarker.is-selected .map-pin,
 .dynmap .mapMarker.is-selected .marker-square {
     visibility: hidden !important;
-}
-
-.dynmap .mapMarker.is-selected .markerName,
-.dynmap .mapMarker.is-selected .markerName-show,
-.dynmap .mapMarker.is-selected .markerName_ads_container {
-    top: -29px !important;
-    left: 18px !important;
-    margin-left: 0 !important;
-    transform: translateY(-50%) !important;
 }

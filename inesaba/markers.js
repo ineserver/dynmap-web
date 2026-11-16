@@ -177,10 +177,16 @@ window.InesabaMarkers = function (dynmap, configuration) {
 	// グローバルに公開（検索結果の一覧・詳細パネルのアイコンで使う）
 	window.createMarkerSVGIcon = createSVGIcon;
 
-	// ■ 地図上のマーカーのピン
-	// 見た目は dynmap_style.css の .map-pin__icon / .map-pin__inner（白いしずく形の中に色の丸と白い絵柄）。
+	// ■ 地図上のマーカーのピン（白いしずく形の中に色の丸と白い絵柄）
+	// 形は Fable がデザインしたもの（角の丸みが 50%/50%/50%/10% の正方形を -45° 回したしずく形）。
+	// CSS で白いしずくと色の丸を別々の要素にすると、画面の画素に合わせるときに別々に動き、
+	// 色の丸が右や下に最大 1 画素ほどずれて見える。そこで 1 枚の SVG にまとめて描く。
 	// 色はマーカーセット（カテゴリ）で、絵柄はマーカーに設定された Dynmap のアイコン名で決める。
 	// アイコン名が default などで対応表にないときは、カテゴリの絵柄にする。
+	var PIN_BASE = 24;          // SVG の座標の大きさ（実際の大きさは CSS の --pin-s）
+	var PIN_RIM = 2;            // 白いふちの太さ
+	var PIN_GLYPH_RATIO = 0.76; // 絵柄の大きさ（色の丸の直径に対する割合）
+	var PIN_TIP = 0.6657;       // 丸の中心から先端まで（大きさに対する割合。先端の丸み 10% ぶん引いた値）
 	var PIN_SET_STYLES = {
 		station: { color: '#202124', glyph: 'train' },
 		ads: { color: '#f08300', glyph: 'bag' },
@@ -214,6 +220,20 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		return { color: base.color, glyph: glyph };
 	}
 
+	// ピンの SVG。丸の中心が (h, h)、先端が下の真ん中 (h, 高さ) に来る
+	function pinSvg(glyphName) {
+		var s = PIN_BASE, h = s / 2, r = s * 0.1, height = +(h + s * PIN_TIP).toFixed(3);
+		// 回す前の正方形：左下の角だけ丸みが小さい（ここが先端になる）
+		var drop = 'M' + h + ' 0A' + h + ' ' + h + ' 0 0 1 ' + s + ' ' + h + 'A' + h + ' ' + h + ' 0 0 1 ' + h + ' ' + s +
+			'L' + r + ' ' + s + 'A' + r + ' ' + r + ' 0 0 1 0 ' + (s - r) + 'L0 ' + h + 'A' + h + ' ' + h + ' 0 0 1 ' + h + ' 0Z';
+		var g = (s - PIN_RIM * 2) * PIN_GLYPH_RATIO, gx = +(h - g / 2).toFixed(3);
+		return '<svg class="map-pin" viewBox="0 0 ' + s + ' ' + height + '" aria-hidden="true">' +
+			'<path d="' + drop + '" fill="#fff" transform="rotate(-45 ' + h + ' ' + h + ')"/>' +
+			'<circle class="map-pin__dot" cx="' + h + '" cy="' + h + '" r="' + (h - PIN_RIM) + '"/>' +
+			'<g transform="translate(' + gx + ' ' + gx + ') scale(' + +(g / 24).toFixed(4) + ')" fill="none" stroke="#fff"' +
+			' stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + PIN_GLYPHS[glyphName] + '</g></svg>';
+	}
+
 	// 今までどおりの四角いアイコンで出すマーカーセット（カテゴリで絞り込んだときだけピンになる）
 	var SQUARE_MARKER_SETS = { station: true };
 
@@ -225,14 +245,9 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		markerDiv.style.setProperty('--pin-color', style.color);
 
 		var frag = document.createDocumentFragment();
-		var icon = document.createElement('div');
-		icon.className = 'map-pin__icon';
-		var inner = document.createElement('div');
-		inner.className = 'map-pin__inner';
-		inner.innerHTML = '<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"' +
-			' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + PIN_GLYPHS[style.glyph] + '</svg></i>';
-		icon.appendChild(inner);
-		frag.appendChild(icon);
+		var holder = document.createElement('div');
+		holder.innerHTML = pinSvg(style.glyph);
+		frag.appendChild(holder.firstChild);
 
 		if (SQUARE_MARKER_SETS[set.id]) {
 			markerDiv.classList.add('square-marker');
