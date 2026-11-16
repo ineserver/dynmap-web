@@ -2937,3 +2937,14 @@ body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit.labe
 .dynmap .mapMarker.layout-pending {
     visibility: hidden !important;
 }
+
+/* ---- 住宅街：最重要。どんなときも、ほかのマーカー（選んだ場所の赤いピンも）より手前に出す ---- */
+.dynmap .mapMarker.has-pin[data-set="residential"] {
+    z-index: 20000 !important;
+}
+
+/* カテゴリの絞り込み中も、住宅街は小さく薄くしない（住宅街で絞り込んだときは赤いピンになる） */
+body.inesaba-category-filtering .dynmap .mapMarker.has-pin[data-set="residential"]:not(.filter-hit) {
+    --pin-s: 22px;
+    opacity: 1;
+}

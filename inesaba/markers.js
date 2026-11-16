@@ -271,18 +271,20 @@ window.InesabaMarkers = function (dynmap, configuration) {
 
 	// ■ マーカーの出し方（Google マップ風）
 	// 優先度の高いものから順に置き、すでに置いたものと重なるかを見る。
+	//   0. 住宅街 … 最重要。どんなときも必ず出し、名前も隠さない（右がふさがっていれば左）
 	//   1. 選んだ場所（大きな赤いピン）… 必ず出す。名前も動かさない
 	//   2. カテゴリの絞り込みで当てはまるもの … ピンは必ず出す
 	//   （ここで、はっきり見えている市町村の名前を置く）
-	//   3. スポーン地点 → 4. 駅 → 5. 広告 → 6. お店 → 7. 施設 → 8. 住宅街
-	//   9. 最小ズームより引いているもの（同じカテゴリの順で最後に）
+	//   3. スポーン地点 → 4. 駅 → 5. 広告 → 6. お店 → 7. 施設
+	//   最後に、最小ズームより引いているもの（同じカテゴリの順で）
 	// 1 つのマーカーは、ピン → 名前を右 → だめなら左 → だめなら名前だけ隠す、の順に試す。
 	// ほかのピンと重なるピンは、ピンごと隠す。最小ズームより引いているものは、名前まで出せるときだけ出す。
 	// 同じカテゴリの中は登録順（地図を動かすたびに出る名前が入れ替わらないように）
 	var MARKER_EXTRA_ZOOM = 2;  // 最小ズームより何段階引いたところまで、空いていれば出すか
 	var LAYOUT_PAD = 4;         // ピン・名前のまわりにとる余白
 	// 画面の外も、上下左右に画面 1 枚ぶんまでは置き場所を決めておく（地図を動かして入ってきたときにすぐ出るように）
-	var SET_PRIORITY = { markers: 3, station: 4, ads: 5, commercial: 6, public: 7, residential: 8 };
+	var SET_PRIORITY = { markers: 3, station: 4, ads: 5, commercial: 6, public: 7 };
+	var TOP_PRIORITY_SET = 'residential';  // 最重要のマーカーセット（何よりも先に置き、隠さない）
 	var SELECTED_PIN = { w: 36, h: 47 };  // 選んだ場所の赤いピンの大きさ（custom-search.js と同じ）
 
 	function overlaps(a, list) {
@@ -333,11 +335,13 @@ window.InesabaMarkers = function (dynmap, configuration) {
 				el.classList.remove('label-left', 'label-hidden', 'declutter-hidden', 'layout-pending');
 				var isSelected = marker === selected;
 				var isHit = !!(filterSets && filterSets.indexOf(set.id) >= 0);
+				var isTop = set.id === TOP_PRIORITY_SET;
 				var prio = SET_PRIORITY[set.id] || 9;
-				if (isSelected) prio = 1;
+				if (isTop) prio = 0;
+				else if (isSelected) prio = 1;
 				else if (isHit) prio = 2;
 				else if (marker._belowMin) prio += 10;
-				items.push({ el: el, pt: pt, prio: prio, order: order, isSelected: isSelected, isHit: isHit, belowMin: prio > 10 });
+				items.push({ el: el, pt: pt, prio: prio, order: order, isSelected: isSelected, isHit: isHit, isTop: isTop, belowMin: prio > 10 });
 			});
 		});
 
@@ -372,7 +376,7 @@ window.InesabaMarkers = function (dynmap, configuration) {
 			} else {
 				labelOffset = it.s / 2; labelCy = y - it.s * 0.6657;
 			}
-			if (!it.isSelected && !it.isHit && overlaps(pin, placed)) {
+			if (!it.isTop && !it.isSelected && !it.isHit && overlaps(pin, placed)) {
 				it.el.classList.add('declutter-hidden');
 				return;
 			}
@@ -387,6 +391,9 @@ window.InesabaMarkers = function (dynmap, configuration) {
 			} else if (!overlaps(left, placed)) {
 				it.el.classList.add('label-left');
 				placed.push(pin, left);
+			} else if (it.isTop) {
+				// 最重要のマーカーは、左右どちらもふさがっていても名前を隠さない（右に出す）
+				placed.push(pin, right);
 			} else if (it.belowMin) {
 				it.el.classList.add('declutter-hidden');
 			} else {
