@@ -285,25 +285,15 @@
             </div>
             <div id="search-results"></div>
             <div id="detail-panel">
+                <div class="detail-hero">
+                    <div class="detail-hero-tiles"></div>
+                </div>
                 <div class="detail-header">
                     <div class="detail-title"></div>
                     <div class="detail-subtitle"></div>
                 </div>
+                <div class="detail-buttons"></div>
                 <div class="detail-content"></div>
-                <div class="detail-actions">
-                    <button class="detail-btn detail-btn-primary" id="detail-goto">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;">
-                            <path d="M5 12h14M12 5l7 7-7 7"/>
-                        </svg>
-                        フォーカスを合わせる
-                    </button>
-                    <button class="detail-btn detail-btn-secondary" id="detail-close">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;">
-                            <path d="M18 6L6 18M6 6l12 12"/>
-                        </svg>
-                        閉じる
-                    </button>
-                </div>
             </div>
         `;
         document.body.appendChild(sidebar);
@@ -373,10 +363,9 @@
                             detailPanel.style.transform = 'translateY(' + deltaY + 'px)';
                         }
                     } else {
-                        // 縮小時は上にスワイプで展開
+                        // 縮小時は上にスワイプで展開（最初の高さは --sheet-peek。showDetailPanel が測って入れる）
                         if (deltaY < 0) {
-                            var currentOffset = window.innerHeight * 0.7 - 100;
-                            detailPanel.style.transform = 'translateY(calc(100% - 100px + ' + deltaY + 'px))';
+                            detailPanel.style.transform = 'translateY(calc(100% - var(--sheet-peek, 160px) + ' + deltaY + 'px))';
                         }
                     }
                 }, { passive: true });
@@ -481,6 +470,10 @@
                 searchInput.blur();
             }
         });
+        // 「付近を検索」で変えた案内の文字は、何も入力せずに離れたら元に戻す
+        searchInput.addEventListener('blur', function () {
+            if (!this.value) this.placeholder = 'ここで検索...';
+        });
         searchInput.addEventListener('focus', function () {
             if (this.value.length > 0) {
                 document.getElementById('search-results').classList.add('active');
@@ -501,6 +494,7 @@
         document.getElementById('close-search').addEventListener('click', function () {
             var searchInput = document.getElementById('search-input');
             searchInput.value = '';
+            searchInput.placeholder = 'ここで検索...';
             setActiveCategory(null);
             document.getElementById('search-results').classList.remove('active');
             searchOptions.style.display = 'none';
@@ -512,27 +506,25 @@
         $(window.dynmap).bind('markersupdated', function () {
             renderCategoryChips();
         });
-        document.getElementById('detail-close').addEventListener('click', closeDetailPanel);
-        document.getElementById('detail-goto').addEventListener('click', function () {
-            if (selectedMarker) {
-                navigateToMarker(selectedMarker);
-            }
-        });
-
-        // スマホでヘッダータップで折りたたみトグル
+        // スマホでは名前のところを押すと、シートを引き上げる／下げる
         var detailHeader = document.querySelector('#detail-panel .detail-header');
         if (detailHeader) {
             detailHeader.addEventListener('click', function () {
                 if (window.innerWidth <= 768) {
-                    var panel = document.getElementById('detail-panel');
-                    if (panel.classList.contains('collapsed')) {
-                        panel.classList.remove('collapsed');
-                    } else {
-                        panel.classList.add('collapsed');
-                    }
+                    document.getElementById('detail-panel').classList.toggle('expanded');
                 }
             });
         }
+
+        setupDetailHero();
+
+        // 平面⇔俯瞰を切り替えたら、赤いピンの位置（地図ごとに座標の向きが違う）と、ボタンの「俯瞰で見る／平面で見る」を直す
+        $(window.dynmap).bind('mapchanged', function () {
+            if (selectedMarker && document.body.classList.contains('detail-active')) {
+                addHighlightMarker(selectedMarker);
+                renderDetailButtons(selectedMarker);
+            }
+        });
     }
 
     // ■ 左下の統合コントロール
@@ -609,14 +601,21 @@
 
     // layer の地図で、thumbnailLocation() のあたりを size×size（CSS px）に収めるタイルの一覧を作る
     function thumbnailTiles(layer, size) {
+        return mapImageTiles(layer, thumbnailLocation(layer), window.dynmap.map.getZoom() - THUMB_ZOOM_OUT,
+            size, size, THUMB_MAX_TILES);
+    }
+
+    // layer の地図で、場所 location（ワールド座標）を真ん中にして、width×height（CSS px）に収めるタイルの一覧を作る。
+    // zoom は Leaflet のズーム（小数でよい）。地図のズームの範囲に収め、細かい方のタイルを縮小して使う
+    function mapImageTiles(layer, location, zoom, width, height, maxTiles) {
         var d = window.dynmap;
         var o = layer.options;
-        var latlng = layer.getProjection().fromLocationToLatLng(thumbnailLocation(layer));
+        var latlng = layer.getProjection().fromLocationToLatLng(location);
 
         var minZoom = o.minZoom || 0;
         var maxNative = typeof o.maxNativeZoom === 'number' ? o.maxNativeZoom : o.maxZoom;
         // 見せたいズーム（小数）と、実際に読むタイルのズーム（整数。細かい方を縮小して使う）
-        var zoom = Math.max(minZoom, Math.min(o.maxZoom, d.map.getZoom() - THUMB_ZOOM_OUT));
+        zoom = Math.max(minZoom, Math.min(o.maxZoom, zoom));
         var tileZoom = Math.max(minZoom, Math.min(maxNative, Math.ceil(zoom)));
         var scale = Math.pow(2, zoom - tileZoom);
         var tileSize = typeof o.tileSize === 'number' ? o.tileSize : (o.tileSize && o.tileSize.x) || 256;
@@ -627,20 +626,20 @@
         proxy._getZoomForUrl = function () { return urlZoom; };
 
         var center = d.map.options.crs.latLngToPoint(latlng, tileZoom);
-        var half = size / 2 / scale;
-        var x0 = Math.floor((center.x - half) / tileSize), x1 = Math.floor((center.x + half) / tileSize);
-        var y0 = Math.floor((center.y - half) / tileSize), y1 = Math.floor((center.y + half) / tileSize);
-        if ((x1 - x0 + 1) * (y1 - y0 + 1) > THUMB_MAX_TILES) return [];
+        var halfW = width / 2 / scale, halfH = height / 2 / scale;
+        var x0 = Math.floor((center.x - halfW) / tileSize), x1 = Math.floor((center.x + halfW) / tileSize);
+        var y0 = Math.floor((center.y - halfH) / tileSize), y1 = Math.floor((center.y + halfH) / tileSize);
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) > maxTiles) return [];
 
         var tiles = [];
         for (var y = y0; y <= y1; y++) {
             for (var x = x0; x <= x1; x++) {
                 var name = proxy.getTileName({ x: x, y: y, z: tileZoom });
                 // 端を整数にそろえて、タイルのすき間（細い線）が出ないようにする
-                var left = Math.round((x * tileSize - center.x) * scale + size / 2);
-                var top = Math.round((y * tileSize - center.y) * scale + size / 2);
-                var right = Math.round(((x + 1) * tileSize - center.x) * scale + size / 2);
-                var bottom = Math.round(((y + 1) * tileSize - center.y) * scale + size / 2);
+                var left = Math.round((x * tileSize - center.x) * scale + width / 2);
+                var top = Math.round((y * tileSize - center.y) * scale + height / 2);
+                var right = Math.round(((x + 1) * tileSize - center.x) * scale + width / 2);
+                var bottom = Math.round(((y + 1) * tileSize - center.y) * scale + height / 2);
                 tiles.push({
                     url: thumbnailTileUrl(o.world, name),
                     left: left, top: top, width: right - left, height: bottom - top
@@ -1544,242 +1543,382 @@
         }
     }
 
-    // ■ 3. 詳細パネル表示
-    function showDetailPanel(item) {
-        // citiesとazaエリアの詳細は表示しない
-        if (item.setId === 'cities' || item.setKey === 'cities' || item.setId === 'aza' || item.setKey === 'aza') {
+    // ■ 3. 詳細パネル（Google マップ風）
+    //   上から：俯瞰マップの絵 → 名前・カテゴリ → 丸いボタン（付近を検索・俯瞰で見る・ここから測る・共有）
+    //   → 説明 → アイコン付きの項目（住所・最寄り駅・土地・座標・広さ・ワールド）→ 付近のスポット
+    //   プレイヤーが書いた文字（名前・説明・区画名・持ち主など）は、必ず escapeHtml / labelHtml を通す
+    var DETAIL_IMAGE_WORLDS = ['world'];  // 絵を出すワールド（経済ワールドだけ。ほかのワールドとドロップしたピンは灰色の枠）
+    var HERO_ZOOM_DEFAULT = 6;            // 絵の最初の近さ（俯瞰マップのいちばん細かい絵から 1 段階引いたくらい）
+    var HERO_ZOOM_MIN = 4;                // ホイールで変えられる範囲
+    var HERO_ZOOM_MAX = 8;
+    var HERO_ZOOM_STEP = 0.5;
+    var HERO_MAX_TILES = 48;
+    var NEARBY_SETS = ['station', 'ads', 'commercial', 'public', 'residential', 'markers'];
+    var NEARBY_RADIUS = 500;              // 付近のスポットを探す範囲（ブロック）
+    var NEARBY_LIMIT = 4;
+    var LAND_SET = 'worldguard.markerset';
+
+    // 詳細パネルのアイコン（24×24 の線画）
+    var DETAIL_ICONS = {
+        pin: '<path d="M12 21s-6.5-5.8-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/>',
+        train: getCategory('station').icon,
+        land: '<path d="M3.5 11L12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+        coords: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+        size: '<path d="M4 17L17 4l3 3L7 20z"/><path d="M8 13l2 2M11 10l2 2M14 7l2 2"/>',
+        world: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>',
+        copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
+        nearby: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.4-4.4"/>',
+        overhead: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+        flat: '<path d="M3.5 6.5l5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/>',
+        measure: '<path d="M4 17L17 4l3 3L7 20z"/><path d="M8 13l2 2M11 10l2 2M14 7l2 2"/>',
+        share: '<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>'
+    };
+
+    function detailIcon(name) {
+        return '<svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"' +
+            ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + DETAIL_ICONS[name] + '</svg>';
+    }
+
+    function itemSetKey(item) {
+        return item.setKey || item.setId;
+    }
+
+    // HTML の説明を、改行を残したただの文字にする（<br> や </div> を改行にしてから文字だけ取り出す）
+    function descToText(desc) {
+        return htmlToText(String(desc || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li)>/gi, '\n'))
+            .replace(/\n{2,}/g, '\n').trim();
+    }
+
+    // ---- 絵（俯瞰マップ）----
+    var heroState = null;   // { layer, location, zoom }。絵を出さないときは null（灰色の枠）
+
+    function heroLayerFor(item) {
+        var d = window.dynmap;
+        if (!d || !d.world || itemSetKey(item) === 'pin' || DETAIL_IMAGE_WORLDS.indexOf(d.world.name) < 0) return null;
+        for (var name in d.world.maps) {
+            if (!isFlatMap(d.world.maps[name])) return d.world.maps[name];
+        }
+        return null;
+    }
+
+    function renderDetailHero() {
+        var hero = document.querySelector('#detail-panel .detail-hero');
+        if (!hero) return;
+        var box = hero.querySelector('.detail-hero-tiles');
+        hero.classList.toggle('is-empty', !heroState);
+        hero.title = heroState ? '俯瞰マップで見る（ホイールで拡大・縮小）' : '';
+        if (!heroState) {
+            box.innerHTML = '';
             return;
         }
+        var w = box.clientWidth, h = box.clientHeight;
+        if (!w || !h) return;
+        var tiles = [];
+        try {
+            tiles = mapImageTiles(heroState.layer, heroState.location, heroState.zoom, w, h, HERO_MAX_TILES);
+        } catch (err) {
+            console.warn('詳細パネルの絵を作れませんでした', err);
+        }
+        renderThumbnailTiles(box, tiles);
+    }
+
+    function setupDetailHero() {
+        var hero = document.querySelector('#detail-panel .detail-hero');
+        if (!hero) return;
+        // ホイールで拡大・縮小だけできる（つかんで動かすことはできない。いつも場所が真ん中）
+        hero.addEventListener('wheel', function (e) {
+            if (!heroState) return;
+            e.preventDefault();
+            var z = heroState.zoom + (e.deltaY < 0 ? HERO_ZOOM_STEP : -HERO_ZOOM_STEP);
+            heroState.zoom = Math.max(HERO_ZOOM_MIN, Math.min(HERO_ZOOM_MAX, z));
+            renderDetailHero();
+        }, { passive: false });
+        // 押すと、俯瞰マップでその場所を表示する
+        hero.addEventListener('click', function (e) {
+            if (!heroState) return;
+            e.stopPropagation();
+            var d = window.dynmap;
+            if (d.maptype === heroState.layer) {
+                d.map.panTo(heroState.layer.getProjection().fromLocationToLatLng(heroState.location));
+            } else {
+                d.selectMapAndPan(heroState.layer, heroState.location);
+            }
+        });
+        window.addEventListener('resize', function () {
+            if (heroState) renderDetailHero();
+            if (document.body.classList.contains('detail-active')) updateSheetPeek();
+        });
+    }
+
+    // ---- 土地（領域保護の区画）----
+    // その地点を含む区画を、小さい（細かい）順に 2 つまで。説明（HTML）から区画名・持ち主・メンバーを文字として取り出す
+    function regionInfo(area) {
+        var text = htmlToText(String(area.desc || '').replace(/<br\s*\/?>/gi, '\n'));
+        function field(name) {
+            var m = text.match(new RegExp(name + '[ \\t]*([^\\n]*)'));
+            return m ? m[1].replace(/\*/g, '').trim() : '';
+        }
+        return { name: htmlToText(area.label) || '名称なし', owners: field('Owners'), members: field('Members') };
+    }
+
+    function findLandRegions(x, z) {
+        var set = window.dynmapmarkersets && window.dynmapmarkersets[LAND_SET];
+        if (!set || !set.areas) return [];
+        var hits = [];
+        for (var id in set.areas) {
+            var a = set.areas[id];
+            if (!a.x || !a.z || a.x.length < 2) continue;
+            var inside, size;
+            if (a.x.length === 2) {
+                // 2 点だけのときは四角（対角の 2 点）
+                var minX = Math.min(a.x[0], a.x[1]), maxX = Math.max(a.x[0], a.x[1]);
+                var minZ = Math.min(a.z[0], a.z[1]), maxZ = Math.max(a.z[0], a.z[1]);
+                inside = x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+                size = (maxX - minX) * (maxZ - minZ);
+            } else {
+                inside = isPointInPolygon(x, z, a.x, a.z);
+                size = polygonArea(a.x, a.z);
+            }
+            if (inside) hits.push({ area: a, size: size });
+        }
+        hits.sort(function (p, q) { return p.size - q.size; });
+        return hits.slice(0, 2).map(function (h) { return regionInfo(h.area); });
+    }
+
+    // ---- 付近のスポット ----
+    function findNearbySpots(item, point) {
+        var sets = window.dynmapmarkersets || {};
+        var list = [];
+        NEARBY_SETS.forEach(function (setKey) {
+            var set = sets[setKey];
+            if (!set || !set.markers) return;
+            for (var id in set.markers) {
+                var m = set.markers[id];
+                if (m === item.obj || typeof m.x !== 'number') continue;
+                var dx = m.x - point.x, dz = m.z - point.z;
+                var dist = Math.sqrt(dx * dx + dz * dz);
+                if (dist > NEARBY_RADIUS) continue;
+                list.push({
+                    obj: m, id: id, type: 'marker', label: htmlToText(m.label) || '名称なし', desc: '',
+                    setName: set.label || setKey, setKey: setKey, setId: setKey, distance: dist
+                });
+            }
+        });
+        list.sort(function (a, b) { return a.distance - b.distance; });
+        return list.slice(0, NEARBY_LIMIT);
+    }
+
+    // ---- 丸いボタン ----
+    function renderDetailButtons(item) {
+        var box = document.querySelector('#detail-panel .detail-buttons');
+        if (!box) return;
+        var point = objectPoint(item.obj, item.type);
+        if (!point) {
+            box.innerHTML = '';
+            return;
+        }
+        var target = findToggleTarget();
+        var buttons = [{ id: 'nearby', icon: 'nearby', label: '付近を検索', primary: true }];
+        if (target) {
+            buttons.push({ id: 'switch', icon: isFlatMap(target) ? 'flat' : 'overhead', label: mapKindLabel(target) + 'で見る' });
+        }
+        buttons.push({ id: 'measure', icon: 'measure', label: 'ここから測る' });
+        buttons.push({ id: 'share', icon: 'share', label: '共有' });
+        box.innerHTML = buttons.map(function (b) {
+            return '<button type="button" class="detail-action' + (b.primary ? ' primary' : '') + '" data-action="' + b.id + '">' +
+                '<span class="detail-action-circle">' + detailIcon(b.icon) + '</span>' +
+                '<span class="detail-action-label">' + b.label + '</span></button>';
+        }).join('');
+        box.querySelectorAll('.detail-action').forEach(function (btn) {
+            btn.onclick = function (e) {
+                e.stopPropagation();
+                runDetailAction(this.getAttribute('data-action'), item, point, target);
+            };
+        });
+    }
+
+    function runDetailAction(action, item, point, target) {
+        var d = window.dynmap;
+        var location = { x: point.x, y: point.y, z: point.z };
+        if (action === 'nearby') {
+            searchNearby(location);
+        } else if (action === 'switch' && target) {
+            d.selectMapAndPan(target, location);
+        } else if (action === 'measure') {
+            if (window.inesabaStartMeasure) window.inesabaStartMeasure({ x: point.x, z: point.z });
+        } else if (action === 'share') {
+            var url = generatePlaceUrl(item);
+            if (url) window.copyTextToClipboard(url);
+        }
+    }
+
+    // 付近を検索：その場所を地図の真ん中にして、検索窓に入力できるようにする。
+    // 上のカテゴリを選ぶと、その場所（＝地図の真ん中）から近い順に並ぶ
+    function searchNearby(location) {
+        var d = window.dynmap;
+        closeDetailPanel();
+        d.map.setView(d.getProjection().fromLocationToLatLng(location), Math.max(d.map.getZoom(), 3), { animate: false });
+        var input = document.getElementById('search-input');
+        input.value = '';
+        input.placeholder = 'この付近を検索';
+        if (activeCategory) performHybridSearch({ target: input });
+        input.focus();
+    }
+
+    // ---- 詳細パネルを開く ----
+    function showDetailPanel(item) {
+        // 市町村・字のエリアは詳細を出さない
+        var key = itemSetKey(item);
+        if (key === 'cities' || key === 'aza') return;
+        var panel = document.getElementById('detail-panel');
+        if (!panel) return;
 
         selectedMarker = item;
-        var panel = document.getElementById('detail-panel');
-        if (!panel) {
-            return;
-        }
         var target = item.obj;
+        var point = objectPoint(target, item.type);
+        var adInfo = (key === 'ads' || key === 'commercial') && target.desc && window.parseAdDescription
+            ? window.parseAdDescription(target.desc) : null;
 
-        var iconHtml = '';
-        if (item.type === 'marker') {
-            var setId = item.setId || 'default';
-            var iconSize = (setId === 'ads') ? 36 : 20; // adsは大きめに
-            if (window.createMarkerSVGIcon) {
-                // setIdを使ってアイコンを生成
-                var iconUrl = window.createMarkerSVGIcon(setId, (setId === 'ads') ? 28 : 20);
-                iconHtml = '<img src="' + iconUrl + '" style="width: ' + iconSize + 'px; height: ' + iconSize + 'px; vertical-align: middle; margin-right: 8px;">';
-            } else {
-                iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#E74C3C" style="vertical-align: middle; margin-right: 8px;"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>';
-            }
-        } else {
-            if (item.type === 'area') {
-                iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b8064" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>';
-            } else if (item.type === 'line') {
-                iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b8064" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><path d="M3 12h18M12 3l9 9-9 9"/></svg>';
-            } else if (item.type === 'circle') {
-                iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b8064" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><circle cx="12" cy="12" r="9"/></svg>';
-            } else {
-                iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#5b8064" style="vertical-align: middle; margin-right: 8px;"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>';
-            }
-        }
-
-        panel.querySelector('.detail-title').innerHTML = iconHtml + labelHtml(item.label);
-        panel.querySelector('.detail-subtitle').textContent =
-            htmlToText(item.setName) + ' - ' + getTypeLabel(item.type);
+        // 名前と「カテゴリ · オーナー」
+        var subtitle = [htmlToText(item.setName)];
+        if (item.type !== 'marker') subtitle.push(getTypeLabel(item.type));
+        if (adInfo && adInfo.shopOwner) subtitle.push('オーナー ' + adInfo.shopOwner);
+        panel.querySelector('.detail-title').innerHTML = labelHtml(item.label);
+        panel.querySelector('.detail-subtitle').textContent = subtitle.filter(Boolean).join(' · ');
 
         var content = '';
 
-        // 広告または商用施設の場合は専用の表示形式を使用
-        var isShop = item.setId === 'ads' || item.setKey === 'ads' || item.setId === 'commercial' || item.setKey === 'commercial';
-        if (isShop && target.desc && window.parseAdDescription) {
-            var adInfo = window.parseAdDescription(target.desc);
-            if (adInfo) {
-                // PR文を最初に目立つように表示
-                if (adInfo.shopPr) {
-                    content += '<div class="pr-section">' +
-                        '<div class="detail-section-content ad-pr-content">' +
-                        '<svg width="16" height="16" viewBox="0 0 24 24" fill="#FF9800" style="vertical-align: middle; margin-right: 6px;"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>' +
-                        escapeHtml(adInfo.shopPr) +
-                        '</div></div>';
-                }
-
-                // 店舗名
-                if (adInfo.shopName) {
-                    content += '<div class="detail-section">' +
-                        '<div class="detail-section-title">店舗名</div>' +
-                        '<div class="detail-section-content"><strong>' + escapeHtml(adInfo.shopName) + '</strong></div>' +
-                        '</div>';
-                }
-
-                // 店舗の説明
-                if (adInfo.shopDescription) {
-                    content += '<div class="detail-section">' +
-                        '<div class="detail-section-title">店舗説明</div>' +
-                        '<div class="detail-section-content">' + escapeHtml(adInfo.shopDescription) + '</div>' +
-                        '</div>';
-                }
-
-                // オーナー名
-                if (adInfo.shopOwner) {
-                    content += '<div class="detail-section">' +
-                        '<div class="detail-section-title">オーナー</div>' +
-                        '<div class="detail-section-content">' +
-                        '<svg width="14" height="14" viewBox="0 0 24 24" fill="#5b8064" style="vertical-align: middle; margin-right: 4px;"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>' +
-                        escapeHtml(adInfo.shopOwner) +
-                        '</div></div>';
-                }
-            } else {
-                // パースできなかった場合は通常の説明表示
-                content += '<div class="detail-section">' +
-                    '<div class="detail-section-title">説明</div>' +
-                    '<div class="detail-section-content">' + target.desc + '</div>' +
-                    '</div>';
-            }
-        } else if (target.desc && target.desc.trim()) {
-            // 通常のマーカーの説明
-            content += '<div class="detail-section">' +
-                '<div class="detail-section-title">説明</div>' +
-                '<div class="detail-section-content">' + target.desc + '</div>' +
-                '</div>';
+        // 説明（お店は PR 文と店舗説明。それ以外はマーカーの説明を、HTML ではなく文字として出す）
+        var descHtml = '';
+        if (adInfo) {
+            if (adInfo.shopPr) descHtml += '<div class="detail-desc-pr">' + escapeHtml(adInfo.shopPr) + '</div>';
+            if (adInfo.shopDescription) descHtml += '<div>' + escapeHtml(adInfo.shopDescription) + '</div>';
+        } else if (key !== 'pin' && key !== LAND_SET && target.desc) {
+            var plain = descToText(target.desc);
+            if (plain) descHtml = '<div>' + escapeHtml(plain).replace(/\n/g, '<br>') + '</div>';
         }
+        if (descHtml) content += '<div class="detail-desc">' + descHtml + '</div>';
 
-        // 座標情報（エリアは中心の座標で、住所と最寄り駅もそこから出す）
-        var point = objectPoint(target, item.type);
+        // アイコン付きの項目
+        var rows = '';
+        function row(icon, mainHtml, subHtml, extraHtml) {
+            rows += '<div class="detail-row">' + detailIcon(icon) +
+                '<div class="detail-row-text">' + mainHtml + (subHtml ? '<div class="detail-row-sub">' + subHtml + '</div>' : '') + '</div>' +
+                (extraHtml || '') + '</div>';
+        }
         if (point) {
-            var x = point.x, y = point.y, z = point.z;
+            // 住所（市町村＋字）
+            var city = findCityArea(point.x, point.z);
+            if (city) row('pin', labelHtml(city.label));
 
-            content += '<div class="detail-section">' +
-                '<div class="detail-section-title">' + (item.type === 'area' ? '中心の座標' : '座標') + '</div>' +
-                '<div class="detail-section-content">' +
-                '<span style="margin-right: 12px;">X: ' + Math.round(x) + '</span>' +
-                '<span style="margin-right: 12px;">Y: ' + Math.round(y) + '</span>' +
-                '<span>Z: ' + Math.round(z) + '</span>' +
-                '<button class="copy-btn" onclick="window.copyTextToClipboard(\'' + Math.round(x) + ' ' + Math.round(y) + ' ' + Math.round(z) + '\')">座標コピー</button>' +
-                '</div></div>';
-
-            // 住所欄を追加（市町村エリアに所属しているかチェック）
-            var cityArea = findCityArea(x, z);
-            if (cityArea) {
-                content += '<div class="detail-section">' +
-                    '<div class="detail-section-title">住所</div>' +
-                    '<div class="detail-section-content">' +
-                    '<strong>' + labelHtml(cityArea.label) + '</strong>' +
-                    '</div></div>';
-            }
-
-            // 駅以外の場合は最寄り駅を表示
-            var isStation = (item.setKey === 'station' || item.setKey === 'seiti' ||
-                (item.setName && item.setName.includes('駅')));
-
+            // 最寄り駅（駅そのものには出さない）
+            var isStation = key === 'station' || key === 'seiti' || String(item.setName || '').indexOf('駅') >= 0;
             if (!isStation) {
-                var nearestStation = findNearestStation(x, z);
-                if (nearestStation) {
-                    // 駅のアイコンは地図・上のカテゴリのボタンと同じもの（markers.js の createMarkerSVGIcon）
-                    var stationIcon = window.createMarkerSVGIcon
-                        ? '<img src="' + window.createMarkerSVGIcon('station', 16) + '" alt="" style="width: 16px; height: 16px; vertical-align: middle; margin-right: 4px; image-rendering: auto;">'
-                        : '';
-                    content += '<div class="detail-section">' +
-                        '<div class="detail-section-title">最寄り駅</div>' +
-                        '<div class="detail-section-content">' +
-                        stationIcon +
-                        '<strong>' + labelHtml(nearestStation.label) + '</strong><br>' +
-                        '<span style="margin-top: 4px; display: inline-block;">約 ' + formatNumber(nearestStation.distance) + ' ブロック</span>' +
-                        '<div class="travel-time">' + travelTimeText(nearestStation.distance) + '（直線距離）</div>' +
-                        '</div></div>';
+                var st = findNearestStation(point.x, point.z);
+                if (st) {
+                    row('train', labelHtml(st.label) + ' · 約 ' + formatNumber(st.distance) + ' ブロック',
+                        escapeHtml(travelTimeText(st.distance) + '（直線距離）'));
                 }
             }
+
+            // 土地（領域保護の区画と持ち主）
+            findLandRegions(point.x, point.z).forEach(function (r) {
+                row('land', '土地 ' + escapeHtml(r.name) + (r.owners ? ' · 持ち主 ' + escapeHtml(r.owners) : ''),
+                    r.members ? 'メンバー ' + escapeHtml(r.members) : '');
+            });
+
+            // 座標（右のボタンでコピー）
+            var x = Math.round(point.x), y = Math.round(point.y), z = Math.round(point.z);
+            row('coords', (item.type === 'area' ? '中心 ' : '') + 'X ' + x + ' · Y ' + y + ' · Z ' + z, '',
+                '<button type="button" class="detail-row-btn" data-copy="' + x + ' ' + y + ' ' + z + '" title="座標をコピー" aria-label="座標をコピー">' +
+                detailIcon('copy') + '</button>');
         }
 
-        // エリア：面積と大きさ
+        // エリアの広さ・ラインの長さ・サークルの大きさ
         if (item.type === 'area' && target.x && target.x.length >= 3) {
             var minX = Math.min.apply(null, target.x), maxX = Math.max.apply(null, target.x);
             var minZ = Math.min.apply(null, target.z), maxZ = Math.max.apply(null, target.z);
-            // 頂点で囲まれた面積（＝おおよその床面積のブロック数）
-            var area = polygonArea(target.x, target.z);
             var heightText = '';
             if (typeof target.ybottom === 'number' && typeof target.ytop === 'number' && target.ytop !== target.ybottom) {
-                heightText = '<br>高さ: Y ' + Math.round(Math.min(target.ybottom, target.ytop)) + ' 〜 ' + Math.round(Math.max(target.ybottom, target.ytop));
+                heightText = ' · 高さ Y ' + Math.round(Math.min(target.ybottom, target.ytop)) + '〜' + Math.round(Math.max(target.ybottom, target.ytop));
             }
-            content += '<div class="detail-section">' +
-                '<div class="detail-section-title">広さ</div>' +
-                '<div class="detail-section-content">' +
-                '<strong>約 ' + formatNumber(area) + ' ブロック</strong>' +
-                '<br>東西 ' + formatNumber(maxX - minX) + ' × 南北 ' + formatNumber(maxZ - minZ) + ' ブロック' +
-                heightText +
-                '</div></div>';
-        }
-
-        // ライン：長さ
-        if (item.type === 'line' && target.x && target.x.length >= 2) {
+            row('size', '広さ 約 ' + formatNumber(polygonArea(target.x, target.z)) + ' ブロック',
+                '東西 ' + formatNumber(maxX - minX) + ' × 南北 ' + formatNumber(maxZ - minZ) + ' ブロック' + heightText);
+        } else if (item.type === 'line' && target.x && target.x.length >= 2) {
             var len = polylineLength(target.x, target.z);
-            content += '<div class="detail-section">' +
-                '<div class="detail-section-title">長さ</div>' +
-                '<div class="detail-section-content">' +
-                '<strong>約 ' + formatNumber(len) + ' ブロック</strong>' +
-                '<div class="travel-time">' + travelTimeText(len) + '</div>' +
-                '</div></div>';
-        }
-
-        // サークル：半径
-        if (item.type === 'circle' && typeof target.xr === 'number') {
+            row('size', '長さ 約 ' + formatNumber(len) + ' ブロック', escapeHtml(travelTimeText(len)));
+        } else if (item.type === 'circle' && typeof target.xr === 'number') {
             var zr = typeof target.zr === 'number' ? target.zr : target.xr;
             var sizeText = (Math.round(target.xr) === Math.round(zr))
                 ? '半径 約 ' + formatNumber(target.xr) + ' ブロック'
                 : '東西 ' + formatNumber(target.xr * 2) + ' × 南北 ' + formatNumber(zr * 2) + ' ブロック';
-            content += '<div class="detail-section">' +
-                '<div class="detail-section-title">大きさ</div>' +
-                '<div class="detail-section-content">' +
-                '<strong>' + sizeText + '</strong>' +
-                '<br>面積 約 ' + formatNumber(Math.PI * target.xr * zr) + ' ブロック' +
-                '</div></div>';
+            row('size', sizeText, '面積 約 ' + formatNumber(Math.PI * target.xr * zr) + ' ブロック');
         }
 
-        // URLコピーボタン（その場所の詳細パネルまで開くリンク）
-        if (point) {
-            content += '<div class="url-copy-section">' +
-                '<button class="url-copy-btn" id="detail-url-copy">' +
-                '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>' +
-                'この場所のリンクをコピー</button></div>';
+        // ワールド
+        var d = window.dynmap;
+        if (d && d.world) row('world', labelHtml(d.world.title || d.world.name));
+
+        if (rows) content += '<div class="detail-rows">' + rows + '</div>';
+
+        // 付近のスポット（押すとその場所の詳細へ）
+        var nearby = point ? findNearbySpots(item, point) : [];
+        if (nearby.length) {
+            content += '<div class="detail-nearby"><div class="detail-nearby-title">付近のスポット</div><div class="detail-nearby-list">' +
+                nearby.map(function (n, i) {
+                    return '<button type="button" class="detail-nearby-item" data-index="' + i + '">' +
+                        '<span class="detail-nearby-name">' + labelHtml(n.label) + '</span>' +
+                        '<span class="detail-nearby-sub">' + labelHtml(n.setName) + ' · ' + formatNumber(n.distance) + ' ブロック</span></button>';
+                }).join('') + '</div></div>';
         }
 
         panel.querySelector('.detail-content').innerHTML = content;
-
-        var urlCopyBtn = document.getElementById('detail-url-copy');
-        if (urlCopyBtn) {
-            urlCopyBtn.onclick = function () {
-                var url = generatePlaceUrl(item);
-                if (url) window.copyTextToClipboard(url);
+        panel.querySelectorAll('.detail-row-btn[data-copy]').forEach(function (btn) {
+            btn.onclick = function (e) {
+                e.stopPropagation();
+                window.copyTextToClipboard(this.getAttribute('data-copy'));
             };
-        }
+        });
+        panel.querySelectorAll('.detail-nearby-item').forEach(function (btn) {
+            btn.onclick = function (e) {
+                e.stopPropagation();
+                var n = nearby[parseInt(this.getAttribute('data-index'), 10)];
+                if (!n) return;
+                showDetailPanel(n);
+                navigateToMarker(n);
+            };
+        });
 
-        // 角丸制御：.detail-sectionの最初と最後だけに角丸クラスを付与
-        var sections = panel.querySelectorAll('.detail-section');
-        if (sections.length > 0) {
-            sections[0].classList.add('first-section');
-            sections[sections.length - 1].classList.add('last-section');
-        }
+        renderDetailButtons(item);
+
+        // 絵（経済ワールドの俯瞰マップ。ほかは灰色の枠）
+        var heroLayer = point ? heroLayerFor(item) : null;
+        heroState = heroLayer ? { layer: heroLayer, location: { x: point.x, y: point.y, z: point.z }, zoom: HERO_ZOOM_DEFAULT } : null;
 
         panel.classList.add('active');
-
-        // スマホでは最初は折りたたみ状態で表示
-        if (window.innerWidth <= 768) {
-            panel.classList.add('collapsed');
-        } else {
-            panel.classList.remove('collapsed');
-        }
-
-        // Bodyにクラスを追加してCSSで制御しやすくする
+        panel.classList.remove('expanded');   // スマホは最初の高さから
+        panel.scrollTop = 0;
         document.body.classList.add('detail-active');
+        renderDetailHero();
+        updateSheetPeek();
 
-        // 検索結果を非表示
+        // 検索結果と「領域保護を含める」は隠す
         document.getElementById('search-results').classList.remove('active');
-
-        // 検索オプション（領域保護チェックボックス）を非表示
         var searchOptions = document.getElementById('search-options');
-        if (searchOptions) {
-            searchOptions.style.display = 'none';
-        }
+        if (searchOptions) searchOptions.style.display = 'none';
 
-        // 赤いピンマーカーを表示
+        // 赤いピンを表示
         addHighlightMarker(item);
+    }
+
+    // スマホ：シートの最初の高さ（名前・カテゴリ・ボタンが見えるところまで）を測って CSS に渡す
+    function updateSheetPeek() {
+        var panel = document.getElementById('detail-panel');
+        if (!panel) return;
+        var header = panel.querySelector('.detail-header');
+        var buttons = panel.querySelector('.detail-buttons');
+        var peek = Math.ceil(header.offsetHeight + buttons.offsetHeight + 8);
+        document.documentElement.style.setProperty('--sheet-peek', peek + 'px');
     }
 
     // 選択中のマーカーに赤いピンを表示
@@ -1857,8 +1996,9 @@
         }
     }
 
-    // グローバル関数として公開（markers.jsから呼び出せるように）
+    // グローバル関数として公開（markers.js・map-tweaks.js から呼び出せるように）
     window.showMarkerDetailInSidebar = showDetailPanel;
+    window.inesabaCloseDetailPanel = function () { closeDetailPanel(); };
 
     // ■ 場所ごとのリンク
     // 形式: ?worldname=..&mapname=..&zoom=3&x=..&y=..&z=..&place=<種類>:<セットID>:<ID>
@@ -1905,9 +2045,11 @@
         var searchInput = document.getElementById('search-input');
         var searchOptions = document.getElementById('search-options');
 
-        panel.classList.remove('active');
+        panel.classList.remove('active', 'expanded');
         document.body.classList.remove('detail-active');
         selectedMarker = null;
+        heroState = null;
+        renderDetailHero();
 
         // 赤いピンを削除
         removeHighlightMarker();

@@ -230,9 +230,8 @@
 	function startMeasure(start) {
 		stopMeasure();
 		// 詳細パネルが開いていたら閉じる（スマホでは下のパネルと重なるため）
-		if (document.body.classList.contains('detail-active')) {
-			var closeBtn = document.getElementById('detail-close');
-			if (closeBtn) closeBtn.click();
+		if (document.body.classList.contains('detail-active') && window.inesabaCloseDetailPanel) {
+			window.inesabaCloseDetailPanel();
 		}
 
 		var panel = document.createElement('div');

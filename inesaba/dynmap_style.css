@@ -1459,118 +1459,326 @@ div.statusmessage {
     color: #202124;
 }
 
-/* 詳細パネル */
+/* =====================================================================
+   詳細パネル（Google マップ風）
+   上から：俯瞰マップの絵 → 名前・カテゴリ → 丸いボタン → 説明 → アイコン付きの項目 → 付近のスポット
+   ===================================================================== */
 #detail-panel {
     display: none;
     flex-direction: column;
-    background: white;
     flex: 1;
     min-height: 0;
-    /* Important for flex scrolling */
+    overflow-y: auto;           /* 絵も含めてパネルごとスクロール */
+    background: #fff;
     border-top: 1px solid #e0e0e0;
+    font-family: 'Noto Sans JP', sans-serif;
+    color: #202124;
 }
 
 #detail-panel.active {
     display: flex;
 }
 
-/* スマホでは詳細パネルだけを下から表示 */
-@media (max-width: 768px) {
-    #detail-panel {
-        position: fixed;
-        top: auto;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        width: auto;
-        max-height: 70vh;
-        border-radius: 16px 16px 0 0;
-        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.2);
-        border-top: none;
-        z-index: 10000;
-        transition: transform 0.3s ease;
-        transform: translateY(calc(100% - 100px));
-    }
-
-    #detail-panel.expanded {
-        transform: translateY(0);
-    }
-
-    body.detail-active #rotatable-compass {
-        bottom: 200px !important;   /* ズームボタン（120px）との間を 10px ほどあける */
-        transition: bottom 0.3s ease;
-    }
-
-    body.detail-active .leaflet-control-zoom {
-        bottom: 120px !important;
-        transition: bottom 0.3s ease;
-    }
-
-    /* スワイプハンドル */
-    #detail-panel .detail-header::before {
-        content: '';
-        display: block;
-        width: 40px;
-        height: 4px;
-        background: #ccc;
-        border-radius: 2px;
-        margin: 0 auto 10px auto;
-    }
-
-    /* ヘッダーをタップ/スワイプ可能に */
-    #detail-panel .detail-header {
-        cursor: grab;
-        user-select: none;
-        touch-action: none;
-    }
-
-    /* 左サイドズームエリア */
-    #left-zoom-area {
-        position: fixed;
-        left: 0;
-        top: 80px;
-        bottom: 80px;
-        width: 50px;
-        z-index: 999;
-        touch-action: none;
-    }
+/* 絵（経済ワールドの俯瞰マップ）。灰色の枠は、絵を出さないとき（ほかのワールド・ドロップしたピン） */
+.detail-hero {
+    position: relative;
+    flex-shrink: 0;
+    height: 180px;
+    overflow: hidden;
+    background: #e8eaed;
+    cursor: pointer;
 }
 
+.detail-hero.is-empty {
+    cursor: default;
+}
+
+.detail-hero-tiles {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background-color: #2b2b2b;  /* 絵の読み込み中・まだ描かれていない場所 */
+}
+
+.detail-hero.is-empty .detail-hero-tiles {
+    background-color: transparent;
+}
+
+.detail-hero-tiles img {
+    position: absolute;
+    max-width: none;
+    image-rendering: auto;
+    pointer-events: none;
+}
+
+/* 名前と「カテゴリ · オーナー」 */
 .detail-header {
-    padding: 15px;
-    border-bottom: 1px solid #e0e0e0;
-    background: #fafafa;
-}
-
-@media (max-width: 768px) {
-    .detail-header {
-        border-radius: 16px 16px 0 0;
-    }
+    flex-shrink: 0;
+    padding: 14px 16px 6px;
 }
 
 .detail-title {
-    font-size: 16px;
+    font-size: 20px;
     font-weight: 600;
+    line-height: 1.35;
     color: #202124;
-    margin-bottom: 6px;
-    display: flex;
-    align-items: center;
-}
-
-.detail-title i {
-    margin-right: 8px;
-    color: #5b8064;
+    word-break: break-word;
 }
 
 .detail-subtitle {
+    margin-top: 2px;
+    font-size: 13px;
+    color: #5f6368;
+}
+
+/* 丸いボタンの列（付近を検索・俯瞰で見る・ここから測る・共有） */
+.detail-buttons {
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-around;
+    gap: 4px;
+    padding: 10px 8px 12px;
+    border-bottom: 1px solid #e8eaed;
+}
+
+.detail-action {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 72px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #202124;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.detail-action-circle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid #dadce0;
+    border-radius: 50%;
+    color: #3c4043;
+    transition: background-color 0.15s;
+}
+
+.detail-action:hover .detail-action-circle {
+    background: #f1f3f4;
+}
+
+.detail-action.primary .detail-action-circle {
+    background: #5b8064;
+    border-color: #5b8064;
+    color: #fff;
+}
+
+.detail-action.primary:hover .detail-action-circle {
+    background: #4a6b54;
+}
+
+.detail-action:focus-visible .detail-action-circle {
+    outline: 2px solid #5b8064;
+    outline-offset: 2px;
+}
+
+.detail-action .detail-icon {
+    width: 18px;
+    height: 18px;
+}
+
+.detail-action-label {
+    font-size: 12px;
+    line-height: 1.3;
+    text-align: center;
+}
+
+.detail-content {
+    flex-shrink: 0;
+    padding: 0 0 12px;
+}
+
+/* 説明（お店は PR 文と店舗説明） */
+.detail-desc {
+    margin: 12px 16px 0;
+    padding: 10px 12px;
+    background: #f1f3f4;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #202124;
+    word-break: break-word;
+}
+
+.detail-desc-pr {
+    font-weight: 600;
+}
+
+/* アイコン付きの項目（住所・最寄り駅・土地・座標・広さ・ワールド） */
+.detail-rows {
+    margin-top: 6px;
+}
+
+.detail-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #f1f3f4;
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.detail-row:last-child {
+    border-bottom: none;
+}
+
+.detail-row > .detail-icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    color: #5b8064;
+}
+
+.detail-row-text {
+    flex: 1;
+    min-width: 0;
+    word-break: break-word;
+}
+
+.detail-row-sub {
+    margin-top: 2px;
     font-size: 12px;
     color: #5f6368;
 }
 
-.detail-content {
-    padding: 15px;
-    overflow-y: auto;
-    flex: 1;
+.detail-row-btn {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin: -6px -6px -6px 0;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: #5f6368;
+    cursor: pointer;
+}
+
+.detail-row-btn:hover {
+    background: #f1f3f4;
+    color: #202124;
+}
+
+.detail-row-btn .detail-icon {
+    width: 18px;
+    height: 18px;
+}
+
+/* 付近のスポット */
+.detail-nearby {
+    padding: 12px 16px 4px;
+    border-top: 1px solid #e8eaed;
+}
+
+.detail-nearby-title {
+    margin-bottom: 8px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.detail-nearby-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+}
+
+.detail-nearby-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 8px;
+    background: #f1f3f4;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.detail-nearby-item:hover {
+    background: #e8f3ed;
+}
+
+.detail-nearby-name,
+.detail-nearby-sub {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.detail-nearby-name {
+    font-size: 13px;
+    color: #202124;
+}
+
+.detail-nearby-sub {
+    font-size: 11px;
+    color: #5f6368;
+}
+
+/* 詳細を開いている間は、検索窓の × で閉じられるようにする */
+body.detail-active #close-search {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* ---- PC：詳細を開いている間は、左のパネルを上から下まで。検索窓は絵の上に浮かせる（Google と同じ）---- */
+@media (min-width: 769px) {
+    body.detail-active #custom-sidebar {
+        bottom: 10px;
+        max-height: none;
+    }
+
+    body.detail-active #custom-sidebar .search-container {
+        position: absolute !important;
+        top: 10px;
+        left: 10px;
+        right: 10px;
+        z-index: 2;
+        border-radius: 24px !important;
+        border-bottom: none !important;
+        background: #fff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.15);
+    }
+
+    body.detail-active #detail-panel {
+        border-top: none;
+    }
+
+    body.detail-active .detail-hero {
+        height: 200px;
+    }
+
+    /* 左下のサムネイルと縮尺バーは、パネルの右へよける */
+    body.detail-active #unified-control {
+        left: 380px;
+    }
+
+    body.detail-active #scale-bar {
+        left: 380px !important;
+    }
 }
 
 .toast-notification {
@@ -1599,171 +1807,91 @@ div.statusmessage {
     transform: translateX(-50%) translateY(0);
 }
 
-.detail-section {
-    margin-bottom: 1px;
-    background: rgba(91, 128, 100, 0.08);
-    /* テーマカラーの薄い背景 */
-    border-radius: 0;
-    padding: 12px;
-}
-
-.detail-section.first-section {
-    border-radius: 12px 12px 0 0;
-}
-
-.detail-section.last-section {
-    border-radius: 0 0 12px 12px;
-}
-
-.copy-btn {
-    background: none;
-    border: none;
-    cursor: pointer;
-    color: #5b8064;
-    padding: 2px 6px;
-    margin-left: 8px;
-    border-radius: 4px;
-    font-size: 11px;
-    border: 1px solid #5b8064;
-    transition: background-color 0.2s, color 0.2s;
-}
-
-.copy-btn:hover {
-    background: #5b8064;
-    color: white;
-}
-
-.url-copy-section {
-    margin-top: 12px;
-    text-align: center;
-    padding-top: 8px;
-}
-
-.url-copy-btn {
-    background: none;
-    border: none;
-    cursor: pointer;
-    color: #5b8064;
-    font-size: 12px;
-    text-decoration: none;
-    padding: 4px 8px;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.url-copy-btn:hover {
-    color: #3d5a44;
-    text-decoration: none;
-}
-
-.pr-section {
-    margin: 0 0 12px 0;
-    background: #fff3e0;
-    border: 2px solid #ff9800;
-    border-radius: 8px;
-    padding: 12px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-}
-
-.detail-section-title {
-    font-size: 12px;
-    font-weight: 600;
-    color: #70757a;
-    text-transform: uppercase;
-    margin-bottom: 8px;
-    letter-spacing: 0.5px;
-}
-
-.detail-section-content {
-    font-size: 14px;
-    color: #202124;
-    line-height: 1.6;
-}
-
-.coord-value {
-    margin-right: 12px;
-    font-family: monospace;
-    font-size: 14px;
-}
-
-.detail-actions {
-    padding: 12px 15px;
-    border-top: 1px solid #e0e0e0;
-    display: flex;
-    gap: 8px;
-    background: #fafafa;
-}
-
-/* PC版では詳細パネルの最下部を角丸に */
-@media (min-width: 769px) {
-    .detail-actions {
-        border-radius: 0 0 12px 12px;
+/* ---- スマホ：詳細は下から出るシート ---- */
+@media (max-width: 768px) {
+    #detail-panel {
+        position: fixed;
+        top: auto;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: auto;
+        max-height: 85vh;
+        overflow-y: hidden;
+        border-top: none;
+        border-radius: 16px 16px 0 0;
+        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.2);
+        z-index: 10000;
+        transition: transform 0.3s ease;
+        /* 最初の高さは、名前・カテゴリ・ボタンが見えるところまで（--sheet-peek は custom-search.js が測って入れる） */
+        transform: translateY(calc(100% - var(--sheet-peek, 160px)));
     }
-}
 
-/* スマホでボタンを縦並びに */
-@media (max-width: 480px) {
-    .detail-actions {
-        flex-direction: column;
+    #detail-panel.expanded {
+        transform: translateY(0);
+        overflow-y: auto;
     }
-}
 
-.detail-btn {
-    flex: 1;
-    padding: 8px;
-    border: none;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color 0.2s;
-    text-align: center;
-}
+    /* 絵は名前とボタンの下（引き上げると見える） */
+    #detail-panel .detail-header {
+        order: 1;
+        padding-top: 8px;
+        cursor: grab;
+        user-select: none;
+        touch-action: none;
+    }
 
-.detail-btn-primary {
-    background: #5b8064;
-    color: white;
-}
+    #detail-panel .detail-buttons {
+        order: 2;
+    }
 
-.detail-btn-primary:hover {
-    background: #4a6b54;
-}
+    #detail-panel .detail-hero {
+        order: 3;
+        height: 170px;
+        margin: 12px 16px 0;
+        border-radius: 12px;
+    }
 
-.detail-btn-secondary {
-    background: #e0e0e0;
-    color: #202124;
-}
+    #detail-panel .detail-content {
+        order: 4;
+    }
 
-.detail-btn-secondary:hover {
-    background: #d0d0d0;
-}
+    /* スワイプのつまみ */
+    #detail-panel .detail-header::before {
+        content: '';
+        display: block;
+        width: 40px;
+        height: 4px;
+        margin: 0 auto 10px;
+        border-radius: 2px;
+        background: #ccc;
+    }
 
-.coord-info {
-    display: inline-block;
-    background: #e8f4f8;
-    padding: 4px 8px;
-    border-radius: 4px;
-    font-family: monospace;
-    font-size: 12px;
-    margin-right: 8px;
-    margin-top: 4px;
-}
+    #detail-panel .detail-title {
+        font-size: 18px;
+    }
 
-/* 広告PR文の目立つスタイル */
-.ad-pr-section {
-    background: linear-gradient(135deg, rgba(255, 152, 0, 0.15) 0%, rgba(255, 152, 0, 0.05) 100%);
-    border: 2px solid #FF9800;
-    border-radius: 8px;
-    padding: 12px;
-    margin-bottom: 16px;
-}
+    /* ズームボタン・コンパスは、シートの最初の高さの上へ */
+    body.detail-active .leaflet-control-zoom {
+        bottom: calc(var(--sheet-peek, 160px) + 16px) !important;
+        transition: bottom 0.3s ease;
+    }
 
-.ad-pr-content {
-    font-size: 15px !important;
-    font-weight: 600 !important;
-    color: #333 !important;
-    line-height: 1.5 !important;
+    body.detail-active #rotatable-compass {
+        bottom: calc(var(--sheet-peek, 160px) + 95px) !important;   /* ズームボタン（高さ 69px）の上に 10px あける */
+        transition: bottom 0.3s ease;
+    }
+
+    /* 左サイドズームエリア */
+    #left-zoom-area {
+        position: fixed;
+        left: 0;
+        top: 80px;
+        bottom: 80px;
+        width: 50px;
+        z-index: 999;
+        touch-action: none;
+    }
 }
 
 /* 静的コンパスを非表示 */
@@ -1934,32 +2062,37 @@ div.statusmessage {
     color: #202124;
 }
 
-/* 画面が低くてスクロールが要るときは、矢印なしの細いスクロールバーにする
+/* 画面が低くてスクロールが要るときは、矢印なしの細いスクロールバーにする（詳細パネルも）
    （Chrome・Safari は ::-webkit-scrollbar、それ以外は scrollbar-width） */
 #unified-control-panel::-webkit-scrollbar,
-.layer-sheet-body::-webkit-scrollbar {
+.layer-sheet-body::-webkit-scrollbar,
+#detail-panel::-webkit-scrollbar {
     width: 6px;
 }
 
 #unified-control-panel::-webkit-scrollbar-track,
-.layer-sheet-body::-webkit-scrollbar-track {
+.layer-sheet-body::-webkit-scrollbar-track,
+#detail-panel::-webkit-scrollbar-track {
     background: transparent;
 }
 
 #unified-control-panel::-webkit-scrollbar-thumb,
-.layer-sheet-body::-webkit-scrollbar-thumb {
+.layer-sheet-body::-webkit-scrollbar-thumb,
+#detail-panel::-webkit-scrollbar-thumb {
     background: #dadce0;
     border-radius: 3px;
 }
 
 #unified-control-panel::-webkit-scrollbar-button,
-.layer-sheet-body::-webkit-scrollbar-button {
+.layer-sheet-body::-webkit-scrollbar-button,
+#detail-panel::-webkit-scrollbar-button {
     display: none;
 }
 
 @supports not selector(::-webkit-scrollbar) {
     #unified-control-panel,
-    .layer-sheet-body {
+    .layer-sheet-body,
+    #detail-panel {
         scrollbar-width: thin;
         scrollbar-color: #dadce0 transparent;
     }
