@@ -4740,7 +4740,7 @@ body.wm-player-pins .dynmap .playerMarker {
 }
 
 /* =====================================================================
-   ローカルガイド（webmap.js）：顔のまわりの輪（田んぼの色を 1 色ずつ足す）と、Lv5 からの稲穂のバッジ
+   いねさばガイド（webmap.js）：顔のまわりの輪（田んぼの色を 1 色ずつ足す）と、Lv5 からの稲穂のバッジ
    ===================================================================== */
 .wm-ring {
     position: relative;
@@ -4795,7 +4795,7 @@ body.wm-player-pins .dynmap .playerMarker {
     filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
 }
 
-/* ---- アカウントのメニューの、ローカルガイドの行と棒 ---- */
+/* ---- アカウントのメニューの、いねさばガイドの行と棒 ---- */
 .wm-menu-head-text {
     flex: 1;
     min-width: 0;
@@ -4829,7 +4829,7 @@ body.wm-player-pins .dynmap .playerMarker {
     background: #5b8064;
 }
 
-/* ---- ローカルガイドのページ ---- */
+/* ---- いねさばガイドのページ ---- */
 .wm-guide-top {
     display: flex;
     align-items: center;

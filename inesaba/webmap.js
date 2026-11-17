@@ -205,7 +205,7 @@
             '<img src="' + esc(faceUrl(name)) + '" alt="" onerror="this.remove()"></span>';
     }
 
-    // ---- ローカルガイドの輪とバッジ ----
+    // ---- いねさばガイドの輪とバッジ ----
     // 輪：田んぼの色を、レベルごとに 1 色ずつ足していく（なめらかにつなぐ）。Lv1 は 1 色、Lv10 は 10 色
     // バッジ：Lv5 から、右下に稲穂（色はそのレベルの色）
     var GUIDE_COLORS = ['#b8a88f', '#c9dba8', '#7fb35a', '#4fa3bf', '#5b8064', '#4f8a5c', '#93a84e', '#c3b04f', '#d9a23b', '#c08a2e'];
@@ -222,13 +222,13 @@
     function ringedAvatarHtml(name, size, level) {
         if (!level) return avatarHtml(name, size);
         var ring = Math.max(2, Math.round(size * 0.075));
-        var gap = Math.max(1.5, Math.round(size * 0.05 * 2) / 2);
+        var gap = Math.max(2.5, Math.round(size * 0.1 * 2) / 2);   // 顔（スキン）を少し小さくして、輪とのあいだを広めに
         var inner = size - (ring + gap) * 2;
         var html = '<span class="wm-ring" style="width:' + size + 'px;height:' + size + 'px;padding:' + ring + 'px;background:' + guideRingBg(level) + '">' +
             '<span class="wm-ring-gap" style="border-width:' + gap + 'px">' + avatarHtml(name, inner) + '</span>';
         if (level >= GUIDE_BADGE_LEVEL) {
             var b = Math.max(14, Math.round(size * 0.42));
-            html += '<span class="wm-ring-badge" style="width:' + b + 'px;height:' + b + 'px;background:' + GUIDE_COLORS[level - 1] + '" title="ローカルガイド Lv' + level + '">' +
+            html += '<span class="wm-ring-badge" style="width:' + b + 'px;height:' + b + 'px;background:' + GUIDE_COLORS[level - 1] + '" title="いねさばガイド Lv' + level + '">' +
                 '<svg viewBox="0 0 24 24" width="' + Math.round(b * 0.62) + '" height="' + Math.round(b * 0.62) + '" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + EAR_GLYPH + '</svg></span>';
         }
         return html + '</span>';
@@ -424,7 +424,7 @@
         menu.id = 'wm-account-menu';
         menu.className = 'wm-menu';
         var items = [
-            { id: 'guide', icon: EAR_GLYPH, label: 'ローカルガイド' },
+            { id: 'guide', icon: EAR_GLYPH, label: 'いねさばガイド' },
             { id: 'saved', icon: S.GLYPHS.bookmark, label: '保存済み' },
             { id: 'home', icon: S.GLYPHS.house, label: 'ホーム' },
             { id: 'add', icon: ICON.add, label: '場所を追加' },
@@ -436,7 +436,7 @@
         var g = me.guide;
         menu.innerHTML = '<div class="wm-menu-head">' + ringedAvatarHtml(me.name, 48, guideLevel()) +
             '<div class="wm-menu-head-text"><div class="wm-menu-name">' + esc(me.name) + '</div><div class="wm-menu-sub">ゲームと連携中' + (me.isAdmin ? ' · 運営' : '') + '</div>' +
-            (g ? '<div class="wm-menu-guide">ローカルガイド Lv' + g.level + ' ' + esc(g.name) + ' · ' + g.points + ' pt</div>' +
+            (g ? '<div class="wm-menu-guide">いねさばガイド Lv' + g.level + ' ' + esc(g.name) + ' · ' + g.points + ' pt</div>' +
                 '<div class="wm-guide-bar"><span style="width:' + guideProgress(g) + '%"></span></div>' +
                 '<div class="wm-menu-sub">' + (g.next ? '次の Lv' + g.next.level + ' ' + esc(g.next.name) + ' まで ' + (g.next.points - g.points) + ' pt' : '最高のレベルです') + '</div>' : '') +
             '</div></div>' +
@@ -1326,8 +1326,8 @@
                     var t;
                     var g = me.guide || {};
                     if (me.isAdmin) t = '運営なので、すぐ地図に反映されます。';
-                    else if (edit && g.instantEdit) t = 'ローカルガイド Lv' + g.level + ' なので、修正はすぐ地図に反映されます。';
-                    else if (!edit && g.instantAdd) t = 'ローカルガイド Lv' + g.level + ' なので、追加はすぐ地図に反映されます。';
+                    else if (edit && g.instantEdit) t = 'いねさばガイド Lv' + g.level + ' なので、修正はすぐ地図に反映されます。';
+                    else if (!edit && g.instantAdd) t = 'いねさばガイド Lv' + g.level + ' なので、追加はすぐ地図に反映されます。';
                     else if (edit && p.owner && land && land.mine) t = 'オーナーが説明だけを直したときは、すぐ反映されます。ほかの変更は運営が確認してから反映されます。';
                     else t = '運営が確認してから、地図に反映されます。承認待ちにできる申請は 5 件までです。';
                     body.querySelector('.wm-flow').textContent = t;
@@ -1466,7 +1466,7 @@
     var KIND_TEXT = { add: '場所の追加', edit: '情報の修正', remove: 'なくなったことの報告' };
     var STATUS_TEXT = { pending: '承認待ち', approved: '反映済み', rejected: '見送り', reverted: '取り消し' };
     // すぐ反映されたものは、だれの決まりで反映されたかを書く（運営の名前のときはそのまま）
-    var REVIEWER_TEXT = { admin: '運営（すぐ反映）', owner: 'オーナー（すぐ反映）', guide: 'ローカルガイド（すぐ反映）' };
+    var REVIEWER_TEXT = { admin: '運営（すぐ反映）', owner: 'オーナー（すぐ反映）', guide: 'いねさばガイド（すぐ反映）' };
 
     function proposalName(pr) {
         return (pr.data && pr.data.name) || pr.placeName || (pr.before && pr.before.name) || '名称なし';
@@ -1612,7 +1612,7 @@
     }
 
     // ============================================================
-    //  ローカルガイド（自分のページ・レベルアップのお知らせ）
+    //  いねさばガイド（自分のページ・レベルアップのお知らせ）
     // ============================================================
     // そのレベルで、できるようになること
     function guidePerks(level, info) {
@@ -1625,9 +1625,9 @@
     }
 
     function openGuide() {
-        if (!me.linked) { openLinkDialog('ローカルガイドを見るには、ゲームとの連携が必要です'); return; }
+        if (!me.linked) { openLinkDialog('いねさばガイドを見るには、ゲームとの連携が必要です'); return; }
         openModal({
-            title: 'ローカルガイド',
+            title: 'いねさばガイド',
             html: '<div class="wm-guide"><p class="wm-note">読み込み中…</p></div>',
             onMount: function (body, close) {
                 api('GET', '/guide').then(function (r) {
@@ -1692,7 +1692,7 @@
             openModal({
                 title: 'レベルが上がりました',
                 html: '<div class="wm-levelup">' + ringedAvatarHtml(me.name, 88, g.level) +
-                    '<div class="wm-guide-level">ローカルガイド Lv' + g.level + ' ' + esc(g.name) + '</div>' +
+                    '<div class="wm-guide-level">いねさばガイド Lv' + g.level + ' ' + esc(g.name) + '</div>' +
                     '<p class="wm-note">地図をよくしてくれて、ありがとうございます。</p>' +
                     (perks.length ? '<ul class="wm-levelup-perks">' + perks.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
                     '<div class="wm-actions"><button type="button" class="wm-btn primary" data-x="ok">OK</button></div></div>',
