@@ -4727,7 +4727,7 @@ body.wm-player-pins .dynmap .playerMarker {
         background: #f1f3f4;
     }
 
-    .wm-account .wm-avatar {
+    .wm-account > .wm-avatar {
         width: 36px !important;
         height: 36px !important;
     }
@@ -4737,4 +4737,255 @@ body.wm-player-pins .dynmap .playerMarker {
     body.wm-picking .wm-account {
         visibility: hidden;
     }
+}
+
+/* =====================================================================
+   ローカルガイド（webmap.js）：顔のまわりの輪（田んぼの色を 1 色ずつ足す）と、Lv5 からの稲穂のバッジ
+   ===================================================================== */
+.wm-ring {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    border-radius: 50%;
+    vertical-align: middle;
+}
+
+/* 輪と顔のあいだの白いすき間 */
+.wm-ring-gap {
+    display: flex;
+    flex: 1;
+    box-sizing: border-box;
+    border: 0 solid #fff;
+    border-radius: 50%;
+    background: #fff;
+    overflow: hidden;
+}
+
+.wm-ring-gap .wm-avatar {
+    width: 100% !important;
+    height: 100% !important;
+}
+
+/* 右下の稲穂のバッジ（色はそのレベルの色） */
+.wm-ring-badge {
+    position: absolute;
+    right: -8%;
+    bottom: -8%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 2px solid #fff;
+    border-radius: 50%;
+}
+
+.wm-ring-badge svg {
+    display: block;
+}
+
+/* 輪があるときのアカウントのボタン：白い丸の土台はなくして、輪だけにする */
+.wm-account.ringed {
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: visible;
+}
+
+.wm-account.ringed .wm-ring {
+    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
+}
+
+/* ---- アカウントのメニューの、ローカルガイドの行と棒 ---- */
+.wm-menu-head-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.wm-menu-guide {
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #2d5a3a;
+}
+
+.wm-guide-bar {
+    height: 5px;
+    margin: 4px 0 3px;
+    border-radius: 3px;
+    background: #e6efe8;
+    overflow: hidden;
+}
+
+.wm-guide-bar.large {
+    height: 8px;
+    margin: 14px 0 6px;
+    border-radius: 4px;
+}
+
+.wm-guide-bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #5b8064;
+}
+
+/* ---- ローカルガイドのページ ---- */
+.wm-guide-top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.wm-guide-level {
+    font-size: 18px;
+    font-weight: 700;
+    color: #24452f;
+}
+
+.wm-guide-points {
+    font-size: 14px;
+    color: #5f6368;
+}
+
+.wm-guide-counts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0 4px;
+}
+
+.wm-guide-counts div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 4px;
+    border-radius: 10px;
+    background: #f1f5f2;
+    text-align: center;
+}
+
+.wm-guide-counts b {
+    font-size: 20px;
+    color: #24452f;
+}
+
+.wm-guide-counts span {
+    font-size: 11px;
+    color: #5f6368;
+    line-height: 1.4;
+}
+
+.wm-guide-perks {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 10px 0 14px;
+}
+
+.wm-guide-perk {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #5f6368;
+}
+
+.wm-guide-perk.ok {
+    color: #24452f;
+    font-weight: 600;
+}
+
+.wm-guide-perk-lv {
+    flex-shrink: 0;
+    padding: 1px 8px;
+    border-radius: 8px;
+    background: #e6efe8;
+    color: #2d5a3a;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.wm-guide-levels {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px 4px;
+    margin-bottom: 16px;
+    font-size: 11px;
+    text-align: center;
+    line-height: 1.35;
+}
+
+.wm-guide-lv {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 2px;
+    border-radius: 10px;
+}
+
+.wm-guide-lv .wm-ring {
+    margin-bottom: 4px;
+}
+
+.wm-guide-lv.current {
+    background: #e6efe8;
+    font-weight: 700;
+}
+
+.wm-guide-lv.locked {
+    opacity: 0.45;
+}
+
+.wm-guide-places-title {
+    margin: 4px 0 4px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.wm-guide-place {
+    width: 100%;
+    border: none;
+    border-bottom: 1px solid #f1f3f4;
+    background: none;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.wm-guide-place:hover {
+    background: #f8faf8;
+}
+
+/* ---- レベルアップのお知らせ ---- */
+.wm-levelup {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+}
+
+.wm-levelup .wm-actions {
+    align-self: stretch;
+}
+
+.wm-levelup-perks {
+    margin: 0;
+    padding: 10px 14px 10px 30px;
+    border-radius: 10px;
+    background: #f1f5f2;
+    color: #24452f;
+    font-size: 13px;
+    text-align: left;
+}
+
+/* 管理画面：申請した人のレベル */
+.wm-card-level {
+    padding: 0 6px;
+    border-radius: 6px;
+    background: #e6efe8;
+    color: #2d5a3a;
+    font-size: 11px;
+    font-weight: 700;
 }

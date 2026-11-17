@@ -169,6 +169,7 @@
         S.refreshCategories();
         updateDot();
         refreshPlayerPins();   // 本人のピンは出さない
+        if (me.guide && me.guide.levelUp) showLevelUp(me.guide);
         refreshAdminBadge();   // 左の縦の列の「管理画面」の札
     }
 
@@ -185,6 +186,10 @@
             else openLinkDialog();
         });
         renderAccountButton();
+        if (window.matchMedia) {
+            var mq = window.matchMedia('(max-width: 768px)');
+            if (mq.addEventListener) mq.addEventListener('change', renderAccountButton);
+        }
     }
 
     function faceUrl(name) {
@@ -200,11 +205,50 @@
             '<img src="' + esc(faceUrl(name)) + '" alt="" onerror="this.remove()"></span>';
     }
 
+    // ---- ローカルガイドの輪とバッジ ----
+    // 輪：田んぼの色を、レベルごとに 1 色ずつ足していく（なめらかにつなぐ）。Lv1 は 1 色、Lv10 は 10 色
+    // バッジ：Lv5 から、右下に稲穂（色はそのレベルの色）
+    var GUIDE_COLORS = ['#b8a88f', '#c9dba8', '#7fb35a', '#4fa3bf', '#5b8064', '#4f8a5c', '#93a84e', '#c3b04f', '#d9a23b', '#c08a2e'];
+    var GUIDE_NAMES = ['種もみ', '芽ぶき', '苗', '田植え', '分けつ', '穂ばらみ', '出穂', '実り', '黄金', '稲穂'];
+    var GUIDE_BADGE_LEVEL = 5;
+    var EAR_GLYPH = '<path d="M12 22V9"/><path d="M12 9c-2-1-3-3-3-5 2 0 3 2 3 5zM12 13c-2-1-3.5-2.5-3.5-4.5 2 .3 3.5 2 3.5 4.5zM12 13c2-1 3.5-2.5 3.5-4.5-2 .3-3.5 2-3.5 4.5zM12 17c-2-1-3.5-2.5-3.5-4.5 2 .3 3.5 2 3.5 4.5zM12 17c2-1 3.5-2.5 3.5-4.5-2 .3-3.5 2-3.5 4.5z"/>';
+
+    function guideRingBg(level) {
+        var c = GUIDE_COLORS.slice(0, Math.max(1, Math.min(10, level)));
+        return c.length === 1 ? c[0] : 'conic-gradient(' + c.concat([c[0]]).join(',') + ')';
+    }
+
+    // 輪つきの顔。level が 0 なら輪なし
+    function ringedAvatarHtml(name, size, level) {
+        if (!level) return avatarHtml(name, size);
+        var ring = Math.max(2, Math.round(size * 0.075));
+        var gap = Math.max(1.5, Math.round(size * 0.05 * 2) / 2);
+        var inner = size - (ring + gap) * 2;
+        var html = '<span class="wm-ring" style="width:' + size + 'px;height:' + size + 'px;padding:' + ring + 'px;background:' + guideRingBg(level) + '">' +
+            '<span class="wm-ring-gap" style="border-width:' + gap + 'px">' + avatarHtml(name, inner) + '</span>';
+        if (level >= GUIDE_BADGE_LEVEL) {
+            var b = Math.max(14, Math.round(size * 0.42));
+            html += '<span class="wm-ring-badge" style="width:' + b + 'px;height:' + b + 'px;background:' + GUIDE_COLORS[level - 1] + '" title="ローカルガイド Lv' + level + '">' +
+                '<svg viewBox="0 0 24 24" width="' + Math.round(b * 0.62) + '" height="' + Math.round(b * 0.62) + '" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + EAR_GLYPH + '</svg></span>';
+        }
+        return html + '</span>';
+    }
+
+    function guideLevel() { return me.linked && me.guide ? me.guide.level : 0; }
+
+    // 次のレベルまでの棒（0〜100）
+    function guideProgress(g) {
+        if (!g.next) return 100;
+        return Math.max(0, Math.min(100, Math.round((g.points - g.levelPoints) / (g.next.points - g.levelPoints) * 100)));
+    }
+
     function renderAccountButton() {
         var btn = document.getElementById('wm-account');
         if (!btn) return;
         if (me.linked) {
-            btn.innerHTML = avatarHtml(me.name, 30);
+            var small = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+            btn.innerHTML = ringedAvatarHtml(me.name, small ? 34 : 44, guideLevel());
+            btn.classList.toggle('ringed', guideLevel() > 0);
             btn.title = me.name + '（ゲームと連携中）';
             btn.setAttribute('aria-label', 'アカウント');
             btn.classList.add('linked');
@@ -212,7 +256,7 @@
             btn.innerHTML = svg(ICON.person);
             btn.title = 'ゲームと連携する';
             btn.setAttribute('aria-label', 'ゲームと連携する');
-            btn.classList.remove('linked');
+            btn.classList.remove('linked', 'ringed');
         }
     }
 
@@ -380,6 +424,7 @@
         menu.id = 'wm-account-menu';
         menu.className = 'wm-menu';
         var items = [
+            { id: 'guide', icon: EAR_GLYPH, label: 'ローカルガイド' },
             { id: 'saved', icon: S.GLYPHS.bookmark, label: '保存済み' },
             { id: 'home', icon: S.GLYPHS.house, label: 'ホーム' },
             { id: 'add', icon: ICON.add, label: '場所を追加' },
@@ -388,8 +433,13 @@
         ];
         if (me.isAdmin) items.push({ id: 'admin', icon: ICON.shield, label: '管理画面' });
         items.push({ id: 'logout', icon: ICON.logout, label: 'ログアウト' });
-        menu.innerHTML = '<div class="wm-menu-head">' + avatarHtml(me.name, 40) +
-            '<div><div class="wm-menu-name">' + esc(me.name) + '</div><div class="wm-menu-sub">ゲームと連携中' + (me.isAdmin ? ' · 運営' : '') + '</div></div></div>' +
+        var g = me.guide;
+        menu.innerHTML = '<div class="wm-menu-head">' + ringedAvatarHtml(me.name, 48, guideLevel()) +
+            '<div class="wm-menu-head-text"><div class="wm-menu-name">' + esc(me.name) + '</div><div class="wm-menu-sub">ゲームと連携中' + (me.isAdmin ? ' · 運営' : '') + '</div>' +
+            (g ? '<div class="wm-menu-guide">ローカルガイド Lv' + g.level + ' ' + esc(g.name) + ' · ' + g.points + ' pt</div>' +
+                '<div class="wm-guide-bar"><span style="width:' + guideProgress(g) + '%"></span></div>' +
+                '<div class="wm-menu-sub">' + (g.next ? '次の Lv' + g.next.level + ' ' + esc(g.next.name) + ' まで ' + (g.next.points - g.points) + ' pt' : '最高のレベルです') + '</div>' : '') +
+            '</div></div>' +
             items.map(function (it) {
                 return '<button type="button" class="wm-menu-item" data-id="' + it.id + '">' + svg(it.icon) + '<span>' + esc(it.label) + '</span></button>';
             }).join('');
@@ -402,7 +452,8 @@
             if (!b) return;
             menu.remove();
             var id = b.getAttribute('data-id');
-            if (id === 'saved' || id === 'home') onRail(id);
+            if (id === 'guide') openGuide();
+            else if (id === 'saved' || id === 'home') onRail(id);
             else if (id === 'add') {
                 var c = d.getProjection().fromLatLngToLocation(d.map.getCenter(), 64);
                 addPlaceAt({ x: c.x, z: c.z });
@@ -1273,7 +1324,10 @@
                 // 申請のあとどうなるか
                 function renderFlow() {
                     var t;
+                    var g = me.guide || {};
                     if (me.isAdmin) t = '運営なので、すぐ地図に反映されます。';
+                    else if (edit && g.instantEdit) t = 'ローカルガイド Lv' + g.level + ' なので、修正はすぐ地図に反映されます。';
+                    else if (!edit && g.instantAdd) t = 'ローカルガイド Lv' + g.level + ' なので、追加はすぐ地図に反映されます。';
                     else if (edit && p.owner && land && land.mine) t = 'オーナーが説明だけを直したときは、すぐ反映されます。ほかの変更は運営が確認してから反映されます。';
                     else t = '運営が確認してから、地図に反映されます。承認待ちにできる申請は 5 件までです。';
                     body.querySelector('.wm-flow').textContent = t;
@@ -1410,7 +1464,9 @@
     //  自分の申請・非公開にした場所
     // ============================================================
     var KIND_TEXT = { add: '場所の追加', edit: '情報の修正', remove: 'なくなったことの報告' };
-    var STATUS_TEXT = { pending: '承認待ち', approved: '反映済み', rejected: '見送り' };
+    var STATUS_TEXT = { pending: '承認待ち', approved: '反映済み', rejected: '見送り', reverted: '取り消し' };
+    // すぐ反映されたものは、だれの決まりで反映されたかを書く（運営の名前のときはそのまま）
+    var REVIEWER_TEXT = { admin: '運営（すぐ反映）', owner: 'オーナー（すぐ反映）', guide: 'ローカルガイド（すぐ反映）' };
 
     function proposalName(pr) {
         return (pr.data && pr.data.name) || pr.placeName || (pr.before && pr.before.name) || '名称なし';
@@ -1502,8 +1558,8 @@
             '<div class="wm-card-head"><span class="wm-card-kind ' + pr.kind + '">' + KIND_TEXT[pr.kind] + '</span>' +
             '<span class="wm-card-title">' + esc(proposalName(pr)) + '</span>' +
             (done ? '<span class="wm-status ' + pr.status + '">' + STATUS_TEXT[pr.status] + '</span>' : '') + '</div>' +
-            '<div class="wm-card-sub">' + esc(pr.by) + ' · ' + formatDate(pr.createdAt) +
-            (done && pr.reviewer ? ' · 処理：' + esc(pr.reviewer) : '') + '</div>';
+            '<div class="wm-card-sub">' + esc(pr.by) + (pr.byLevel ? ' <span class="wm-card-level">Lv' + pr.byLevel + '</span>' : '') + ' · ' + formatDate(pr.createdAt) +
+            (done && pr.reviewer ? ' · 処理：' + esc(REVIEWER_TEXT[pr.reviewer] || pr.reviewer) : '') + '</div>';
         if (pr.kind === 'add') {
             var a = pr.data;
             html += '<table class="wm-diff"><tr><th>名前</th><td>' + esc(a.name) + '</td></tr>' +
@@ -1534,6 +1590,14 @@
         html += landHtml(pr.landNow || pr.land);
         if (done) {
             if (pr.note) html += '<p class="wm-list-note">理由：' + esc(pr.note) + '</p>';
+            // 反映済みのものは元に戻せる（おかしい修正・追加を取り消す。ポイントも数えなくなる）
+            if (pr.status === 'approved') {
+                html += '<div class="wm-card-actions"><button type="button" class="wm-btn small" data-act="map">地図で見る</button>' +
+                    '<span class="wm-spacer"></span><button type="button" class="wm-btn small danger" data-act="revert">元に戻す</button></div>' +
+                    '<div class="wm-reject" hidden><textarea maxlength="200" rows="2" placeholder="元に戻す理由（投稿した人に見えます。なくてもよい）"></textarea>' +
+                    '<div class="wm-actions"><button type="button" class="wm-btn small" data-act="reject-cancel">やめる</button>' +
+                    '<button type="button" class="wm-btn small danger" data-act="revert-ok">元に戻す</button></div></div>';
+            }
         } else {
             html += '<div class="wm-card-actions">' +
                 '<button type="button" class="wm-btn small" data-act="map">地図で見る</button>' +
@@ -1545,6 +1609,100 @@
                 '<button type="button" class="wm-btn small danger" data-act="reject-ok">見送る</button></div></div>';
         }
         return html + '</div>';
+    }
+
+    // ============================================================
+    //  ローカルガイド（自分のページ・レベルアップのお知らせ）
+    // ============================================================
+    // そのレベルで、できるようになること
+    function guidePerks(level, info) {
+        var list = [];
+        if (level === GUIDE_BADGE_LEVEL) list.push('アイコンに稲穂のバッジが付きました');
+        if (level === info.instantEditLevel) list.push('情報の修正が、承認なしですぐ地図に反映されるようになりました');
+        if (level === info.instantAddLevel) list.push('場所の追加も、承認なしですぐ地図に反映されるようになりました');
+        if (level === 10) list.push('最高のレベルです。輪が 10 色そろいました');
+        return list;
+    }
+
+    function openGuide() {
+        if (!me.linked) { openLinkDialog('ローカルガイドを見るには、ゲームとの連携が必要です'); return; }
+        openModal({
+            title: 'ローカルガイド',
+            html: '<div class="wm-guide"><p class="wm-note">読み込み中…</p></div>',
+            onMount: function (body, close) {
+                api('GET', '/guide').then(function (r) {
+                    var g = r.guide;
+                    var box = body.querySelector('.wm-guide');
+                    var perks = [
+                        { lv: GUIDE_BADGE_LEVEL, text: 'アイコンに稲穂のバッジ' },
+                        { lv: r.instantEditLevel, text: '情報の修正がすぐ反映' },
+                        { lv: r.instantAddLevel, text: '場所の追加もすぐ反映' }
+                    ];
+                    box.innerHTML =
+                        '<div class="wm-guide-top">' + ringedAvatarHtml(me.name, 72, g.level) +
+                        '<div><div class="wm-guide-level">Lv' + g.level + ' ' + esc(g.name) + '</div>' +
+                        '<div class="wm-guide-points">' + g.points + ' pt</div></div></div>' +
+                        '<div class="wm-guide-bar large"><span style="width:' + guideProgress(g) + '%"></span></div>' +
+                        '<p class="wm-note">' + (g.next ? '次の Lv' + g.next.level + ' ' + esc(g.next.name) + ' まで、あと ' + (g.next.points - g.points) + ' pt' : '最高のレベルです。ありがとうございます！') + '</p>' +
+                        '<div class="wm-guide-counts">' +
+                        '<div><b>' + g.counts.add + '</b><span>場所の追加（15 pt）</span></div>' +
+                        '<div><b>' + g.counts.edit + '</b><span>情報の修正（5 pt）</span></div>' +
+                        '<div><b>' + g.counts.remove + '</b><span>なくなった報告（5 pt）</span></div></div>' +
+                        '<p class="wm-note">ポイントは、運営が承認した投稿にだけ付きます。</p>' +
+                        '<div class="wm-guide-perks">' + perks.map(function (p) {
+                            var ok = g.level >= p.lv;
+                            return '<div class="wm-guide-perk' + (ok ? ' ok' : '') + '"><span class="wm-guide-perk-lv">Lv' + p.lv + '</span>' + esc(p.text) + (ok ? '' : '<span class="wm-muted">（まだ）</span>') + '</div>';
+                        }).join('') + '</div>' +
+                        '<div class="wm-guide-levels">' + r.levels.map(function (l) {
+                            return '<div class="wm-guide-lv' + (l.level === g.level ? ' current' : '') + (l.level > g.level ? ' locked' : '') + '">' +
+                                ringedAvatarHtml(me.name, 34, l.level) + '<div>Lv' + l.level + '</div><div>' + esc(l.name) + '</div><div class="wm-muted">' + l.points + '</div></div>';
+                        }).join('') + '</div>' +
+                        '<div class="wm-guide-places-title">追加した場所（' + r.places.length + '）</div>' +
+                        (r.places.length ? '<div class="wm-list">' + r.places.map(function (p) {
+                            var sub = S.getSubcategory(p.category, p.sub);
+                            return '<button type="button" class="wm-list-item wm-guide-place" data-id="' + p.id + '"><div class="wm-list-main">' +
+                                '<div class="wm-list-title">' + esc(p.name) + '</div><div class="wm-list-sub">' + esc(sub ? sub.label : '') + '</div></div></button>';
+                        }).join('') + '</div>' : '<p class="wm-note">まだありません。地図を長押し（PC は右クリック）して「ここに場所を追加」から追加できます。</p>');
+                    box.querySelectorAll('.wm-guide-place').forEach(function (b) {
+                        b.onclick = function () {
+                            var hit = findPlaceMarker(Number(this.getAttribute('data-id')));
+                            if (!hit) { toast('このワールドにはない場所です', true); return; }
+                            close();
+                            var item = { obj: hit.obj, id: 'p' + hit.obj.place.id, type: 'marker', label: hit.obj.label, setName: hit.setName, setKey: hit.setKey, setId: hit.setKey };
+                            S.showDetailPanel(item);
+                            S.navigateToMarker(item);
+                        };
+                    });
+                }, function (e) {
+                    body.querySelector('.wm-guide').innerHTML = '<p class="wm-error">' + esc(e.message) + '</p>';
+                });
+            }
+        });
+    }
+
+    // レベルが上がったときのお知らせ（閉じたら、見たことを API に伝える）
+    var levelUpShown = 0;
+    function showLevelUp(g) {
+        if (levelUpShown === g.levelUp) return;
+        levelUpShown = g.levelUp;
+        var info = { instantEditLevel: 5, instantAddLevel: 8 };
+        var perks = guidePerks(g.level, info);
+        var open = function () {
+            if (modalEl) { setTimeout(open, 1500); return; }   // ほかの窓を開いている間は待つ
+            openModal({
+                title: 'レベルが上がりました',
+                html: '<div class="wm-levelup">' + ringedAvatarHtml(me.name, 88, g.level) +
+                    '<div class="wm-guide-level">ローカルガイド Lv' + g.level + ' ' + esc(g.name) + '</div>' +
+                    '<p class="wm-note">地図をよくしてくれて、ありがとうございます。</p>' +
+                    (perks.length ? '<ul class="wm-levelup-perks">' + perks.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
+                    '<div class="wm-actions"><button type="button" class="wm-btn primary" data-x="ok">OK</button></div></div>',
+                onMount: function (body, close) {
+                    body.querySelector('[data-x="ok"]').onclick = close;
+                }
+            });
+            api('POST', '/guide/seen', {}).then(function () { if (me.guide) me.guide.levelUp = null; }, function () { /* 次に開いたときにまた出る */ });
+        };
+        open();
     }
 
     function openAdmin() {
@@ -1585,16 +1743,16 @@
                     if (act === 'map' && pr) {
                         close();
                         showProposalOnMap(pr);
-                    } else if (act === 'reject') {
+                    } else if (act === 'reject' || act === 'revert') {
                         card.querySelector('.wm-reject').hidden = false;
                     } else if (act === 'reject-cancel') {
                         card.querySelector('.wm-reject').hidden = true;
-                    } else if (act === 'approve' || act === 'reject-ok') {
-                        var action = act === 'approve' ? 'approve' : 'reject';
-                        var note = action === 'reject' ? card.querySelector('.wm-reject textarea').value : '';
+                    } else if (act === 'approve' || act === 'reject-ok' || act === 'revert-ok') {
+                        var action = act === 'approve' ? 'approve' : (act === 'revert-ok' ? 'revert' : 'reject');
+                        var note = action !== 'approve' ? card.querySelector('.wm-reject textarea').value : '';
                         card.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
                         api('POST', '/admin/proposals/' + id + '/' + action, { note: note }).then(function () {
-                            toast(action === 'approve' ? '承認しました' : '見送りました');
+                            toast({ approve: '承認しました', reject: '見送りました', revert: '元に戻しました' }[action]);
                             refreshAdminBadge();
                             card.remove();
                             if (!listBox.querySelector('.wm-card')) render();
