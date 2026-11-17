@@ -222,7 +222,7 @@
     function ringedAvatarHtml(name, size, level) {
         if (!level) return avatarHtml(name, size);
         var ring = Math.max(2, Math.round(size * 0.075));
-        var gap = Math.max(2.5, Math.round(size * 0.1 * 2) / 2);   // 顔（スキン）を少し小さくして、輪とのあいだを広めに
+        var gap = size >= 70 ? 2 : 1;   // 輪と顔（スキン）のあいだ（透明）。ふつうは 1px、大きいアイコンは 2px
         var inner = size - (ring + gap) * 2;
         // 輪は ::before に描いて、内側をくり抜く（輪と顔のあいだは透明で、後ろの地図などが見える）
         var html = '<span class="wm-ring" style="width:' + size + 'px;height:' + size + 'px;padding:' + (ring + gap) + 'px;' +
