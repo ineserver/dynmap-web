@@ -224,8 +224,9 @@
         var ring = Math.max(2, Math.round(size * 0.075));
         var gap = Math.max(2.5, Math.round(size * 0.1 * 2) / 2);   // 顔（スキン）を少し小さくして、輪とのあいだを広めに
         var inner = size - (ring + gap) * 2;
-        var html = '<span class="wm-ring" style="width:' + size + 'px;height:' + size + 'px;padding:' + ring + 'px;background:' + guideRingBg(level) + '">' +
-            '<span class="wm-ring-gap" style="border-width:' + gap + 'px">' + avatarHtml(name, inner) + '</span>';
+        // 輪は ::before に描いて、内側をくり抜く（輪と顔のあいだは透明で、後ろの地図などが見える）
+        var html = '<span class="wm-ring" style="width:' + size + 'px;height:' + size + 'px;padding:' + (ring + gap) + 'px;' +
+            '--ring-w:' + ring + 'px;--ring-bg:' + guideRingBg(level) + '">' + avatarHtml(name, inner);
         if (level >= GUIDE_BADGE_LEVEL) {
             var b = Math.max(14, Math.round(size * 0.42));
             html += '<span class="wm-ring-badge" style="width:' + b + 'px;height:' + b + 'px;background:' + GUIDE_COLORS[level - 1] + '" title="いねさばガイド Lv' + level + '">' +
