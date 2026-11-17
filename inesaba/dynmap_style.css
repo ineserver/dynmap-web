@@ -4637,7 +4637,7 @@ body.wm-player-pins .dynmap .playerMarker {
         align-items: center;
         justify-content: center;
         width: 72px;
-        padding: 4px 0 10px;
+        padding: 10px 0 8px;        /* 列の上の余白 10px ＋ 10px で、アイコン（40px）の中心を検索窓の中心（上から 40px）にそろえる */
     }
 
     .wm-rail-logo img {
