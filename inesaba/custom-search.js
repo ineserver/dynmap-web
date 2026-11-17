@@ -1652,18 +1652,18 @@
                 // Web マップの場所は、カテゴリより細かい小カテゴリ（「駅」「カフェ」など）を出す
                 var placeSub = item.obj && item.obj.place ? getSubcategory(item.obj.place.category, item.obj.place.sub) : null;
                 var setNameShown = placeSub ? placeSub.label : item.setName;
-                // 1 行目：名前、2 行目：小カテゴリ、3 行目：距離、右に俯瞰マップの絵（Google マップの一覧と同じ形）。
-                // 広告の PR 文・ほかのワールドの印などは、あるときだけ距離の下に
+                // 1 行目：名前、2 行目：「小カテゴリ · 距離」（灰色）。左にカテゴリの色の縦線。
+                // 広告の PR 文・ほかのワールドの印などは、あるときだけ 3 行目に
+                var metaHtml = [labelHtml(setNameShown), escapeHtml(distanceText)].filter(Boolean).join(' · ');
+                div.style.setProperty('--cat-color', categoryColorOf(item));
                 div.innerHTML = `
+                    <span class="r-bar" aria-hidden="true"></span>
                     <div class="r-info">
                         <div class="r-title">${labelHtml(item.label)}</div>
-                        <div class="r-meta">${labelHtml(setNameShown)}</div>
-                        ${distanceText ? '<div class="r-dist">' + escapeHtml(distanceText) + '</div>' : ''}
+                        <div class="r-meta">${metaHtml}</div>
                         ${displayDesc ? '<div class="r-desc">' + escapeHtml(displayDesc) + '</div>' : ''}
                     </div>
-                    <div class="r-thumb"></div>
                 `;
-                div.querySelector('.r-thumb')._item = item;
 
                 div.onclick = function () {
                     // ほかのワールドの保存した場所などは、webmap.js が開き方を決める
@@ -1674,7 +1674,6 @@
                 fragment.appendChild(div);
             });
             resultsBox.appendChild(fragment);
-            observeListThumbs(resultsBox);
         } else {
             resultsBox.innerHTML = '<div style="padding: 20px; text-align: center; color: #70757a;">' +
                 '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity: 0.5; margin-bottom: 8px;"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>' +
@@ -1683,38 +1682,26 @@
         }
     }
 
-    // ■ 一覧の右の小さな絵（俯瞰マップ）。たくさん読むと重いので、見えてきた行から描く
-    var LIST_THUMB_SIZE = 72;
-    var LIST_THUMB_ZOOM_OUT = 2;   // 詳細の絵より 2 段引いて、まわりも見えるように（小さい絵でも場所の様子がわかる）
+    // ■ 一覧の距離（Google マップと同じく m・km。マイクラの 1 ブロックは 1 m）
     function formatMeters(d) {
         if (d < 1000) return Math.round(d) + ' m';
         return (d < 10000 ? (Math.round(d / 100) / 10).toFixed(1) : String(Math.round(d / 1000))) + ' km';
     }
 
-    function renderListThumb(box) {
-        var item = box._item;
-        if (!item || box._drawn) return;
-        box._drawn = true;
-        var d = window.dynmap;
-        var p = objectPoint(item.obj, item.type);
-        var layer = heroLayerFor(item);
-        if (!layer || !p || (item.world && d && item.world !== d.world.name)) { box.classList.add('is-empty'); return; }
-        var tiles = mapImageTiles(layer, { x: p.x, y: p.y, z: p.z }, HERO_ZOOM_DEFAULT - LIST_THUMB_ZOOM_OUT, LIST_THUMB_SIZE, LIST_THUMB_SIZE, 9);
-        if (!tiles.length) { box.classList.add('is-empty'); return; }
-        renderThumbnailTiles(box, tiles);
-    }
-
-    function observeListThumbs(container) {
-        if (container._thumbObserver) container._thumbObserver.disconnect();
-        var boxes = container.querySelectorAll('.r-thumb');
-        if (!window.IntersectionObserver) { boxes.forEach(renderListThumb); return; }
-        var io = new IntersectionObserver(function (entries) {
-            entries.forEach(function (e) {
-                if (e.isIntersecting) { io.unobserve(e.target); renderListThumb(e.target); }
-            });
-        }, { root: container, rootMargin: '200px 0px' });
-        boxes.forEach(function (b) { io.observe(b); });
-        container._thumbObserver = io;
+    // 一覧の左の縦線の色：その場所のカテゴリの色（ホームは青、保存したピンは緑。カテゴリがないものは灰色）
+    function categoryColorOf(item) {
+        var place = item.obj && item.obj.place;
+        if (place) {
+            var pc = getCategory(place.category);
+            if (pc && pc.color) return pc.color;
+        }
+        var key = item.setKey || item.setId;
+        if (key === 'wm_home') return '#1a73e8';
+        if (key === 'wm_pins') return '#188038';
+        for (var i = 0; i < CATEGORIES.length; i++) {
+            if (CATEGORIES[i].color && CATEGORIES[i].sets && CATEGORIES[i].sets.indexOf(key) >= 0) return CATEGORIES[i].color;
+        }
+        return '#c4c7c5';
     }
 
     // ■ 3. 詳細パネル（Google マップ風）
