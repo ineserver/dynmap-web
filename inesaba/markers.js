@@ -334,6 +334,7 @@ window.InesabaMarkers = function (dynmap, configuration) {
 	// 今までどおりの四角いアイコンで出すマーカーセット（カテゴリで絞り込んだときだけピンになる）
 	var SQUARE_MARKER_SETS = { station: true };
 	var CIRCLE_SIZE = 20;   // 丸いアイコン（ホーム・保存した場所）の大きさ
+	var CIRCLE_LABEL_MIN_ZOOM = 4;   // 丸いアイコンの名前は、これより引いているときは出さない（アイコンだけ）
 
 	// 丸いアイコン（白い縁の中に色の丸と白い絵柄）。Google マップのホーム・保存した場所と同じ形
 	function circleIcon(color, glyphName, size) {
@@ -470,6 +471,11 @@ window.InesabaMarkers = function (dynmap, configuration) {
 			it.labelH = label ? label.offsetHeight : 0;
 			it.square = it.el.classList.contains('square-marker') && !((filterSets || window.inesabaFilterMatch) && it.isHit && !it.el.classList.contains('circle-marker'));
 			it.half = it.el.classList.contains('circle-marker') ? CIRCLE_SIZE / 2 : 8;   // 四角は 16px、丸は CIRCLE_SIZE
+			// ホーム・保存した場所（丸いアイコン）は、引いているときは名前を出さない（選んでいるときは出す）
+			if (it.el.classList.contains('circle-marker') && !it.isSelected && map.getZoom() < CIRCLE_LABEL_MIN_ZOOM) {
+				it.labelW = 0;
+				it.noLabel = true;
+			}
 			it.s = parseFloat(getComputedStyle(it.el).getPropertyValue('--pin-s')) || 22;
 		});
 		items.sort(function (a, b) { return a.prio - b.prio || a.order - b.order; });
@@ -500,6 +506,7 @@ window.InesabaMarkers = function (dynmap, configuration) {
 				return;
 			}
 			if (!it.labelW) {
+				if (it.noLabel) it.el.classList.add('label-hidden');
 				placed.push(pin);
 				return;
 			}
