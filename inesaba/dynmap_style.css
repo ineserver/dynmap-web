@@ -2044,10 +2044,10 @@ body.detail-active #close-search {
         display: none;
     }
 
-    /* スマホの絵は押しても何もしない（俯瞰マップへは、左下の窓から） */
+    /* スマホの絵は低め（開いたときのシートが低くなるように）。押しても何もしない（俯瞰マップへは、左下の窓から） */
     #detail-panel .detail-hero {
         order: 3;
-        height: 180px;
+        height: 90px;
         margin: 12px 16px 0;
         border-radius: 12px;
         cursor: default;

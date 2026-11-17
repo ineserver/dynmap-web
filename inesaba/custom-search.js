@@ -438,6 +438,8 @@
         });
         searchInput.addEventListener('focus', function () {
             if (this.value.length > 0) {
+                // 検索窓が開いている場所の名前のときは、その名前で候補を出し直す（前の検索の一覧が出ないように）
+                if (placeNameInSearch !== null && this.value === placeNameInSearch) performHybridSearch({ target: this });
                 document.getElementById('search-results').classList.add('active');
                 searchOptions.style.display = 'block';
                 closeSearchBtn.classList.add('visible');
@@ -1951,6 +1953,38 @@
         input.focus();
     }
 
+    // ---- 検索窓に、開いた場所の名前を出す（Google マップと同じ。候補を押したときも、地図で押したときも）----
+    // 開く前に入っていた検索の文字は覚えておき、× 以外で詳細を閉じたとき（Esc など）は元に戻して一覧に戻れるようにする
+    var placeNameInSearch = null;       // 検索窓に出した場所の名前（出していなければ null）
+    var searchQueryBeforeDetail = '';   // 詳細を開く前に検索窓に入っていた文字
+
+    function showPlaceNameInSearch(item) {
+        var input = document.getElementById('search-input');
+        if (!input) return;
+        // 詳細を開いたまま別の場所へ移ったときは、最初に覚えた検索の文字のまま
+        if (!document.body.classList.contains('detail-active') || placeNameInSearch === null) {
+            searchQueryBeforeDetail = input.value;
+        }
+        // value に入れるので、HTML ではなくただの文字にする（innerHTML には入れない）
+        placeNameInSearch = htmlToText(item.label || '') || '名称なし';
+        input.value = placeNameInSearch;
+        var closeBtn = document.getElementById('close-search');
+        if (closeBtn) closeBtn.classList.add('visible');
+    }
+
+    // 詳細を閉じるとき：検索窓が場所の名前のままなら、開く前の検索の文字に戻す
+    // （× で閉じたときは、先に検索窓を空にしているので何もしない）
+    function restoreSearchQuery() {
+        var input = document.getElementById('search-input');
+        if (input && placeNameInSearch !== null && input.value === placeNameInSearch) {
+            input.value = searchQueryBeforeDetail;
+            var closeBtn = document.getElementById('close-search');
+            if (closeBtn && !input.value && !activeCategory) closeBtn.classList.remove('visible');
+        }
+        placeNameInSearch = null;
+        searchQueryBeforeDetail = '';
+    }
+
     // ---- 詳細パネルを開く ----
     function showDetailPanel(item) {
         // 市町村・字のエリアは詳細を出さない
@@ -1960,6 +1994,7 @@
         if (!panel) return;
 
         selectedMarker = item;
+        showPlaceNameInSearch(item);
         var target = item.obj;
         var point = objectPoint(target, item.type);
         var adInfo = (key === 'ads' || key === 'commercial') && target.desc && window.parseAdDescription
@@ -2114,7 +2149,7 @@
 
     // ---- スマホ：詳細は下から出るシート。高さは 3 段階（Google マップのスマホと同じ）----
     //   最小 'min'  … つまみ・名前・横に並ぶボタンだけ
-    //   中   'mid'  … その下の絵まで（開いたときの高さ）
+    //   中   'mid'  … その下の低めの絵まで（開いたときの高さ）
     //   全   'full' … 上まで。中身をスクロールできる
     // CSS には、中と最小の高さ（--sheet-peek・--sheet-min）と、
     // 今のシートの見えている高さ（--sheet-visible。ズームボタン・コンパス・左下の窓の位置に使う）を渡す
@@ -2150,7 +2185,7 @@
     }
 
     // 中と最小の高さを測って CSS に渡す。
-    // 中は Google マップと同じく、名前・カテゴリ・ボタンと、その下の絵まで見えるところ（画面の高さの 55% まで）
+    // 中は、名前・カテゴリ・ボタンと、その下の（低めの）絵まで見えるところ（画面の高さの 55% まで）
     function updateSheetPeek() {
         var panel = document.getElementById('detail-panel');
         if (!panel) return;
@@ -2476,6 +2511,7 @@
         heroState = null;
         renderDetailHero();
         updateOverviewCard();
+        restoreSearchQuery();
 
         // 赤いピンを削除
         removeHighlightMarker();
