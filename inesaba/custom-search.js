@@ -2149,7 +2149,7 @@
 
     // ---- スマホ：詳細は下から出るシート。高さは 3 段階（Google マップのスマホと同じ）----
     //   最小 'min'  … つまみ・名前・横に並ぶボタンだけ
-    //   中   'mid'  … その下の低めの絵まで（開いたときの高さ）
+    //   中   'mid'  … その下の絵の上半分まで（開いたときの高さ）
     //   全   'full' … 上まで。中身をスクロールできる
     // CSS には、中と最小の高さ（--sheet-peek・--sheet-min）と、
     // 今のシートの見えている高さ（--sheet-visible。ズームボタン・コンパス・左下の窓の位置に使う）を渡す
@@ -2185,7 +2185,8 @@
     }
 
     // 中と最小の高さを測って CSS に渡す。
-    // 中は、名前・カテゴリ・ボタンと、その下の（低めの）絵まで見えるところ（画面の高さの 55% まで）
+    // 中は、名前・カテゴリ・ボタンと、その下の絵の上半分まで（絵はシートの縁で見切れる。画面の高さの 55% まで）
+    var SHEET_PEEK_HERO_RATIO = 0.5;
     function updateSheetPeek() {
         var panel = document.getElementById('detail-panel');
         if (!panel) return;
@@ -2196,7 +2197,8 @@
         var hero = panel.querySelector('.detail-hero');
         if (hero && hero.offsetHeight && isMobileSheet()) {
             var cs = window.getComputedStyle(hero);
-            peek += hero.offsetHeight + (parseFloat(cs.marginTop) || 0) + 12;
+            peek = header.offsetHeight + buttons.offsetHeight + (parseFloat(cs.marginTop) || 0) +
+                hero.offsetHeight * SHEET_PEEK_HERO_RATIO;
         }
         peek = Math.ceil(Math.min(peek, window.innerHeight * SHEET_PEEK_MAX));
         min = Math.ceil(Math.min(min, peek));
