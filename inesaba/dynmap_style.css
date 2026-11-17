@@ -1538,10 +1538,41 @@ polyline.detail-hero-shape-line {
     fill: none;
 }
 
-/* 名前と「カテゴリ · オーナー」 */
+/* 名前と「カテゴリ · オーナー」（スマホは右に共有・閉じるの丸いボタン） */
 .detail-header {
     flex-shrink: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
     padding: 14px 16px 6px;
+}
+
+.detail-header-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.detail-header-tools {
+    display: none;   /* PC は検索窓の × と、丸いボタンの「共有」を使う */
+}
+
+.detail-tool {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: #f1f3f4;
+    color: #3c4043;
+    cursor: pointer;
+}
+
+.detail-tool .detail-icon {
+    width: 18px;
+    height: 18px;
 }
 
 .detail-title {
@@ -1850,7 +1881,7 @@ body.detail-active #close-search {
         box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.2);
         z-index: 10000;
         transition: transform 0.3s ease;
-        /* 最初の高さは、名前・カテゴリ・ボタンが見えるところまで（--sheet-peek は custom-search.js が測って入れる） */
+        /* 最初の高さは、名前・カテゴリ・ボタンと絵が見えるところまで（--sheet-peek は custom-search.js が測って入れる） */
         transform: translateY(calc(100% - var(--sheet-peek, 160px)));
     }
 
@@ -1859,43 +1890,118 @@ body.detail-active #close-search {
         overflow-y: auto;
     }
 
-    /* 絵は名前とボタンの下（引き上げると見える） */
+    /* Google マップのスマホと同じ並び：名前（右に共有・閉じる）→ 横に並ぶボタン → 絵 → 項目 */
     #detail-panel .detail-header {
         order: 1;
-        padding-top: 8px;
+        flex-wrap: wrap;
+        padding: 8px 16px 2px;
         cursor: grab;
         user-select: none;
         touch-action: none;
     }
 
-    #detail-panel .detail-buttons {
-        order: 2;
-    }
-
-    #detail-panel .detail-hero {
-        order: 3;
-        height: 170px;
-        margin: 12px 16px 0;
-        border-radius: 12px;
-    }
-
-    #detail-panel .detail-content {
-        order: 4;
-    }
-
-    /* スワイプのつまみ */
+    /* スワイプのつまみ（1 行ぶん使って真ん中に置く） */
     #detail-panel .detail-header::before {
         content: '';
-        display: block;
-        width: 40px;
+        flex: 0 0 40px;
         height: 4px;
-        margin: 0 auto 10px;
+        margin: 0 calc(50% - 20px) 10px;
         border-radius: 2px;
         background: #ccc;
     }
 
+    #detail-panel .detail-header-tools {
+        display: flex;
+        flex-shrink: 0;
+        gap: 8px;
+        margin-top: 2px;
+    }
+
     #detail-panel .detail-title {
-        font-size: 18px;
+        font-size: 20px;
+    }
+
+    #detail-panel .detail-subtitle {
+        margin-top: 4px;
+        font-size: 14px;
+    }
+
+    /* ボタンは角の丸い横長。はみ出したら横にスクロール。共有は名前の右にあるので出さない */
+    #detail-panel .detail-buttons {
+        order: 2;
+        justify-content: flex-start;
+        gap: 8px;
+        padding: 12px 16px 4px;
+        border-bottom: none;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #detail-panel .detail-buttons::-webkit-scrollbar {
+        display: none;
+    }
+
+    #detail-panel .detail-action {
+        flex-direction: row;
+        flex-shrink: 0;
+        gap: 6px;
+        width: auto;
+        height: 38px;
+        padding: 0 16px 0 12px;
+        border-radius: 19px;
+        background: #e6efe8;
+    }
+
+    #detail-panel .detail-action-circle,
+    #detail-panel .detail-action:hover .detail-action-circle {
+        width: auto;
+        height: auto;
+        border: none;
+        border-radius: 0;
+        background: none;
+        color: #3d6b4a;
+    }
+
+    #detail-panel .detail-action-label {
+        font-size: 14px;
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    #detail-panel .detail-action.primary {
+        background: #5b8064;
+        color: #fff;
+    }
+
+    #detail-panel .detail-action.primary .detail-action-circle,
+    #detail-panel .detail-action.primary:hover .detail-action-circle {
+        background: none;
+        color: #fff;
+    }
+
+    #detail-panel .detail-action:active {
+        filter: brightness(0.94);
+    }
+
+    #detail-panel .detail-action-share {
+        display: none;
+    }
+
+    #detail-panel .detail-hero {
+        order: 3;
+        height: 180px;
+        margin: 12px 16px 0;
+        border-radius: 12px;
+    }
+
+    /* 最初の高さのときは、絵の上を引き上げるとシートが開く（custom-search.js） */
+    #detail-panel:not(.expanded) .detail-hero {
+        touch-action: none;
+    }
+
+    #detail-panel .detail-content {
+        order: 4;
     }
 
     /* ズームボタン・コンパスは、シートの最初の高さの上へ */

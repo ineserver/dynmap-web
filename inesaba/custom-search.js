@@ -295,8 +295,14 @@
                     <svg class="detail-hero-shape" aria-hidden="true"></svg>
                 </div>
                 <div class="detail-header">
-                    <div class="detail-title"></div>
-                    <div class="detail-subtitle"></div>
+                    <div class="detail-header-text">
+                        <div class="detail-title"></div>
+                        <div class="detail-subtitle"></div>
+                    </div>
+                    <div class="detail-header-tools">
+                        <button type="button" class="detail-tool" data-tool="share" title="共有" aria-label="共有"></button>
+                        <button type="button" class="detail-tool" data-tool="close" title="閉じる" aria-label="閉じる"></button>
+                    </div>
                 </div>
                 <div class="detail-buttons"></div>
                 <div class="detail-content"></div>
@@ -352,11 +358,22 @@
             var isPanelDragging = false;
 
             if (detailHeader) {
-                detailHeader.addEventListener('touchstart', function (e) {
+                var startPanelDrag = function (e) {
+                    // 右上の丸いボタン（共有・閉じる）を押したときは、シートを動かさない
+                    if (e.target.closest('.detail-tool')) return;
                     isPanelDragging = true;
                     panelStartY = e.touches[0].clientY;
+                    panelCurrentY = panelStartY;   // 前回のスワイプの位置が残らないように
                     detailPanel.style.transition = 'none';
-                }, { passive: true });
+                };
+                detailHeader.addEventListener('touchstart', startPanelDrag, { passive: true });
+                // 最初の高さのときは、絵の上からでも引き上げられる（引き上げた後は、絵の上はスクロールに使う）
+                var detailHero = detailPanel.querySelector('.detail-hero');
+                if (detailHero) {
+                    detailHero.addEventListener('touchstart', function (e) {
+                        if (!detailPanel.classList.contains('expanded')) startPanelDrag(e);
+                    }, { passive: true });
+                }
 
                 document.addEventListener('touchmove', function (e) {
                     if (!isPanelDragging) return;
@@ -515,12 +532,28 @@
         // スマホでは名前のところを押すと、シートを引き上げる／下げる
         var detailHeader = document.querySelector('#detail-panel .detail-header');
         if (detailHeader) {
-            detailHeader.addEventListener('click', function () {
+            detailHeader.addEventListener('click', function (e) {
+                if (e.target.closest('.detail-tool')) return;
                 if (window.innerWidth <= 768) {
                     document.getElementById('detail-panel').classList.toggle('expanded');
                 }
             });
         }
+
+        // スマホ：名前の右の丸いボタン（Google マップと同じく、共有と閉じる）
+        document.querySelectorAll('#detail-panel .detail-tool').forEach(function (btn) {
+            var tool = btn.getAttribute('data-tool');
+            btn.innerHTML = tool === 'share' ? detailIcon('share') : detailIcon('close');
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (tool === 'close') {
+                    closeDetailPanel();
+                } else if (selectedMarker) {
+                    var url = generatePlaceUrl(selectedMarker);
+                    if (url) window.copyTextToClipboard(url);
+                }
+            });
+        });
 
         setupDetailHero();
 
@@ -1580,7 +1613,8 @@
         overhead: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
         flat: '<path d="M3.5 6.5l5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/>',
         measure: '<path d="M4 17L17 4l3 3L7 20z"/><path d="M8 13l2 2M11 10l2 2M14 7l2 2"/>',
-        share: '<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>'
+        share: '<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>',
+        close: '<path d="M6 6l12 12M18 6L6 18"/>'
     };
 
     function detailIcon(name) {
@@ -1841,7 +1875,7 @@
         return list.slice(0, NEARBY_LIMIT);
     }
 
-    // ---- 丸いボタン ----
+    // ---- ボタン（PC は丸いボタンの下に文字。スマホは横に並ぶ角の丸いボタンで、共有は名前の右へ）----
     function renderDetailButtons(item) {
         var box = document.querySelector('#detail-panel .detail-buttons');
         if (!box) return;
@@ -1858,7 +1892,7 @@
         buttons.push({ id: 'measure', icon: 'measure', label: 'ここから測る' });
         buttons.push({ id: 'share', icon: 'share', label: '共有' });
         box.innerHTML = buttons.map(function (b) {
-            return '<button type="button" class="detail-action' + (b.primary ? ' primary' : '') + '" data-action="' + b.id + '">' +
+            return '<button type="button" class="detail-action detail-action-' + b.id + (b.primary ? ' primary' : '') + '" data-action="' + b.id + '">' +
                 '<span class="detail-action-circle">' + detailIcon(b.icon) + '</span>' +
                 '<span class="detail-action-label">' + b.label + '</span></button>';
         }).join('');
@@ -2057,14 +2091,65 @@
         addHighlightMarker(item);
     }
 
-    // スマホ：シートの最初の高さ（名前・カテゴリ・ボタンが見えるところまで）を測って CSS に渡す
+    // スマホ：シートの最初の高さを測って CSS に渡す。
+    // Google マップと同じく、名前・カテゴリ・ボタンと、その下の絵まで見えるところ（画面の高さの 55% まで）
+    var SHEET_PEEK_MAX = 0.55;
     function updateSheetPeek() {
         var panel = document.getElementById('detail-panel');
         if (!panel) return;
         var header = panel.querySelector('.detail-header');
         var buttons = panel.querySelector('.detail-buttons');
-        var peek = Math.ceil(header.offsetHeight + buttons.offsetHeight + 8);
+        var peek = header.offsetHeight + buttons.offsetHeight + 8;
+        var hero = panel.querySelector('.detail-hero');
+        if (hero && hero.offsetHeight && window.matchMedia('(max-width: 768px)').matches) {
+            var cs = window.getComputedStyle(hero);
+            peek += hero.offsetHeight + (parseFloat(cs.marginTop) || 0) + 12;
+        }
+        peek = Math.ceil(Math.min(peek, window.innerHeight * SHEET_PEEK_MAX));
         document.documentElement.style.setProperty('--sheet-peek', peek + 'px');
+    }
+
+    // 地図の見えている部分（スマホは検索窓とチップより下、詳細のシートより上。PC は左のパネルより右）
+    function visibleMapRect() {
+        var map = window.dynmap.map;
+        var size = map.getSize();
+        var r = { left: 0, top: 0, right: size.x, bottom: size.y };
+        var detailOpen = document.body.classList.contains('detail-active');
+        var sidebar = document.getElementById('custom-sidebar');
+        if (window.matchMedia('(max-width: 768px)').matches) {
+            if (sidebar) r.top = Math.max(r.top, sidebar.getBoundingClientRect().bottom);
+            var chips = document.getElementById('category-chips');
+            if (chips && chips.offsetParent && chips.offsetHeight) r.top = Math.max(r.top, chips.getBoundingClientRect().bottom);
+            if (detailOpen) {
+                var peek = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sheet-peek')) || 0;
+                r.bottom = Math.min(r.bottom, size.y - peek);
+            }
+        } else if (detailOpen && sidebar) {
+            r.left = Math.max(r.left, sidebar.getBoundingClientRect().right);
+        }
+        if (r.right - r.left < 80 || r.bottom - r.top < 80) return { left: 0, top: 0, right: size.x, bottom: size.y };
+        return r;
+    }
+
+    // 見えている部分の真ん中に latlng が来るよう、地図の中心とズームを決めて動かす
+    function setViewInVisibleArea(latlng, zoom) {
+        var map = window.dynmap.map;
+        var size = map.getSize();
+        var r = visibleMapRect();
+        var dx = (r.left + r.right) / 2 - size.x / 2;
+        var dy = (r.top + r.bottom) / 2 - size.y / 2;
+        var p = map.project(latlng, zoom);
+        map.setView(map.unproject(L.point(p.x - dx, p.y - dy), zoom), zoom);
+    }
+
+    // 地図で押した場所が、シートや左のパネルに隠れるときだけ、見えている部分の真ん中へ動かす（ズームはそのまま）
+    function panIntoVisibleArea(latlng) {
+        var map = window.dynmap.map;
+        var pt = map.latLngToContainerPoint(latlng);
+        var r = visibleMapRect();
+        var M = 40;
+        if (pt.x >= r.left + M && pt.x <= r.right - M && pt.y >= r.top + M && pt.y <= r.bottom - M) return;
+        setViewInVisibleArea(latlng, map.getZoom());
     }
 
     // 選択中のマーカーに赤いピンを表示
@@ -2223,51 +2308,12 @@
         if (point) {
             var x = point.x, y = point.y, z = point.z;
 
-            // Dynmapのworld情報を含めたlocationオブジェクトを作成
-            var location = {
-                world: d.world ? d.world.name : null,
-                x: x,
-                y: y,
-                z: z
-            };
-
-            // panToLocationまたはマップのsetViewを使用
-            if (d.panToLocation && location.world) {
-                d.panToLocation(location);
-                // 移動後に拡大
-                setTimeout(function () {
-                    if (d.map && d.map.getZoom) {
-                        var currentZoom = d.map.getZoom();
-                        var targetZoom = Math.max(currentZoom, 3); // 最低でもズームレベル3
-                        if (currentZoom < targetZoom) {
-                            d.map.setZoom(targetZoom);
-                        }
-                    }
-                }, 500);
-            } else {
-                // worldが取得できない場合は座標から直接移動
-                var proj = d.getProjection();
-                if (proj) {
-                    var latlng = proj.fromLocationToLatLng(location);
-                    if (d.map) {
-                        if (d.map.setView) {
-                            // setViewで移動とズームを同時に実行
-                            var targetZoom = Math.max(d.map.getZoom ? d.map.getZoom() : 1, 3);
-                            d.map.setView(latlng, targetZoom);
-                        } else if (d.map.panTo) {
-                            d.map.panTo(latlng);
-                            setTimeout(function () {
-                                if (d.map.setZoom) {
-                                    var currentZoom = d.map.getZoom();
-                                    var targetZoom = Math.max(currentZoom, 3);
-                                    if (currentZoom < targetZoom) {
-                                        d.map.setZoom(targetZoom);
-                                    }
-                                }
-                            }, 500);
-                        }
-                    }
-                }
+            // 検索結果のマーカーはいつも今のワールドのもの。
+            // 詳細を開いているときは、シート（スマホ）や左のパネル（PC）に隠れない、見えている部分の真ん中へ（Google マップと同じ）
+            var proj = d.getProjection();
+            if (proj && d.map) {
+                var latlng = proj.fromLocationToLatLng({ x: x, y: y, z: z });
+                setViewInVisibleArea(latlng, Math.max(d.map.getZoom(), 3));   // 最低でもズームレベル 3
             }
         }
     }
@@ -2389,7 +2435,7 @@
 
         obj.our_layer.off('click');
         obj.our_layer.on('click', function (e) {
-            showDetailPanel({
+            var item = {
                 obj: obj,
                 type: type,
                 label: obj.label || '名称なし',
@@ -2397,7 +2443,13 @@
                 setName: set.label || set.id,
                 setId: set.id,
                 setKey: set.id
-            });
+            };
+            showDetailPanel(item);
+            // 押した場所がシートや左のパネルに隠れるなら、見えるところへ動かす
+            var p = objectPoint(obj, type);
+            if (p && window.dynmap && window.dynmap.map && document.body.classList.contains('detail-active')) {
+                panIntoVisibleArea(window.dynmap.getProjection().fromLocationToLatLng(p));
+            }
             if (e && e.originalEvent) {
                 e.originalEvent.stopPropagation();
                 e.originalEvent.preventDefault();
