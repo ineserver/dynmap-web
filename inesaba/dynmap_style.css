@@ -3877,64 +3877,62 @@ body.inesaba-category-filtering .dynmap .mapMarker.has-pin[data-set="residential
     color: #8a5300;
 }
 
-/* 場所へのリアクション（詳細のいちばん上） */
+/* 場所へのリアクション（説明の下。Google マップと同じ形） */
 .wm-reactions {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 12px 16px 0;
-}
-
-.wm-react {
-    display: inline-flex;
     align-items: center;
-    gap: 5px;
-    height: 34px;
-    padding: 0 13px;
-    border: 1px solid #dadce0;
-    border-radius: 17px;
-    background: #fff;
-    color: #3c4043;
-    font-family: 'Noto Sans JP', sans-serif;
-    cursor: pointer;
-    transition: background-color 0.15s, border-color 0.15s;
+    gap: 14px;
+    margin: 10px 16px 0;
+    min-height: 44px;
 }
 
-.wm-react:hover {
+.wm-react-anchor {
+    position: relative;
+    flex: none;
+}
+
+.wm-react-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #5f6368;
+    cursor: pointer;
+    /* 長押しで、スマホのメニューや文字選択が出ないように */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+}
+
+.wm-react-btn:hover {
     background: #f1f3f4;
 }
 
-.wm-react.mine {
-    border-color: #188038;
-    background: #e8f3ed;
-    color: #0d652d;
+.wm-react-btn .wm-react-heart {
+    width: 26px;
+    height: 26px;
 }
 
-.wm-reactions.own .wm-react {
+.wm-react-btn .wm-react-emoji {
+    font-size: 24px;
+}
+
+.wm-reactions.own .wm-react-btn {
     cursor: default;
+    opacity: 0.45;
 }
 
-.wm-reactions.own .wm-react:hover {
-    background: #fff;
+.wm-reactions.own .wm-react-btn:hover {
+    background: transparent;
 }
 
-.wm-react-emoji {
-    font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
-    font-size: 17px;
-    line-height: 1;
-}
-
-.wm-react-count {
-    font-size: 13px;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-}
-
-.wm-react-count:empty {
-    display: none;
-}
-
-.wm-react.pop .wm-react-emoji {
+.wm-react-btn.pop .wm-react-emoji {
     animation: wm-react-pop 0.35s ease-out;
 }
 
@@ -3942,6 +3940,86 @@ body.inesaba-category-filtering .dynmap .mapMarker.has-pin[data-set="residential
     0% { transform: scale(1); }
     40% { transform: scale(1.35); }
     100% { transform: scale(1); }
+}
+
+.wm-react-emoji {
+    font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+    line-height: 1;
+}
+
+/* もらったリアクション：絵文字を少し重ねて、合計 */
+.wm-react-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 15px;
+    color: #202124;
+}
+
+.wm-react-stack {
+    display: inline-flex;
+    font-size: 19px;
+}
+
+.wm-react-stack .wm-react-emoji + .wm-react-emoji {
+    margin-left: -5px;
+}
+
+.wm-react-total {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.wm-react-hint {
+    font-size: 14px;
+    color: #5f6368;
+}
+
+/* 選ぶ窓（♡ の上に浮かぶ） */
+.wm-react-picker {
+    position: absolute;
+    left: -6px;
+    bottom: calc(100% + 6px);
+    z-index: 20;
+    display: flex;
+    gap: 2px;
+    padding: 6px;
+    border-radius: 28px;
+    background: #fff;
+    box-shadow: 0 2px 6px rgba(60, 64, 67, 0.15), 0 6px 20px rgba(60, 64, 67, 0.2);
+    animation: wm-react-picker-in 0.15s ease-out;
+}
+
+.wm-react-picker[hidden] {
+    display: none;
+}
+
+.wm-react-picker button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform 0.12s;
+}
+
+.wm-react-picker button:hover {
+    transform: scale(1.2);
+}
+
+.wm-react-picker button.active {
+    background: #e8f3ed;
+}
+
+@keyframes wm-react-picker-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.95); }
+    to { opacity: 1; transform: none; }
 }
 
 /* 場所の画像の窓 */

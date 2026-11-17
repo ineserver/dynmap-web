@@ -1109,8 +1109,8 @@
                 esc(S.travelTimeText(dist) + '（直線距離）'));
         };
 
-        // リアクションのボタン（数はあとから届く）
-        window.inesabaDetailTop = function (item) {
+        // リアクション（説明の下。数はあとから届く）
+        window.inesabaDetailReactions = function (item) {
             var o = item.obj || {};
             return o.place ? reactionsHtml(o.place) : '';
         };
@@ -1184,76 +1184,178 @@
 
     // ---- リアクション ----
     // 荒らしや批判で人がいなくならないように、前向きな決まったものだけ（低い評価や、自由に書ける文はない）。
-    // 数は 1 以上のときだけ出す。誰が押したかは出さない。自分がオーナーの場所には押せない
+    // Google マップと同じ形：♡ を押すと ❤️、長押し（PC はマウスを乗せる）でほかの種類を選べる。1 人が 1 か所に 1 つ。
+    // 横には、もらったリアクションの絵文字（多い順に 3 つまで重ねる）と合計。誰が押したかは出さない
     var REACTIONS = [
         { key: 'heart', emoji: '❤️', label: '好き' },
         { key: 'good', emoji: '👍', label: 'いいね' },
         { key: 'thanks', emoji: '🙏', label: 'ありがとう' },
         { key: 'yummy', emoji: '😋', label: 'おいしい', food: true }   // 食べ物の場所だけ
     ];
+    var REACT_LONG_PRESS_MS = 450;   // 長押しとみなす長さ
+    var REACT_HOVER_MS = 500;        // マウスを乗せてから選ぶ窓を出すまで
+    var HEART_ICON = '<path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.9 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.3 0 5.6 3.1 4.4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/>';
 
     function reactionKinds(place) {
         var food = place.category === 'food' || (place.category === 'shopping' && place.sub === 'grocery');
         return REACTIONS.filter(function (r) { return !r.food || food; });
     }
 
+    function reactionOf(key) {
+        for (var i = 0; i < REACTIONS.length; i++) if (REACTIONS[i].key === key) return REACTIONS[i];
+        return null;
+    }
+
     function reactionsHtml(place) {
-        return '<div class="wm-reactions" data-place="' + place.id + '">' + reactionKinds(place).map(function (r) {
-            return '<button type="button" class="wm-react" data-kind="' + r.key + '" title="' + r.label + '" aria-label="' + r.label + '" aria-pressed="false">' +
-                '<span class="wm-react-emoji">' + r.emoji + '</span><span class="wm-react-count"></span></button>';
-        }).join('') + '</div>';
+        return '<div class="wm-reactions" data-place="' + place.id + '">' +
+            '<div class="wm-react-anchor">' +
+            '<button type="button" class="wm-react-btn" aria-label="リアクション（長押しでほかの種類）" aria-haspopup="menu"></button>' +
+            '<div class="wm-react-picker" role="menu" hidden>' + reactionKinds(place).map(function (r) {
+                return '<button type="button" role="menuitem" data-kind="' + r.key + '" title="' + r.label + '" aria-label="' + r.label + '">' + r.emoji + '</button>';
+            }).join('') + '</div></div>' +
+            '<div class="wm-react-summary"></div></div>';
     }
 
     function bindReactions(box, place) {
-        var state = { counts: {}, mine: [], own: false };
+        var state = { counts: {}, total: 0, mine: null, own: false };
+        var anchor = box.querySelector('.wm-react-anchor');
+        var btn = box.querySelector('.wm-react-btn');
+        var picker = box.querySelector('.wm-react-picker');
+        var summary = box.querySelector('.wm-react-summary');
+        var hoverMouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
         function render() {
+            var mine = reactionOf(state.mine);
+            btn.innerHTML = mine ? '<span class="wm-react-emoji">' + mine.emoji + '</span>' : svg(HEART_ICON, 'wm-react-heart');
+            btn.classList.toggle('active', !!mine);
+            btn.setAttribute('aria-pressed', mine ? 'true' : 'false');
             box.classList.toggle('own', state.own);
-            box.querySelectorAll('.wm-react').forEach(function (b) {
-                var k = b.getAttribute('data-kind');
-                var n = state.counts[k] || 0;
-                var mine = state.mine.indexOf(k) >= 0;
-                b.querySelector('.wm-react-count').textContent = n > 0 ? S.formatNumber(n) : '';
-                b.classList.toggle('mine', mine);
-                b.setAttribute('aria-pressed', mine ? 'true' : 'false');
-                if (state.own) b.title = '自分がオーナーの場所には押せません';
+            picker.querySelectorAll('[data-kind]').forEach(function (b) {
+                b.classList.toggle('active', b.getAttribute('data-kind') === state.mine);
             });
+            if (state.total > 0) {
+                var list = REACTIONS.filter(function (r) { return state.counts[r.key] > 0; })
+                    .sort(function (a, b) { return state.counts[b.key] - state.counts[a.key]; });
+                summary.innerHTML = '<span class="wm-react-stack">' + list.slice(0, 3).map(function (r) {
+                    return '<span class="wm-react-emoji">' + r.emoji + '</span>';
+                }).join('') + '</span><span class="wm-react-total">' + S.formatNumber(state.total) + '</span>';
+                summary.title = list.map(function (r) { return r.emoji + ' ' + state.counts[r.key]; }).join(' · ');
+            } else {
+                summary.innerHTML = '<span class="wm-react-hint">' +
+                    (state.own ? 'まだリアクションはありません' : hoverMouse ? 'マウスを乗せてリアクション' : '長押ししてリアクション') + '</span>';
+                summary.title = '';
+            }
         }
-        function load() {
-            api('GET', '/places/' + place.id + '/reactions').then(function (r) {
+
+        // 押せるか（連携していない・自分の場所のときは案内を出して false）
+        function canReact() {
+            if (!me.linked) { openLinkDialog('リアクションするには、ゲームとの連携が必要です'); return false; }
+            if (state.own) { toast('自分がオーナーの場所には押せません'); return false; }
+            return true;
+        }
+
+        // kind にする（null なら取り消す）。先に見た目を変え、届かなかったら戻す
+        function setReaction(kind) {
+            var before = { counts: Object.assign({}, state.counts), total: state.total, mine: state.mine, own: state.own };
+            if (state.mine) { state.counts[state.mine] = Math.max(0, (state.counts[state.mine] || 0) - 1); state.total--; }
+            if (kind) { state.counts[kind] = (state.counts[kind] || 0) + 1; state.total++; }
+            state.mine = kind;
+            render();
+            if (kind) {
+                btn.classList.remove('pop');
+                void btn.offsetWidth;   // アニメーションをもう一度
+                btn.classList.add('pop');
+            }
+            api('POST', '/places/' + place.id + '/reactions', { kind: kind }).then(function (r) {
                 if (!document.body.contains(box)) return;
                 state = r;
                 render();
-            }, function () { /* 数がわからなくても、ボタンは出しておく */ });
+            }, function (err) {
+                state = before;
+                render();
+                showError(err);
+            });
         }
-        box.querySelectorAll('.wm-react').forEach(function (b) {
+
+        // ---- 選ぶ窓 ----
+        var pressTimer = null, hoverTimer = null, leaveTimer = null, longPressed = false;
+        function openPicker() {
+            if (!picker.hidden) return;
+            picker.hidden = false;
+            document.addEventListener('pointerdown', onOutside, true);
+            document.addEventListener('keydown', onKey);
+        }
+        function closePicker() {
+            if (picker.hidden) return;
+            picker.hidden = true;
+            document.removeEventListener('pointerdown', onOutside, true);
+            document.removeEventListener('keydown', onKey);
+        }
+        function onOutside(e) { if (!anchor.contains(e.target)) closePicker(); }
+        function onKey(e) { if (e.key === 'Escape') closePicker(); }
+        function clearTimers() {
+            clearTimeout(pressTimer);
+            clearTimeout(hoverTimer);
+            pressTimer = hoverTimer = null;
+        }
+
+        // 長押し（指でもマウスでも）
+        btn.addEventListener('pointerdown', function (e) {
+            if (e.button !== 0) return;
+            longPressed = false;
+            clearTimeout(pressTimer);
+            pressTimer = setTimeout(function () {
+                pressTimer = null;
+                longPressed = true;
+                if (canReact()) openPicker();
+            }, REACT_LONG_PRESS_MS);
+        });
+        ['pointerup', 'pointercancel'].forEach(function (t) {
+            btn.addEventListener(t, function () { clearTimeout(pressTimer); pressTimer = null; });
+        });
+        // 長押しで出る、スマホのメニューや文字選択を出さない
+        btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+        // 軽く押す：リアクションしていなければ ❤️、していれば取り消す（長押しのあとの click は何もしない）
+        btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (longPressed) { longPressed = false; return; }
+            closePicker();
+            if (!canReact()) return;
+            setReaction(state.mine ? null : 'heart');
+        });
+
+        // PC：マウスを乗せると選ぶ窓を出し、離れると閉じる
+        anchor.addEventListener('pointerenter', function (e) {
+            if (e.pointerType !== 'mouse') return;
+            clearTimeout(leaveTimer);
+            if (!me.linked || state.own) return;
+            clearTimeout(hoverTimer);
+            hoverTimer = setTimeout(openPicker, REACT_HOVER_MS);
+        });
+        anchor.addEventListener('pointerleave', function (e) {
+            if (e.pointerType !== 'mouse') return;
+            clearTimers();
+            leaveTimer = setTimeout(closePicker, 300);
+        });
+
+        // 選ぶ窓の絵文字：同じものをもう一度選ぶと取り消し
+        picker.querySelectorAll('[data-kind]').forEach(function (b) {
             b.addEventListener('click', function (e) {
                 e.stopPropagation();
-                if (!me.linked) { openLinkDialog('リアクションするには、ゲームとの連携が必要です'); return; }
-                if (state.own) { toast('自分がオーナーの場所には押せません'); return; }
                 var k = this.getAttribute('data-kind');
-                var on = state.mine.indexOf(k) < 0;
-                // 先に見た目を変える（届かなかったら戻す）
-                var before = { counts: Object.assign({}, state.counts), mine: state.mine.slice(), own: state.own };
-                state.counts[k] = Math.max(0, (state.counts[k] || 0) + (on ? 1 : -1));
-                state.mine = on ? state.mine.concat([k]) : state.mine.filter(function (x) { return x !== k; });
-                render();
-                if (on) {
-                    b.classList.remove('pop');
-                    void b.offsetWidth;   // アニメーションをもう一度
-                    b.classList.add('pop');
-                }
-                api('POST', '/places/' + place.id + '/reactions', { kind: k, on: on }).then(function (r) {
-                    if (!document.body.contains(box)) return;
-                    state = r;
-                    render();
-                }, function (err) {
-                    state = before;
-                    render();
-                    showError(err);
-                });
+                closePicker();
+                if (!canReact()) return;
+                setReaction(state.mine === k ? null : k);
             });
         });
-        load();
+
+        render();
+        api('GET', '/places/' + place.id + '/reactions').then(function (r) {
+            if (!document.body.contains(box)) return;
+            state = r;
+            render();
+        }, function () { /* 数がわからなくても、ボタンは出しておく */ });
     }
 
     function claimPlace(place) {

@@ -2280,9 +2280,6 @@
 
         var content = '';
 
-        // リアクションなど、内容のいちばん上（webmap.js）
-        if (window.inesabaDetailTop) content += window.inesabaDetailTop(item) || '';
-
         // 説明（お店は PR 文と店舗説明。それ以外はマーカーの説明を、HTML ではなく文字として出す）
         var descHtml = '';
         if (place) {
@@ -2295,6 +2292,9 @@
             if (plain) descHtml = '<div>' + escapeHtml(plain).replace(/\n/g, '<br>') + '</div>';
         }
         if (descHtml) content += '<div class="detail-desc">' + descHtml + '</div>';
+
+        // リアクション（説明の下。webmap.js）
+        if (window.inesabaDetailReactions) content += window.inesabaDetailReactions(item) || '';
 
         // アイコン付きの項目
         var rows = '';
