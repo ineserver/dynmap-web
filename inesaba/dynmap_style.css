@@ -1854,7 +1854,7 @@ body.detail-active #close-search {
         bottom: 0;
         width: 380px;               /* 検索窓（左 10px ＋ 幅 360px）の右にも 10px */
         max-height: none;
-        border-radius: 0;
+        border-radius: 0 16px 16px 0;   /* 左は画面の端にくっつけ、右（地図の側）だけ角丸 */
         box-shadow: 0 0 16px rgba(0, 0, 0, 0.2);
     }
 
