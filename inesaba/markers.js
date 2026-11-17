@@ -341,7 +341,7 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24">' +
 			'<circle cx="12" cy="12" r="11.5" fill="#FFFFFF"/>' +
 			'<circle cx="12" cy="12" r="9.5" fill="' + color + '"/>' +
-			'<g transform="translate(6 6) scale(0.5)" fill="none" stroke="#FFFFFF" style="color:#fff" stroke-width="2.8"' +
+			'<g transform="translate(4.2 4.2) scale(0.65)" fill="none" stroke="#FFFFFF" style="color:#fff" stroke-width="2.6"' +
 			' stroke-linecap="round" stroke-linejoin="round">' + glyph + '</g></svg>';
 		return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
 	}

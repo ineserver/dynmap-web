@@ -99,13 +99,17 @@
         bed: '<path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.8"/>',
         hospital: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
         parking: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3"/>',
-        bookmark: '<path d="M7 3.5h10v17l-5-3.5-5 3.5z"/>'
+        bookmark: '<path d="M7 3.5h10v17l-5-3.5-5 3.5z"/>',
+        // 塗った旗（保存した場所の丸いアイコン。Google マップと同じ形）
+        flagFill: '<path d="M7 21V3.5"/><path d="M7 4h11v8.5H7z" fill="currentColor"/>',
+        // 分銅（銀行の地図記号 ⛻）：上下はまっすぐ、左右は内側にへこんだ形
+        fundo: '<path d="M5 5h14a10 10 0 0 0 0 14H5a10 10 0 0 0 0-14z"/>'
     };
 
     // ■ カテゴリのチップ（検索窓の横・下のボタン）
     //   Web マップの場所（webmap.js が API から読み、wm_<key> のセットにする）と、今までの Dynmap のマーカーセット。
     //   subs は場所を登録するときに選ぶ小カテゴリ（API の webmap.js の CATEGORIES と同じキーにすること）
-    //   名前は 1 単語。色は Google マップに合わせる（飲食 オレンジ・小売 青・サービス 青紫・娯楽 青緑・公園 緑・公共 グレー）。
+    //   名前は 1 単語。色は Google マップに合わせる（飲食 オレンジ・小売 青・サービス 青紫・観光 青緑・公園 緑・公共 グレー）。
     //   交通は黒（今までの駅と同じ）、住宅は茶色（ほかと重ならない色）
     //   ownerRule … 「土地の持ち主＝オーナー」の決まりを使う。adminOnly … 運営だけが追加・変更できる
     //   webmap.js が「保存済み」を先頭に足す（そのときは sets の代わりに match / items で決める）
@@ -123,7 +127,7 @@
             ]
         },
         {
-            key: 'leisure', label: '娯楽', sets: ['wm_leisure'], color: '#129eaf', glyph: 'camera', ownerRule: true,
+            key: 'leisure', label: '観光', sets: ['wm_leisure'], color: '#129eaf', glyph: 'camera', ownerRule: true,
             subs: [
                 { key: 'architecture', label: '建築', glyph: 'blocks' }, { key: 'scenery', label: '景勝地', glyph: 'photo' },
                 { key: 'museum', label: '美術館・博物館', glyph: 'museum' }, { key: 'entertainment', label: '娯楽', glyph: 'dot' }
@@ -155,7 +159,7 @@
         {
             key: 'service', label: 'サービス', sets: ['wm_service'], color: '#6a5acd', glyph: 'bell', ownerRule: true,
             subs: [
-                { key: 'bank', label: '銀行', glyph: 'bank' }, { key: 'post', label: '郵便局', glyph: 'mail' },
+                { key: 'bank', label: '銀行', glyph: 'fundo' }, { key: 'post', label: '郵便局', glyph: 'mail' },
                 { key: 'hotel', label: '宿泊', glyph: 'bed' }, { key: 'hospital', label: '病院', glyph: 'hospital' },
                 { key: 'parking', label: '駐車場', glyph: 'parking' }
             ]

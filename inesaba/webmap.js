@@ -362,10 +362,10 @@
         // 保存したピン（地図に置いたピンを保存したもの）
         var pins = (me.saves || []).filter(function (s) { return s.ref.indexOf('pin:') === 0; });
         if (me.linked && pins.length) {
-            sets.wm_pins = { label: '保存したピン', color: SAVED_COLOR, glyph: 'flag', priority: 3, minzoom: -1, markers: {} };
+            sets.wm_pins = { label: '保存したピン', color: SAVED_COLOR, glyph: 'flagFill', priority: 3, minzoom: -1, markers: {} };
             pins.forEach(function (s) {
                 sets.wm_pins.markers['s' + s.id] = {
-                    label: esc(s.name), x: s.x, y: s.y == null ? 64 : s.y, z: s.z, world: s.world, icon: 'g:flag', desc: '',
+                    label: esc(s.name), x: s.x, y: s.y == null ? 64 : s.y, z: s.z, world: s.world, icon: 'g:flagFill', desc: '',
                     save: s, searchText: '保存 ピン'
                 };
             });
@@ -455,7 +455,7 @@
     var SAVED_COLOR = '#188038';
     window.inesabaCircleStyle = function (set, marker) {
         if (set.id === 'wm_home') return { color: HOME_COLOR, glyph: 'house' };
-        if (set.id === 'wm_pins' || isMarkerSaved(set.id, marker)) return { color: SAVED_COLOR, glyph: 'flag' };
+        if (set.id === 'wm_pins' || isMarkerSaved(set.id, marker)) return { color: SAVED_COLOR, glyph: 'flagFill' };
         return null;
     };
 
