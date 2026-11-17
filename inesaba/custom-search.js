@@ -1514,7 +1514,7 @@
                 `;
 
                 div.onclick = function () {
-                    showDetailPanel(item);
+                    showDetailPanel(item, { fromSearch: true });   // 検索から開いたときだけ、検索窓に名前を出す
                     navigateToMarker(item);
                 };
                 fragment.appendChild(div);
@@ -1953,7 +1953,9 @@
         input.focus();
     }
 
-    // ---- 検索窓に、開いた場所の名前を出す（Google マップと同じ。候補を押したときも、地図で押したときも）----
+    // ---- 検索窓に、開いた場所の名前を出す ----
+    // 検索窓は検索のときだけ変わる。出すのは、検索の候補・一覧から場所を開いたときだけ
+    // （地図のピンを直接押したときや、付近のスポットから移ったときは、検索窓はそのまま）。
     // 開く前に入っていた検索の文字は覚えておき、× 以外で詳細を閉じたとき（Esc など）は元に戻して一覧に戻れるようにする
     var placeNameInSearch = null;       // 検索窓に出した場所の名前（出していなければ null）
     var searchQueryBeforeDetail = '';   // 詳細を開く前に検索窓に入っていた文字
@@ -1986,7 +1988,8 @@
     }
 
     // ---- 詳細パネルを開く ----
-    function showDetailPanel(item) {
+    // opts.fromSearch … 検索の候補・一覧から開いたとき true（検索窓に場所の名前を出す）
+    function showDetailPanel(item, opts) {
         // 市町村・字のエリアは詳細を出さない
         var key = itemSetKey(item);
         if (key === 'cities' || key === 'aza') return;
@@ -1994,7 +1997,7 @@
         if (!panel) return;
 
         selectedMarker = item;
-        showPlaceNameInSearch(item);
+        if (opts && opts.fromSearch) showPlaceNameInSearch(item);
         var target = item.obj;
         var point = objectPoint(target, item.type);
         var adInfo = (key === 'ads' || key === 'commercial') && target.desc && window.parseAdDescription
