@@ -1190,16 +1190,11 @@
         { key: 'heart', emoji: '❤️', label: '好き' },
         { key: 'good', emoji: '👍', label: 'いいね' },
         { key: 'thanks', emoji: '🙏', label: 'ありがとう' },
-        { key: 'yummy', emoji: '😋', label: 'おいしい', food: true }   // 食べ物の場所だけ
+        { key: 'yummy', emoji: '😋', label: 'おいしい' }
     ];
     var REACT_LONG_PRESS_MS = 450;   // 長押しとみなす長さ
     var REACT_HOVER_MS = 500;        // マウスを乗せてから選ぶ窓を出すまで
     var HEART_ICON = '<path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.9 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.3 0 5.6 3.1 4.4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/>';
-
-    function reactionKinds(place) {
-        var food = place.category === 'food' || (place.category === 'shopping' && place.sub === 'grocery');
-        return REACTIONS.filter(function (r) { return !r.food || food; });
-    }
 
     function reactionOf(key) {
         for (var i = 0; i < REACTIONS.length; i++) if (REACTIONS[i].key === key) return REACTIONS[i];
@@ -1210,7 +1205,7 @@
         return '<div class="wm-reactions" data-place="' + place.id + '">' +
             '<div class="wm-react-anchor">' +
             '<button type="button" class="wm-react-btn" aria-label="リアクション（長押しでほかの種類）" aria-haspopup="menu"></button>' +
-            '<div class="wm-react-picker" role="menu" hidden>' + reactionKinds(place).map(function (r) {
+            '<div class="wm-react-picker" role="menu" hidden>' + REACTIONS.map(function (r) {
                 return '<button type="button" role="menuitem" data-kind="' + r.key + '" title="' + r.label + '" aria-label="' + r.label + '">' + r.emoji + '</button>';
             }).join('') + '</div></div>' +
             '<div class="wm-react-summary"></div></div>';
