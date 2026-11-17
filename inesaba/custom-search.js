@@ -81,7 +81,8 @@
         mountain: '<path d="M3 19l6.5-11 4 6.5 2.5-3.5L21 19z"/>',
         museum: '<path d="M3 9.5L12 4l9 5.5"/><path d="M5 10v10M19 10v10M3.5 20.5h17"/><path d="M8.5 17v-5l3.5 3.5 3.5-3.5v5"/>',
         photo: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 16l5-5 4 4 2.5-2.5 5 5"/><circle cx="15.5" cy="9.5" r="1.5"/>',
-        blocks: '<rect x="8.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/>',
+        // 建築：塗った小さな四角 3 つを「品」の形に（上に 1 つ、下に 2 つ）
+        blocks: '<g fill="currentColor" stroke="none"><rect x="9" y="5.25" width="6" height="6" rx="1.2"/><rect x="5.25" y="12.75" width="6" height="6" rx="1.2"/><rect x="12.75" y="12.75" width="6" height="6" rx="1.2"/></g>',
         dot: '<circle cx="12" cy="12" r="4" fill="currentColor"/>',
         star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
         facility: '<path d="M3 9.5L12 4l9 5.5"/><path d="M5.5 10v8M10 10v8M14 10v8M18.5 10v8"/><path d="M3 20.5h18"/>',
