@@ -3877,6 +3877,73 @@ body.inesaba-category-filtering .dynmap .mapMarker.has-pin[data-set="residential
     color: #8a5300;
 }
 
+/* 場所へのリアクション（詳細のいちばん上） */
+.wm-reactions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 16px 0;
+}
+
+.wm-react {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 34px;
+    padding: 0 13px;
+    border: 1px solid #dadce0;
+    border-radius: 17px;
+    background: #fff;
+    color: #3c4043;
+    font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.wm-react:hover {
+    background: #f1f3f4;
+}
+
+.wm-react.mine {
+    border-color: #188038;
+    background: #e8f3ed;
+    color: #0d652d;
+}
+
+.wm-reactions.own .wm-react {
+    cursor: default;
+}
+
+.wm-reactions.own .wm-react:hover {
+    background: #fff;
+}
+
+.wm-react-emoji {
+    font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+    font-size: 17px;
+    line-height: 1;
+}
+
+.wm-react-count {
+    font-size: 13px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.wm-react-count:empty {
+    display: none;
+}
+
+.wm-react.pop .wm-react-emoji {
+    animation: wm-react-pop 0.35s ease-out;
+}
+
+@keyframes wm-react-pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.35); }
+    100% { transform: scale(1); }
+}
+
 /* 場所の画像の窓 */
 .wm-image-preview {
     display: flex;

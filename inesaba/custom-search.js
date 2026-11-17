@@ -2280,6 +2280,9 @@
 
         var content = '';
 
+        // リアクションなど、内容のいちばん上（webmap.js）
+        if (window.inesabaDetailTop) content += window.inesabaDetailTop(item) || '';
+
         // 説明（お店は PR 文と店舗説明。それ以外はマーカーの説明を、HTML ではなく文字として出す）
         var descHtml = '';
         if (place) {

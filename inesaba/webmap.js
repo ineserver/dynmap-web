@@ -1109,6 +1109,12 @@
                 esc(S.travelTimeText(dist) + '（直線距離）'));
         };
 
+        // リアクションのボタン（数はあとから届く）
+        window.inesabaDetailTop = function (item) {
+            var o = item.obj || {};
+            return o.place ? reactionsHtml(o.place) : '';
+        };
+
         // 場所の情報（修正の提案・オーナーとして登録など）
         window.inesabaDetailSection = function (item) {
             var o = item.obj || {};
@@ -1151,6 +1157,8 @@
                     else if (what === 'add-here') addPlaceAt({ x: point.x, z: point.z });
                 });
             });
+            var reactBox = panel.querySelector('.wm-reactions');
+            if (reactBox && o.place) bindReactions(reactBox, o.place);
             // オーナーとして登録・非公開にする（連携している人の土地のときだけ。あとから届く）
             var box = panel.querySelector('.wm-access');
             if (box && o.place && me.linked) {
@@ -1172,6 +1180,80 @@
                 }, function () { /* 何も出さない */ });
             }
         };
+    }
+
+    // ---- リアクション ----
+    // 荒らしや批判で人がいなくならないように、前向きな決まったものだけ（低い評価や、自由に書ける文はない）。
+    // 数は 1 以上のときだけ出す。誰が押したかは出さない。自分がオーナーの場所には押せない
+    var REACTIONS = [
+        { key: 'heart', emoji: '❤️', label: '好き' },
+        { key: 'good', emoji: '👍', label: 'いいね' },
+        { key: 'thanks', emoji: '🙏', label: 'ありがとう' },
+        { key: 'yummy', emoji: '😋', label: 'おいしい', food: true }   // 食べ物の場所だけ
+    ];
+
+    function reactionKinds(place) {
+        var food = place.category === 'food' || (place.category === 'shopping' && place.sub === 'grocery');
+        return REACTIONS.filter(function (r) { return !r.food || food; });
+    }
+
+    function reactionsHtml(place) {
+        return '<div class="wm-reactions" data-place="' + place.id + '">' + reactionKinds(place).map(function (r) {
+            return '<button type="button" class="wm-react" data-kind="' + r.key + '" title="' + r.label + '" aria-label="' + r.label + '" aria-pressed="false">' +
+                '<span class="wm-react-emoji">' + r.emoji + '</span><span class="wm-react-count"></span></button>';
+        }).join('') + '</div>';
+    }
+
+    function bindReactions(box, place) {
+        var state = { counts: {}, mine: [], own: false };
+        function render() {
+            box.classList.toggle('own', state.own);
+            box.querySelectorAll('.wm-react').forEach(function (b) {
+                var k = b.getAttribute('data-kind');
+                var n = state.counts[k] || 0;
+                var mine = state.mine.indexOf(k) >= 0;
+                b.querySelector('.wm-react-count').textContent = n > 0 ? S.formatNumber(n) : '';
+                b.classList.toggle('mine', mine);
+                b.setAttribute('aria-pressed', mine ? 'true' : 'false');
+                if (state.own) b.title = '自分がオーナーの場所には押せません';
+            });
+        }
+        function load() {
+            api('GET', '/places/' + place.id + '/reactions').then(function (r) {
+                if (!document.body.contains(box)) return;
+                state = r;
+                render();
+            }, function () { /* 数がわからなくても、ボタンは出しておく */ });
+        }
+        box.querySelectorAll('.wm-react').forEach(function (b) {
+            b.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (!me.linked) { openLinkDialog('リアクションするには、ゲームとの連携が必要です'); return; }
+                if (state.own) { toast('自分がオーナーの場所には押せません'); return; }
+                var k = this.getAttribute('data-kind');
+                var on = state.mine.indexOf(k) < 0;
+                // 先に見た目を変える（届かなかったら戻す）
+                var before = { counts: Object.assign({}, state.counts), mine: state.mine.slice(), own: state.own };
+                state.counts[k] = Math.max(0, (state.counts[k] || 0) + (on ? 1 : -1));
+                state.mine = on ? state.mine.concat([k]) : state.mine.filter(function (x) { return x !== k; });
+                render();
+                if (on) {
+                    b.classList.remove('pop');
+                    void b.offsetWidth;   // アニメーションをもう一度
+                    b.classList.add('pop');
+                }
+                api('POST', '/places/' + place.id + '/reactions', { kind: k, on: on }).then(function (r) {
+                    if (!document.body.contains(box)) return;
+                    state = r;
+                    render();
+                }, function (err) {
+                    state = before;
+                    render();
+                    showError(err);
+                });
+            });
+        });
+        load();
     }
 
     function claimPlace(place) {
