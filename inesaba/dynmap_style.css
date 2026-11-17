@@ -4784,14 +4784,16 @@ body.wm-player-pins .dynmap .playerMarker {
     display: block;
 }
 
-/* 輪があるときのアカウントのボタン：白い丸の土台はなくして、輪だけにする */
-.wm-account.ringed {
+/* 連携しているときのアカウントのボタン：白い丸の土台はなくして、顔（Lv2 からは輪も）だけにする。
+   連携していないとき（人の形のアイコン）は、見えるように白い丸のまま */
+.wm-account.linked {
     background: transparent !important;
     box-shadow: none !important;
     overflow: visible;
 }
 
-.wm-account.ringed .wm-ring {
+.wm-account.linked .wm-ring,
+.wm-account.linked > .wm-avatar {
     filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
 }
 
