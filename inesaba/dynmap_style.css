@@ -3833,50 +3833,6 @@ body.inesaba-category-filtering .dynmap .mapMarker.has-pin[data-set="residential
     color: #8a5300;
 }
 
-/* 敷地にするかのチェック */
-.wm-site {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    margin-top: 8px;
-    font-size: 13px;
-    color: #202124;
-    cursor: pointer;
-}
-
-.wm-site-box[hidden],
-.wm-site-select[hidden] {
-    display: none;
-}
-
-.wm-site-select {
-    display: block;
-    width: calc(100% - 24px);
-    margin: 6px 0 0 24px;
-    padding: 6px 8px;
-    border: 1px solid #dadce0;
-    border-radius: 8px;
-    background: #fff;
-    font: inherit;
-    font-size: 13px;
-    color: #202124;
-}
-
-.wm-site input {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    margin: 2px 0 0;
-    accent-color: #188038;
-}
-
-.wm-site small {
-    display: block;
-    margin-top: 2px;
-    font-size: 12px;
-    color: #5f6368;
-}
-
 /* ---- 地図で選び直す（真ん中のピンに合わせる）---- */
 body.wm-picking #custom-sidebar,
 body.wm-picking #category-chips,

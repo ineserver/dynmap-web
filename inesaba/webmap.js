@@ -1243,9 +1243,7 @@
                 '<div class="wm-field"><span class="wm-label">場所</span>' +
                 '<div class="wm-loc-row"><span class="wm-loc-text"></span>' +
                 '<button type="button" class="wm-btn small" data-x="pick">' + svg(ICON.crosshair) + '地図で選び直す</button></div>' +
-                '<div class="wm-land"></div>' +
-                '<div class="wm-site-box" hidden><label class="wm-site"><input type="checkbox"><span class="wm-site-text"></span></label>' +
-                '<select class="wm-site-select" aria-label="敷地にする区画"></select></div></div>' +
+                '<div class="wm-land"></div></div>' +
                 '<p class="wm-note wm-flow"></p>' +
                 '<p class="wm-error" hidden></p>' +
                 '<div class="wm-actions"><button type="button" class="wm-btn" data-x="cancel">やめる</button>' +
@@ -1295,36 +1293,6 @@
                 renderCats();
 
                 var land = null;
-                // 敷地（土地の区画を、この場所の敷地にするか）。候補はピンの場所を含む区画（小さい順）
-                //   追加：はじめからオン（いちばん小さい区画）。修正：もうひも付いているときだけオン（勝手にはひも付けない）
-                var siteBox = body.querySelector('.wm-site-box');
-                var siteInput = siteBox.querySelector('input');
-                var siteSelect = siteBox.querySelector('select');
-                var siteTouched = false;
-                siteInput.addEventListener('change', function () { siteTouched = true; renderSiteSelect(); });
-                siteSelect.addEventListener('change', function () { siteTouched = true; });
-                function siteList() { return land && land.sites ? land.sites : []; }
-                function renderSiteSelect() {
-                    siteSelect.hidden = !siteInput.checked || siteList().length < 2;
-                }
-                function renderSite() {
-                    var list = siteList();
-                    if (!list.length) { siteBox.hidden = true; siteInput.checked = false; return; }
-                    siteBox.hidden = false;
-                    var one = list.length === 1;
-                    siteBox.querySelector('.wm-site-text').innerHTML =
-                        (one ? 'この区画（' + esc(list[0].id) + ' · ' + list[0].size[0] + '×' + list[0].size[1] + '）を敷地にする' : '敷地（土地の区画）を設定する') +
-                        '<small>詳細の絵が敷地全体と建物の高さに合わせて描かれ、敷地の線が引かれます</small>';
-                    siteSelect.innerHTML = list.map(function (c) {
-                        return '<option value="' + esc(c.id) + '">' + esc(c.id) + '（' + c.size[0] + '×' + c.size[1] + '）</option>';
-                    }).join('');
-                    if (!siteTouched) {
-                        var linked = edit && p.site ? list.filter(function (c) { return c.id === p.site.region; })[0] : null;
-                        siteInput.checked = edit ? !!linked : true;
-                        siteSelect.value = linked ? linked.id : list[0].id;
-                    }
-                    renderSiteSelect();
-                }
                 function renderLoc() {
                     body.querySelector('.wm-loc-text').textContent = 'X ' + Math.round(state.x) + ' · Z ' + Math.round(state.z) +
                         (state.world !== d.world.name ? '（' + state.world + '）' : '');
@@ -1335,7 +1303,6 @@
                     api('GET', '/land?world=' + encodeURIComponent(state.world) + '&x=' + state.x + '&z=' + state.z).then(function (l) {
                         land = l;
                         renderLand();
-                        renderSite();
                         renderFlow();
                     }, function () { /* 土地がわからなくても申請はできる */ });
                 }
@@ -1343,7 +1310,7 @@
                 function renderLand() {
                     var box = body.querySelector('.wm-land');
                     var c = S.getCategory(state.category);
-                    if (!land || !land.region) { box.innerHTML = ''; box.className = 'wm-land'; renderSite(); return; }
+                    if (!land || !land.region) { box.innerHTML = ''; box.className = 'wm-land'; return; }
                     var owners = land.owners.length ? land.owners.map(esc).join('、') : 'なし';
                     if (land.mine) {
                         box.className = 'wm-land mine';
@@ -1384,7 +1351,6 @@
                             state.z = Math.round(loc.z * 10) / 10;
                             state.world = d.world.name;
                             state.y = null;
-                            siteTouched = false;
                             renderLoc();
                             loadLand();
                         }
@@ -1401,7 +1367,6 @@
                         description: descInput.value,
                         world: state.world, x: state.x, y: state.y, z: state.z
                     };
-                    if (land) data.site = siteInput.checked && siteList().length ? siteSelect.value : null;
                     if (!data.name) return showFormError('名前を入れてください');
                     if (!data.category || !data.sub) return showFormError('カテゴリを選んでください');
                     var submit = form.querySelector('[type="submit"]');
@@ -1574,7 +1539,7 @@
     // ============================================================
     //  管理画面（運営だけ）
     // ============================================================
-    var FIELD_TEXT = { name: '名前', category: 'カテゴリ', sub: '小カテゴリ', description: '説明', world: 'ワールド', x: 'X', y: 'Y', z: 'Z', site: '敷地' };
+    var FIELD_TEXT = { name: '名前', category: 'カテゴリ', sub: '小カテゴリ', description: '説明', world: 'ワールド', x: 'X', y: 'Y', z: 'Z' };
 
     function categoryText(cat, sub) {
         var c = S.getCategory(cat), s = S.getSubcategory(cat, sub);
@@ -1603,8 +1568,7 @@
             html += '<table class="wm-diff"><tr><th>名前</th><td>' + esc(a.name) + '</td></tr>' +
                 '<tr><th>カテゴリ</th><td>' + esc(categoryText(a.category, a.sub)) + '</td></tr>' +
                 '<tr><th>説明</th><td>' + (a.description ? esc(a.description).replace(/\n/g, '<br>') : '<span class="wm-muted">なし</span>') + '</td></tr>' +
-                '<tr><th>場所</th><td>' + esc(a.world) + ' · X ' + Math.round(a.x) + ' · Z ' + Math.round(a.z) + '</td></tr>' +
-                '<tr><th>敷地</th><td>' + (a.site ? esc(a.site) : '<span class="wm-muted">なし</span>') + '</td></tr></table>';
+                '<tr><th>場所</th><td>' + esc(a.world) + ' · X ' + Math.round(a.x) + ' · Z ' + Math.round(a.z) + '</td></tr></table>';
         } else if (pr.kind === 'edit') {
             var before = pr.before || {};
             var keys = Object.keys(pr.data);
@@ -1620,7 +1584,6 @@
                     }
                     var b = before[k], n = pr.data[k];
                     if (k === 'x' || k === 'z' || k === 'y') { b = b == null ? '' : Math.round(b); n = n == null ? '' : Math.round(n); }
-                    if (k === 'site') { b = b || 'なし'; n = n || 'なし'; }
                     return '<tr><th>' + (FIELD_TEXT[k] || esc(k)) + '</th><td>' + esc(b == null ? '' : b).replace(/\n/g, '<br>') + '</td><td class="new">' +
                         esc(n == null ? '' : n).replace(/\n/g, '<br>') + '</td></tr>';
                 }).join('') + '</table>';

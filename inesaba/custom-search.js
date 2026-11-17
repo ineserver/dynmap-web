@@ -1826,21 +1826,6 @@
         return null;
     }
 
-    // 場所の敷地（土地の区画）を、絵に重ねる形にする。線は地面（ピンの高さ）に引き、
-    // 建物が高いときは、てっぺんの高さの輪も「収める」ときだけ使う（線は引かない）
-    function siteShapeOf(place, groundY) {
-        var site = place && place.site;
-        if (!site || !site.points || site.points.length < 3) return null;
-        // 多角形の区画の角はブロックの中心、直方体の区画はブロックの端（API が max+1 にしてある）
-        var off = site.type === 'poly2d' ? 0.5 : 0;
-        function ringAt(y) {
-            return site.points.map(function (p) { return { x: p[0] + off, y: y, z: p[1] + off }; });
-        }
-        var shape = { closed: true, rings: [ringAt(groundY)] };
-        if (typeof place.topY === 'number' && place.topY > groundY + 4) shape.fitRings = [ringAt(groundY), ringAt(place.topY)];
-        return shape;
-    }
-
     // 領域の全体が w×h の絵に入る近さと、真ん中を決める。
     // 小さい領域は、点と同じいちばん引いた近さ（HERO_ZOOM_DEFAULT）のまま。大きい領域だけさらに引く
     function fitHeroToShape(w, h) {
@@ -1850,23 +1835,6 @@
         heroState.base = fit.center;
     }
 
-    // 高い建物の地面からてっぺんまでが、見えている高さ h に入る近さにする（入るときは今の近さのまま）
-    function fitHeroToHeight(w, h) {
-        var t = heroState.tall;
-        var layer = heroState.layer;
-        var crs = window.dynmap.map.options.crs;
-        var proj = layer.getProjection();
-        var loc = heroState.location;
-        var a = crs.latLngToPoint(proj.fromLocationToLatLng({ x: loc.x, y: t.bottom, z: loc.z }), HERO_ZOOM_DEFAULT);
-        var b = crs.latLngToPoint(proj.fromLocationToLatLng({ x: loc.x, y: t.top, z: loc.z }), HERO_ZOOM_DEFAULT);
-        var need = Math.abs(a.y - b.y) + HERO_FIT_PAD * 2;   // 上下に少しすき間
-        var zoom = HERO_ZOOM_DEFAULT;
-        if (need > h) zoom = HERO_ZOOM_DEFAULT - Math.log(need / h) / Math.LN2;
-        zoom = Math.max(layer.options.minZoom || 0, zoom);
-        heroState.zoom = zoom;
-        heroState.fitZoom = zoom;
-    }
-
     // 領域の全体が w×h（まわりに pad px あける）に入る近さ zoom と、真ん中の地図の緯度経度 center
     function shapeFit(w, h, pad) {
         var layer = heroState.layer;
@@ -1874,7 +1842,7 @@
         var proj = layer.getProjection();
         var REF = 10;   // 計算に使うズーム（どれでも同じ結果になる）
         var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        (heroState.shape.fitRings || heroState.shape.rings).forEach(function (ring) {
+        heroState.shape.rings.forEach(function (ring) {
             ring.forEach(function (p) {
                 var pt = crs.latLngToPoint(proj.fromLocationToLatLng(p), REF);
                 if (pt.x < minX) minX = pt.x;
@@ -1934,7 +1902,6 @@
             var inset = heroTopInset(hero);
             // ホイールで近さを変えるまでは、絵の大きさ（検索窓の下の見えている部分）に合わせて収め直す
             if (heroState.shape && heroState.autoZoom) fitHeroToShape(w, h - inset);
-            else if (heroState.tall && heroState.autoZoom) fitHeroToHeight(w, h - inset);
             var crs = window.dynmap.map.options.crs;
             var o = heroState.layer.options;
             var zoom = Math.max(o.minZoom || 0, Math.min(o.maxZoom, heroState.zoom));
@@ -2366,19 +2333,15 @@
         var heroLayer = point ? heroLayerFor(item) : null;
         heroState = null;
         if (heroLayer) {
-            var shape = heroShapeOf(item) || siteShapeOf(place, point.y);
-            // 高い建物（てっぺんが地面より 4 ブロック以上高い）は、高さの真ん中を絵の真ん中にする
-            var tall = !shape && place && typeof place.topY === 'number' && place.topY > point.y + 4
-                ? { bottom: point.y, top: place.topY } : null;
+            var shape = heroShapeOf(item);
             heroState = {
                 layer: heroLayer,
-                location: { x: point.x, y: tall ? (tall.bottom + tall.top) / 2 : point.y, z: point.z },
+                location: { x: point.x, y: point.y, z: point.z },
                 zoom: HERO_ZOOM_DEFAULT,
                 shape: shape,
-                tall: tall,
                 base: null,
                 fitZoom: null,
-                autoZoom: !!shape || !!tall
+                autoZoom: !!shape
             };
         }
 
