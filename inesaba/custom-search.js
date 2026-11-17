@@ -2377,6 +2377,9 @@
         setSheetState('mid');   // スマホは中の高さ（絵まで見える）から
         panel.scrollTop = 0;
         document.body.classList.add('detail-active');
+        // パネルを広げた形（webmap.js の wm-panel-open）を先に決めてから絵を描く。
+        // 決まる前に描くと、検索窓が絵に重なる分を計算に入れられず、場所が上に寄る
+        if (window.inesabaSyncPanelLayout) window.inesabaSyncPanelLayout();
         renderDetailHero();
         updateSheetPeek();
         updateOverviewCard();

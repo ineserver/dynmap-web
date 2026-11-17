@@ -359,6 +359,8 @@
             if (results) new MutationObserver(updateRail).observe(results, { attributes: true, attributeFilter: ['class'] });
         }
         updateRail();
+        // 詳細を開いたとき、絵を描く前にパネルの形（広げた白い箱）をすぐ決められるように（custom-search.js が呼ぶ）
+        window.inesabaSyncPanelLayout = updateRail;
     }
 
     function panelOpen() {
