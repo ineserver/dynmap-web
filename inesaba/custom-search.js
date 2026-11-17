@@ -514,16 +514,18 @@
             }
         });
 
-        document.getElementById('close-search').addEventListener('click', function () {
-            var searchInput = document.getElementById('search-input');
+        // 検索窓の ✕ と、詳細の ✕（スマホで名前の右）は、どちらも検索窓を空にして詳細も閉じる
+        function clearSearchAndCloseDetail() {
             searchInput.value = '';
             searchInput.placeholder = 'ここで検索...';
             setActiveCategory(null);
             document.getElementById('search-results').classList.remove('active');
             searchOptions.style.display = 'none';
-            this.classList.remove('visible');  // ✕ボタンを非表示
+            closeSearchBtn.classList.remove('visible');  // ✕ボタンを非表示
             closeDetailPanel();
-        });
+        }
+
+        closeSearchBtn.addEventListener('click', clearSearchAndCloseDetail);
 
         renderCategoryChips();
         $(window.dynmap).bind('markersupdated', function () {
@@ -547,7 +549,7 @@
             btn.addEventListener('click', function (e) {
                 e.stopPropagation();
                 if (tool === 'close') {
-                    closeDetailPanel();
+                    clearSearchAndCloseDetail();
                 } else if (selectedMarker) {
                     var url = generatePlaceUrl(selectedMarker);
                     if (url) window.copyTextToClipboard(url);
