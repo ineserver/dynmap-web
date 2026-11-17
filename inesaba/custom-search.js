@@ -1615,9 +1615,9 @@
                 if (item.type === 'marker') {
                     // マーカーの場合はSVGアイコンを使用
                     var setId = item.setId || 'default';
-                    var iconSize = (setId === 'ads') ? 36 : 20; // adsは大きめに
+                    var iconSize = 32;   // カテゴリの色の丸を、そのまま大きめに出す（Google マップの一覧と同じ）
                     if (window.createMarkerSVGIcon) {
-                        var iconUrl = window.createMarkerSVGIcon(setId, 20, item.obj && item.obj.icon);
+                        var iconUrl = window.createMarkerSVGIcon(setId, 32, item.obj && item.obj.icon);
                         iconHtml = '<img src="' + iconUrl + '" style="width: ' + iconSize + 'px; height: ' + iconSize + 'px;">';
                     } else {
                         iconHtml = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#E74C3C"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>';
@@ -1635,12 +1635,7 @@
                     }
                 }
 
-                var distanceText = '';
-                if (item.distance !== undefined) {
-                    distanceText = '<div class="r-distance">' +
-                        '<svg width="12" height="12" viewBox="0 0 24 24" fill="#70757a" style="vertical-align: middle; margin-right: 4px;"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>' +
-                        fromText + '約 ' + formatNumber(item.distance) + ' ブロック</div>';
-                }
+                var distanceText = item.distance !== undefined ? fromText + '約 ' + formatNumber(item.distance) + ' ブロック' : '';
 
                 var displayDesc = item.subText || '';
                 var isAd = item.setKey === 'ads' || item.setId === 'ads';
@@ -1656,12 +1651,15 @@
                 // Web マップの場所は、カテゴリより細かい小カテゴリ（「駅」「カフェ」など）を出す
                 var placeSub = item.obj && item.obj.place ? getSubcategory(item.obj.place.category, item.obj.place.sub) : null;
                 var setNameShown = placeSub ? placeSub.label : item.setName;
+                // 1 行目：名前。2 行目：小カテゴリ · 距離（灰色の文字）。3 行目：説明（広告の PR 文など。あるときだけ）
+                var metaHtml = [labelHtml(setNameShown), escapeHtml(distanceText)].filter(Boolean).join(' · ');
+                div.className += item.type === 'marker' ? ' is-marker' : '';
                 div.innerHTML = `
                     <div class="r-icon">${iconHtml}</div>
                     <div class="r-info">
-                        <div class="r-title">${labelHtml(item.label)}<span class="r-setname">${labelHtml(setNameShown)}</span></div>
-                        <div class="r-desc">${escapeHtml(displayDesc)}</div>
-                        ${distanceText}
+                        <div class="r-title">${labelHtml(item.label)}</div>
+                        <div class="r-meta">${metaHtml}</div>
+                        ${displayDesc ? '<div class="r-desc">' + escapeHtml(displayDesc) + '</div>' : ''}
                     </div>
                 `;
 

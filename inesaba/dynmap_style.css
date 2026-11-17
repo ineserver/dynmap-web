@@ -4999,3 +4999,46 @@ body.wm-player-pins .dynmap .playerMarker {
 .leaflet-container img.leaflet-tile {
     mix-blend-mode: plus-lighter;
 }
+
+/* ---- 検索・カテゴリ・保存済みの一覧（Google マップの一覧のように）----
+   左にカテゴリの色の丸（大きめ）、1 行目に名前、2 行目に「小カテゴリ · 距離」を灰色の文字で。
+   小カテゴリの濃い緑の札はやめる（目立ちすぎて、名前が読みにくかったため） */
+.result-item {
+    gap: 14px;
+    padding: 12px 16px;
+}
+
+.result-item:hover {
+    background-color: #f1f5f2;
+}
+
+.r-icon {
+    width: 32px;
+    height: 32px;
+    margin-right: 0;
+    background: none;
+}
+
+/* 領域・線など（色の丸がないもの）だけ、うすい緑の丸に入れる */
+.result-item:not(.is-marker) .r-icon {
+    background: #e8f3ed;
+}
+
+.r-title {
+    margin-bottom: 1px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+/* 長い小カテゴリでも距離が切れないよう、2 行まで折り返す */
+.r-meta {
+    font-size: 13px;
+    line-height: 1.5;
+    color: #5f6368;
+    word-break: break-word;
+}
+
+.r-desc {
+    margin-top: 1px;
+    color: #70757a;
+}
