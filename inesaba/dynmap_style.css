@@ -1875,9 +1875,9 @@ body.detail-active #close-search {
         border-top: none;
     }
 
-    /* 絵は検索窓の下まで続く（検索窓が絵の上に重なる） */
+    /* 絵は検索窓の下まで続く（検索窓が絵の上に重なる）。検索窓の下の見えている部分を広くとるため、縦に長め */
     body.detail-active .detail-hero {
-        height: 240px;
+        height: 320px;
     }
 
     /* 左下のサムネイル・縮尺バー・上のチップは、パネルの右へよける */
