@@ -1826,6 +1826,21 @@
         return null;
     }
 
+    // 場所の敷地（土地の区画）を、絵に重ねる形にする。線は地面（ピンの高さ）に引き、
+    // 建物が高いときは、てっぺんの高さの輪も「収める」ときだけ使う（線は引かない）
+    function siteShapeOf(place, groundY) {
+        var site = place && place.site;
+        if (!site || !site.points || site.points.length < 3) return null;
+        // 多角形の区画の角はブロックの中心、直方体の区画はブロックの端（API が max+1 にしてある）
+        var off = site.type === 'poly2d' ? 0.5 : 0;
+        function ringAt(y) {
+            return site.points.map(function (p) { return { x: p[0] + off, y: y, z: p[1] + off }; });
+        }
+        var shape = { closed: true, rings: [ringAt(groundY)] };
+        if (typeof place.topY === 'number' && place.topY > groundY + 4) shape.fitRings = [ringAt(groundY), ringAt(place.topY)];
+        return shape;
+    }
+
     // 領域の全体が w×h の絵に入る近さと、真ん中を決める。
     // 小さい領域は、点と同じいちばん引いた近さ（HERO_ZOOM_DEFAULT）のまま。大きい領域だけさらに引く
     function fitHeroToShape(w, h) {
@@ -1859,7 +1874,7 @@
         var proj = layer.getProjection();
         var REF = 10;   // 計算に使うズーム（どれでも同じ結果になる）
         var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        heroState.shape.rings.forEach(function (ring) {
+        (heroState.shape.fitRings || heroState.shape.rings).forEach(function (ring) {
             ring.forEach(function (p) {
                 var pt = crs.latLngToPoint(proj.fromLocationToLatLng(p), REF);
                 if (pt.x < minX) minX = pt.x;
@@ -2351,7 +2366,7 @@
         var heroLayer = point ? heroLayerFor(item) : null;
         heroState = null;
         if (heroLayer) {
-            var shape = heroShapeOf(item);
+            var shape = heroShapeOf(item) || siteShapeOf(place, point.y);
             // 高い建物（てっぺんが地面より 4 ブロック以上高い）は、高さの真ん中を絵の真ん中にする
             var tall = !shape && place && typeof place.topY === 'number' && place.topY > point.y + 4
                 ? { bottom: point.y, top: place.topY } : null;
