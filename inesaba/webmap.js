@@ -262,6 +262,7 @@
     //  下：場所を追加・管理画面（運営だけ。承認待ちの件数の札つき）
     // ============================================================
     var HOME_PAGE_URL = 'https://www.1necat.net';
+    var TOGGLE_ICON = { collapse: '<path d="M15 5l-7 7 7 7"/>', expand: '<path d="M9 5l7 7-7 7"/>' };
     var LOGO_URL = 'https://img.1necat.net/%E6%96%B0%E3%83%AD%E3%82%B4.png';
     var adminPending = 0;
     // 「使い方」のページ（いねさばのホームページ）。空のあいだは、列に出さない
@@ -288,6 +289,17 @@
             railItem('help', ICON.help, '使い方');
         document.body.appendChild(rail);
         document.body.classList.add('wm-rail');   // 列があるときだけ、CSS が左の部品をずらす
+        // パネルの右の縁のつまみ（Google マップと同じ）。押すとパネルをたたむ／広げる
+        var toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.id = 'wm-panel-toggle';
+        toggle.innerHTML = svg(TOGGLE_ICON.collapse);
+        toggle.addEventListener('click', function (e) {
+            e.stopPropagation();
+            document.body.classList.toggle('wm-panel-collapsed');
+            updateRail();
+        });
+        document.body.appendChild(toggle);
         rail.addEventListener('click', function (e) {
             var b = e.target.closest('.wm-rail-item');
             if (!b || b.disabled) return;
@@ -311,8 +323,17 @@
     function updateRail() {
         var rail = document.getElementById('wm-rail');
         if (!rail) return;
-        // 薄い緑の列を広げて、白い箱（詳細・一覧）を乗せる（CSS の body.wm-panel-open）
-        document.body.classList.toggle('wm-panel-open', panelOpen());
+        var collapsed = document.body.classList.contains('wm-panel-collapsed');
+        // たたんだまま中身がなくなったら（× で閉じたなど）、たたんだ印も外す
+        if (collapsed && !panelOpen()) { document.body.classList.remove('wm-panel-collapsed'); collapsed = false; }
+        // 薄い緑の列を広げて、白い箱（詳細・一覧）を乗せる（CSS の body.wm-panel-open）。たたんでいる間は広げない
+        document.body.classList.toggle('wm-panel-open', !collapsed && panelOpen());
+        var toggle = document.getElementById('wm-panel-toggle');
+        if (toggle) {
+            toggle.innerHTML = svg(collapsed ? TOGGLE_ICON.expand : TOGGLE_ICON.collapse);
+            toggle.title = collapsed ? 'サイドパネルを開く' : 'サイドパネルを折りたたむ';
+            toggle.setAttribute('aria-label', toggle.title);
+        }
         var active = S.activeCategory && S.activeCategory();
         rail.querySelector('[data-id="saved"]').classList.toggle('active', active === 'saved');
         rail.querySelector('[data-id="home"]').classList.toggle('active', active === 'home');
