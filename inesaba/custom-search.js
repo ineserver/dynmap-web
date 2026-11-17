@@ -1685,6 +1685,7 @@
 
     // ■ 一覧の右の小さな絵（俯瞰マップ）。たくさん読むと重いので、見えてきた行から描く
     var LIST_THUMB_SIZE = 72;
+    var LIST_THUMB_ZOOM_OUT = 2;   // 詳細の絵より 2 段引いて、まわりも見えるように（小さい絵でも場所の様子がわかる）
     function formatMeters(d) {
         if (d < 1000) return Math.round(d) + ' m';
         return (d < 10000 ? (Math.round(d / 100) / 10).toFixed(1) : String(Math.round(d / 1000))) + ' km';
@@ -1698,7 +1699,7 @@
         var p = objectPoint(item.obj, item.type);
         var layer = heroLayerFor(item);
         if (!layer || !p || (item.world && d && item.world !== d.world.name)) { box.classList.add('is-empty'); return; }
-        var tiles = mapImageTiles(layer, { x: p.x, y: p.y, z: p.z }, HERO_ZOOM_DEFAULT, LIST_THUMB_SIZE, LIST_THUMB_SIZE, 9);
+        var tiles = mapImageTiles(layer, { x: p.x, y: p.y, z: p.z }, HERO_ZOOM_DEFAULT - LIST_THUMB_ZOOM_OUT, LIST_THUMB_SIZE, LIST_THUMB_SIZE, 9);
         if (!tiles.length) { box.classList.add('is-empty'); return; }
         renderThumbnailTiles(box, tiles);
     }
