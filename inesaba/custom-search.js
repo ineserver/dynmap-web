@@ -1757,6 +1757,8 @@
     // heroState: { layer, location, zoom, shape, base, fitZoom, autoZoom }。絵を出さないときは null（灰色の枠）
     //   shape があるとき（領域）は、全体が入る近さと真ん中を絵の大きさから決める（base は真ん中の地図の緯度経度）
     var heroState = null;
+    // 場所の画像（運営が設定したもの）の URL。あれば俯瞰マップの絵の代わりに出す（heroState は「俯瞰マップへの窓」用に残す）
+    var heroImage = null;
 
     // PC は検索窓が絵の上に浮いているので、その下の見えている部分の真ん中に場所が来るようにする。
     // 検索窓が絵にかぶっている高さ（px）。パネルをスクロールしていても、いちばん上にあるときの値
@@ -1888,6 +1890,16 @@
         if (!hero) return;
         var box = hero.querySelector('.detail-hero-tiles');
         var svg = hero.querySelector('.detail-hero-shape');
+        if (heroImage) {
+            renderHeroPhoto(hero, box, svg);
+            return;
+        }
+        if (box.getAttribute('data-photo')) {
+            // 画像から絵に戻すときは、画像を消してから
+            box.removeAttribute('data-photo');
+            box.innerHTML = '';
+        }
+        hero.classList.remove('has-photo');
         hero.classList.toggle('is-empty', !heroState);
         hero.title = heroState ? '俯瞰マップで見る（ホイールで拡大・縮小）' : '';
         if (!heroState) {
@@ -1917,12 +1929,64 @@
         renderThumbnailTiles(box, tiles);
     }
 
+    // 場所の画像を絵の場所いっぱいに出す（はみ出す部分は切る）。読めなければ俯瞰マップの絵に戻す
+    function renderHeroPhoto(hero, box, svg) {
+        var url = heroImage;
+        hero.classList.remove('is-empty');
+        hero.classList.add('has-photo');
+        hero.title = '画像を大きく見る';
+        svg.innerHTML = '';
+        if (box.getAttribute('data-photo') === url) return;
+        box._thumbGen = (box._thumbGen || 0) + 1;   // 描いている途中の絵があれば止める
+        box.setAttribute('data-photo', url);
+        box.innerHTML = '';
+        var img = document.createElement('img');
+        img.className = 'detail-hero-photo';
+        img.alt = '';
+        img.draggable = false;
+        img.onerror = function () {
+            if (heroImage !== url) return;
+            heroImage = null;
+            renderDetailHero();
+        };
+        img.src = url;
+        box.appendChild(img);
+    }
+
+    // 画像を画面いっぱいに大きく見る。どこかを押すか Esc で閉じる
+    function openPhotoViewer(url) {
+        var old = document.getElementById('detail-photo-viewer');
+        if (old) old.remove();
+        var v = document.createElement('div');
+        v.id = 'detail-photo-viewer';
+        v.setAttribute('role', 'dialog');
+        v.setAttribute('aria-label', '画像');
+        var img = document.createElement('img');
+        img.alt = '';
+        img.src = url;
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'detail-photo-close';
+        close.setAttribute('aria-label', '閉じる');
+        close.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        v.appendChild(img);
+        v.appendChild(close);
+        function onKey(e) { if (e.key === 'Escape') shut(); }
+        function shut() {
+            document.removeEventListener('keydown', onKey);
+            v.remove();
+        }
+        v.addEventListener('click', function (e) { e.stopPropagation(); shut(); });
+        document.addEventListener('keydown', onKey);
+        document.body.appendChild(v);
+    }
+
     function setupDetailHero() {
         var hero = document.querySelector('#detail-panel .detail-hero');
         if (!hero) return;
         // ホイールで拡大・縮小だけできる（つかんで動かすことはできない。いつも場所が真ん中）
         hero.addEventListener('wheel', function (e) {
-            if (!heroState) return;
+            if (!heroState || heroImage) return;
             e.preventDefault();
             var z = heroState.zoom + (e.deltaY < 0 ? HERO_ZOOM_STEP : -HERO_ZOOM_STEP);
             var min = typeof heroState.fitZoom === 'number' ? Math.min(HERO_ZOOM_MIN, heroState.fitZoom) : HERO_ZOOM_MIN;
@@ -1933,6 +1997,11 @@
         // PC は押すと、俯瞰マップでその場所を表示する。
         // スマホは押しても何もしない（シートを動かすときに触るので。代わりに左下の「俯瞰マップへの窓」を使う）
         hero.addEventListener('click', function (e) {
+            if (heroImage) {
+                e.stopPropagation();
+                openPhotoViewer(heroImage);
+                return;
+            }
             if (!heroState || isMobileSheet()) return;
             e.stopPropagation();
             showHeroOnMap();
@@ -2332,6 +2401,7 @@
         // 領域（エリア・サークル・ライン）は全体が入るように収めて、線を重ねる
         var heroLayer = point ? heroLayerFor(item) : null;
         heroState = null;
+        heroImage = place && place.imageUrl ? place.imageUrl : null;
         if (heroLayer) {
             var shape = heroShapeOf(item);
             heroState = {
@@ -2795,6 +2865,7 @@
         document.body.classList.remove('detail-active', 'sheet-dragging');
         selectedMarker = null;
         heroState = null;
+        heroImage = null;
         renderDetailHero();
         updateOverviewCard();
         restoreSearchQuery();

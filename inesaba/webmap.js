@@ -83,6 +83,7 @@
         locate: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
         add: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
         edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+        image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>',
         flag: '<path d="M6 21V4M6 4h11l-2.5 3.5L17 11H6"/>',
         key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>',
         hide: '<path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-2.7 3.4M6.6 6.6C4.2 8.2 3 12 3 12s4 6 9 6a9 9 0 0 0 4.4-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
@@ -171,6 +172,8 @@
         refreshPlayerPins();   // 本人のピンは出さない
         if (me.guide && me.guide.levelUp) showLevelUp(me.guide);
         refreshAdminBadge();   // 左の縦の列の「管理画面」の札
+        // 開いている詳細を描き直す（運営かどうかで「この場所の情報」のボタンが変わる。URL で開いたときは先に描かれている）
+        if (S.selectedItem()) S.refreshDetail();
     }
 
     function setupAccountButton() {
@@ -490,7 +493,10 @@
             if (!j) return;
             places = j.places || [];
             placesById = {};
-            places.forEach(function (p) { placesById[p.id] = p; });
+            places.forEach(function (p) {
+                placesById[p.id] = p;
+                p.imageUrl = p.image ? API + '/images/' + encodeURIComponent(p.image) : null;
+            });
             applyExternalSets();
             S.openPlaceFromUrl();
             // 開いている詳細が場所なら、新しい中身で描き直す
@@ -1117,6 +1123,7 @@
                         : '<div class="wm-place-actions">' +
                         '<button type="button" class="wm-chip-btn" data-wm="edit">' + svg(ICON.edit) + '<span>' + (me.isAdmin ? '編集する' : '情報の修正を提案') + '</span></button>' +
                         '<button type="button" class="wm-chip-btn" data-wm="remove">' + svg(ICON.flag) + '<span>' + (me.isAdmin ? '地図から消す' : 'なくなったことを報告') + '</span></button>' +
+                        (me.isAdmin ? '<button type="button" class="wm-chip-btn" data-wm="image">' + svg(ICON.image) + '<span>' + (o.place.image ? '画像を変える' : '画像を設定') + '</span></button>' : '') +
                         '</div>') +
                     '<div class="wm-access" data-place="' + o.place.id + '"></div></div>';
             }
@@ -1140,6 +1147,7 @@
                     var what = this.getAttribute('data-wm');
                     if (what === 'edit') openPlaceForm({ mode: 'edit', place: o.place });
                     else if (what === 'remove') openRemoveForm(o.place);
+                    else if (what === 'image') openImageForm(o.place);
                     else if (what === 'add-here') addPlaceAt({ x: point.x, z: point.z });
                 });
             });
@@ -1391,6 +1399,137 @@
                     err.textContent = msg;
                     err.hidden = false;
                 }
+            }
+        });
+    }
+
+    // ---- 場所の画像（運営だけ）----
+    // 詳細パネルの上に、俯瞰マップの絵の代わりに出す。ブラウザで横 1280px までに小さくして WebP（だめなら JPEG）にしてから送る
+    var IMAGE_MAX_W = 1280;
+    var IMAGE_MAX_H = 960;
+
+    function resizeImage(file) {
+        return new Promise(function (resolve, reject) {
+            var url = URL.createObjectURL(file);
+            var img = new Image();
+            img.onload = function () {
+                URL.revokeObjectURL(url);
+                var scale = Math.min(1, IMAGE_MAX_W / img.naturalWidth, IMAGE_MAX_H / img.naturalHeight);
+                var w = Math.max(1, Math.round(img.naturalWidth * scale));
+                var h = Math.max(1, Math.round(img.naturalHeight * scale));
+                var c = document.createElement('canvas');
+                c.width = w;
+                c.height = h;
+                var ctx = c.getContext('2d');
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(img, 0, 0, w, h);
+                c.toBlob(function (b) {
+                    if (b && b.type === 'image/webp') return resolve({ blob: b, w: w, h: h });
+                    // WebP にできないブラウザ（古い Safari など）は JPEG
+                    c.toBlob(function (j) {
+                        if (j) resolve({ blob: j, w: w, h: h });
+                        else reject(new Error('画像を作れませんでした'));
+                    }, 'image/jpeg', 0.85);
+                }, 'image/webp', 0.82);
+            };
+            img.onerror = function () {
+                URL.revokeObjectURL(url);
+                reject(new Error('画像を読み込めませんでした'));
+            };
+            img.src = url;
+        });
+    }
+
+    function uploadPlaceImage(placeId, blob) {
+        return fetch(API + '/places/' + placeId + '/image', {
+            method: 'POST', credentials: 'include', headers: { 'Content-Type': blob.type }, body: blob
+        }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (j) {
+                if (!r.ok) throw new Error(j.error || ('エラー（' + r.status + '）'));
+                return j;
+            });
+        });
+    }
+
+    function openImageForm(place) {
+        var chosen = null;      // { blob, w, h, url }
+        openModal({
+            title: '場所の画像',
+            html: '<div class="wm-image-form">' +
+                '<div class="wm-image-preview"></div>' +
+                '<p class="wm-image-info wm-note"></p>' +
+                '<p class="wm-note">詳細の上に、俯瞰マップの絵の代わりに出ます。ゲームで撮ったスクリーンショット（F1 で手やバーを消して F2）がおすすめです。横長の画像がきれいに収まります。</p>' +
+                '<input type="file" accept="image/*" hidden>' +
+                '<p class="wm-error" hidden></p>' +
+                '<div class="wm-actions">' +
+                (place.image ? '<button type="button" class="wm-btn danger" data-x="remove">画像を外す</button><span class="wm-spacer"></span>' : '') +
+                '<button type="button" class="wm-btn" data-x="pick">' + svg(ICON.image) + '画像を選ぶ</button>' +
+                '<button type="button" class="wm-btn primary" data-x="ok" disabled>設定する</button></div></div>',
+            onMount: function (body, close) {
+                var preview = body.querySelector('.wm-image-preview');
+                var info = body.querySelector('.wm-image-info');
+                var input = body.querySelector('input[type="file"]');
+                var err = body.querySelector('.wm-error');
+                var ok = body.querySelector('[data-x="ok"]');
+                function showError(msg) { err.textContent = msg; err.hidden = false; }
+                function showPreview(url, text) {
+                    preview.innerHTML = '';
+                    if (url) {
+                        var img = document.createElement('img');
+                        img.alt = '';
+                        img.src = url;
+                        preview.appendChild(img);
+                    } else {
+                        preview.innerHTML = '<span class="wm-muted">画像はまだありません（俯瞰マップの絵が出ます）</span>';
+                    }
+                    info.textContent = text || '';
+                    info.hidden = !text;
+                }
+                showPreview(place.imageUrl, place.imageUrl ? '今の画像' : '');
+
+                body.querySelector('[data-x="pick"]').onclick = function () { input.click(); };
+                input.onchange = function () {
+                    var file = input.files && input.files[0];
+                    input.value = '';
+                    if (!file) return;
+                    err.hidden = true;
+                    ok.disabled = true;
+                    resizeImage(file).then(function (r) {
+                        if (r.blob.size > 3 * 1024 * 1024) throw new Error('画像が大きすぎます');
+                        if (chosen) URL.revokeObjectURL(chosen.url);
+                        chosen = r;
+                        chosen.url = URL.createObjectURL(r.blob);
+                        showPreview(chosen.url, r.w + '×' + r.h + ' · ' + Math.max(1, Math.round(r.blob.size / 1024)) + ' KB（この大きさで送ります）');
+                        ok.disabled = false;
+                    }).catch(function (e) { showError(e.message); });
+                };
+                ok.onclick = function () {
+                    if (!chosen) return;
+                    ok.disabled = true;
+                    uploadPlaceImage(place.id, chosen.blob).then(function () {
+                        URL.revokeObjectURL(chosen.url);
+                        close();
+                        toast('画像を設定しました');
+                        placesEtag = null;
+                        loadPlaces();
+                    }, function (e) {
+                        ok.disabled = false;
+                        showError(e.message);
+                    });
+                };
+                var rm = body.querySelector('[data-x="remove"]');
+                if (rm) rm.onclick = function () {
+                    rm.disabled = true;
+                    api('DELETE', '/places/' + place.id + '/image').then(function () {
+                        close();
+                        toast('画像を外しました');
+                        placesEtag = null;
+                        loadPlaces();
+                    }, function (e) {
+                        rm.disabled = false;
+                        showError(e.message);
+                    });
+                };
             }
         });
     }
