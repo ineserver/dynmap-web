@@ -124,7 +124,8 @@ componentconstructors['inesaba'] = function (dynmap, configuration) {
 	// ---- 5. UI スクリプト ----
 	// お互いの関数はクリック時に呼ぶだけなので、並べて読み込んでよい（表示が早くなる）
 	window.inesabaDynmap = dynmap;
-	var scripts = ['map-tweaks.js', 'custom-search.js'];
+	// webmap.js（ゲームとの連携・保存・現在地・場所の登録）は custom-search.js の準備を待ってから動く
+	var scripts = ['map-tweaks.js', 'custom-search.js', 'webmap.js'];
 	for (var s = 0; s < scripts.length; s++) {
 		loadjs(BASE + scripts[s] + BUST, function () {});
 	}

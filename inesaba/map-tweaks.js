@@ -75,6 +75,7 @@
 	var svgShare = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1976d2" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>';
 	var svgCopy = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5f6368" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>';
 	var svgRuler = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5b8064" stroke-width="2" style="vertical-align: middle; margin-right: 8px;"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>';
+	var svgAdd = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5b8064" stroke-width="2" stroke-linecap="round" style="vertical-align: middle; margin-right: 8px;"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>';
 
 	function notify(message) {
 		if (window.showToast) {
@@ -99,6 +100,8 @@
 			'<div style="font-weight: 600; color: #333;">X: ' + currentClickX + ', Z: ' + currentClickZ + '</div>' +
 			'</div>' +
 			'<div id="menu-pin" style="' + menuItemStyle + '" ' + menuItemHover + '>' + svgPin + 'ピンを刺す</div>' +
+			// 場所を追加（webmap.js があるときだけ。ゲームとの連携が必要）
+			(window.inesabaWebmap ? '<div id="menu-add-place" style="' + menuItemStyle + '" ' + menuItemHover + '>' + svgAdd + 'ここに場所を追加</div>' : '') +
 			'<div id="menu-share" style="' + menuItemStyle + '" ' + menuItemHover + '>' + svgShare + '共有する</div>' +
 			'<div id="menu-copy" style="' + menuItemStyle + '" ' + menuItemHover + '>' + svgCopy + '座標をコピー</div>' +
 			'<div id="menu-measure" style="' + menuItemStyle + 'border-bottom: none;" ' + menuItemHover + '>' + svgRuler + '距離を測る</div>';
@@ -130,6 +133,14 @@
 				window.showMarkerDetailInSidebar(pinItem);
 			}
 		};
+
+		var addPlaceItem = document.getElementById('menu-add-place');
+		if (addPlaceItem) {
+			addPlaceItem.onclick = function () {
+				coordPopup.style.display = 'none';
+				window.inesabaWebmap.addPlaceAt({ x: currentClickX + 0.5, z: currentClickZ + 0.5 });
+			};
+		}
 
 		document.getElementById('menu-share').onclick = function () {
 			coordPopup.style.display = 'none';

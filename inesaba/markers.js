@@ -36,8 +36,68 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		});
 	}
 
+	// ■ Web マップの「場所」（webmap.js が API から読む）を、Dynmap のマーカーと同じピンで出す
+	//   externalSets … セット ID → { label, color, glyph, priority, minzoom, markers: { ID: { label, x, y, z, icon, desc, world, ... } } }
+	//                   label は HTML として出るので、webmap.js がエスケープしてから渡す
+	//   hiddenLegacy … 'セットID/マーカーID' → true（場所に写したので、Dynmap のマーカーは出さない）
+	var externalSets = {};
+	var hiddenLegacy = {};
+	var currentWorld = dynmap.world ? dynmap.world.name : null;
+
+	function isHiddenLegacy(setId, id) {
+		return hiddenLegacy[setId + '/' + id] === true;
+	}
+
+	// 外部のセットを作り直す（今のワールドのマーカーだけ出す）
+	function applyExternalSets() {
+		$.each(dynmapmarkersets, function (setId, set) {
+			if (!set.external) return;
+			$.each(set.markers, function (id, m) { deleteMarker(set, m); });
+			dynmap.removeFromLayerSelector(set.layergroup);
+			dynmap.map.removeLayer(set.layergroup);
+			delete dynmapmarkersets[setId];
+		});
+		// 場所に写したマーカーは消す
+		$.each(hiddenLegacy, function (key) {
+			var i = key.indexOf('/');
+			var set = dynmapmarkersets[key.slice(0, i)];
+			var id = key.slice(i + 1);
+			if (set && set.markers && set.markers[id]) {
+				deleteMarker(set, set.markers[id]);
+				delete set.markers[id];
+			}
+		});
+		$.each(externalSets, function (setId, def) {
+			PIN_SET_STYLES[setId] = { color: def.color || PIN_DEFAULT_STYLE.color, glyph: def.glyph || 'dot' };
+			if (def.priority) SET_PRIORITY[setId] = def.priority;
+			if (def.square) SQUARE_MARKER_SETS[setId] = true;
+			var ms = {
+				id: setId, label: def.label, hide: false, layerprio: def.layerprio || 0,
+				minzoom: def.minzoom == null ? -1 : def.minzoom, maxzoom: -1, showlabels: true,
+				markers: {}, areas: {}, lines: {}, circles: {}, external: true
+			};
+			createMarkerSet(ms);
+			dynmapmarkersets[setId] = ms;
+			$.each(def.markers || {}, function (id, m) {
+				if (m.world && m.world !== currentWorld) return;
+				ms.markers[id] = $.extend({ dim: '16x16', minzoom: -1, maxzoom: -1, markup: false }, m, { id: id });
+				createMarker(ms, ms.markers[id]);
+			});
+		});
+		$(dynmap).trigger('markersupdated', [dynmapmarkersets]);
+	}
+
+	// webmap.js から呼ぶ。glyphs は絵柄の追加（名前 → 24×24 の線画）
+	window.inesabaSetExternalMarkers = function (sets, hidden, glyphs) {
+		externalSets = sets || {};
+		hiddenLegacy = hidden || {};
+		if (glyphs) $.extend(PIN_GLYPHS, glyphs);
+		applyExternalSets();
+	};
+
 	function loadmarkers(world) {
 		removeAllMarkers();
+		currentWorld = world;
 		var url = concatURL(dynmap.options.url.markers, '_markers_/marker_' + world + '.json');
 
 		$.getJSON(url, function (data) {
@@ -67,7 +127,9 @@ window.InesabaMarkers = function (dynmap, configuration) {
 				}
 				dynmapmarkersets[name] = ms;
 				$.each(markerset.markers, function (mname, marker) {
+					if (isHiddenLegacy(name, mname)) return;   // 場所に写したもの
 					ms.markers[mname] = {
+						id: mname,
 						label: marker.label, markup: marker.markup, x: marker.x, y: marker.y, z: marker.z,
 						icon: marker.icon, desc: marker.desc, dim: marker.dim, minzoom: marker.minzoom || -1, maxzoom: marker.maxzoom || -1
 					};
@@ -98,7 +160,8 @@ window.InesabaMarkers = function (dynmap, configuration) {
 				});
 			});
 
-			$(dynmap).trigger('markersupdated', [dynmapmarkersets]);
+			// Web マップの場所も、このワールドの分を出し直す（markersupdated もここで出る）
+			applyExternalSets();
 
 			// マップのズームイベントを設定してcitiesラベルの表示を更新
 			if (!dynmap._citiesZoomListenerAdded) {
@@ -123,17 +186,29 @@ window.InesabaMarkers = function (dynmap, configuration) {
 	var STATION_GLYPH = '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M8.5 13.5h.01M15.5 13.5h.01M8 21l2-4M16 21l-2-4"/>';
 
 	// SVGアイコン生成関数
-	function createSVGIcon(setId, size) {
+	// iconName：Web マップの場所は 'g:絵柄の名前'（webmap.js が付ける）
+	function createSVGIcon(setId, size, iconName) {
 		size = size || 16;
 		var svg = '';
 
+		// Web マップの場所（wm_ で始まるセット）：カテゴリの色の丸に、白い絵柄（iconName があればそれ）
+		var ext = PIN_SET_STYLES[setId];
+		if (setId && setId.indexOf('wm_') === 0 && ext && !SQUARE_MARKER_SETS[setId]) {
+			var glyph = PIN_GLYPHS[glyphNameOf(iconName) || ext.glyph] || PIN_GLYPHS.dot;
+			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 16 16">' +
+				'<circle cx="8" cy="8" r="7.2" fill="' + ext.color + '" stroke="#FFFFFF" stroke-width="1.2"/>' +
+				'<g transform="translate(3 3) scale(0.4167)" fill="none" stroke="#FFFFFF" stroke-width="2.4"' +
+				' stroke-linecap="round" stroke-linejoin="round">' + glyph + '</g></svg>';
+			return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+		}
+
 		// カテゴリ別のSVGアイコン
-		if (setId === 'station') {
+		if (setId === 'station' || SQUARE_MARKER_SETS[setId]) {
 			// 駅 - 黒い角丸四角に、上のカテゴリのボタン（駅）・ピンと同じ電車の線画を白で
 			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 16 16">' +
 				'<rect x="1" y="1" width="14" height="14" rx="3" fill="#000000" stroke="#FFFFFF" stroke-width="1.5"/>' +
 				'<g transform="translate(2 2) scale(0.5)" fill="none" stroke="#FFFFFF" stroke-width="2.4"' +
-				' stroke-linecap="round" stroke-linejoin="round">' + STATION_GLYPH + '</g>' +
+				' stroke-linecap="round" stroke-linejoin="round">' + (PIN_GLYPHS[glyphNameOf(iconName)] || STATION_GLYPH) + '</g>' +
 				'</svg>';
 		} else if (setId === 'public') {
 			// 公共施設 - 白縁+灰色円+白丸
@@ -212,11 +287,24 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		dot: '<circle cx="12" cy="12" r="4" fill="currentColor"/>'
 	};
 
+	// 'g:名前' の形なら、その絵柄の名前（Web マップの場所）
+	function glyphNameOf(iconName) {
+		if (iconName && iconName.indexOf('g:') === 0 && PIN_GLYPHS[iconName.slice(2)]) return iconName.slice(2);
+		return null;
+	}
+
 	function pinStyleFor(setId, iconName) {
 		var base = PIN_SET_STYLES[setId] || PIN_DEFAULT_STYLE;
-		var glyph = (iconName && PIN_ICON_GLYPHS[iconName]) || base.glyph;
+		var glyph = glyphNameOf(iconName) || (iconName && PIN_ICON_GLYPHS[iconName]) || base.glyph;
 		return { color: base.color, glyph: glyph };
 	}
+
+	// カテゴリの絞り込みに当てはまるか（セットで決まるもの、または「保存済み」のように webmap.js が決めるもの）
+	function isFilterHit(setId, marker) {
+		if (window.inesabaFilterSets && window.inesabaFilterSets.indexOf(setId) >= 0) return true;
+		return !!(window.inesabaFilterMatch && window.inesabaFilterMatch(setId, marker));
+	}
+	window.inesabaIsFilterHit = isFilterHit;
 
 	// ピンの SVG。丸の中心が (h, h)、先端が下の真ん中 (h, 高さ) に来る
 	function pinSvg(glyphName) {
@@ -254,18 +342,20 @@ window.InesabaMarkers = function (dynmap, configuration) {
 			var square = document.createElement('img');
 			square.className = 'marker-square';
 			square.alt = '';
-			square.src = createSVGIcon(set.id, 16);
+			square.src = createSVGIcon(set.id, 16, marker.icon);
 			frag.appendChild(square);
 		}
 
 		// カテゴリで絞り込み中・選んだ場所の印（custom-search.js が決める）。
 		// マーカーは地図を動かすと作り直されるので、作るたびに付け直す
-		if (window.inesabaFilterSets && window.inesabaFilterSets.indexOf(set.id) >= 0) {
+		if (isFilterHit(set.id, marker)) {
 			markerDiv.classList.add('filter-hit');
 		}
 		if (window.inesabaSelectedMarker === marker) {
 			markerDiv.classList.add('is-selected');
 		}
+		// 保存した場所のしるしなど（webmap.js）
+		if (window.inesabaDecorateMarker) window.inesabaDecorateMarker(markerDiv, set, marker);
 		return frag;
 	}
 
@@ -334,8 +424,8 @@ window.InesabaMarkers = function (dynmap, configuration) {
 				if (pt.x < -margin || pt.y < -margin || pt.x > size.x + margin || pt.y > size.y + margin) return;
 				el.classList.remove('label-left', 'label-hidden', 'declutter-hidden', 'layout-pending');
 				var isSelected = marker === selected;
-				var isHit = !!(filterSets && filterSets.indexOf(set.id) >= 0);
-				var isTop = set.id === TOP_PRIORITY_SET;
+				var isHit = isFilterHit(set.id, marker);
+				var isTop = set.id === TOP_PRIORITY_SET || marker.top === true;   // Web マップの住宅街も最重要
 				var prio = SET_PRIORITY[set.id] || 9;
 				if (isTop) prio = 0;
 				else if (isSelected) prio = 1;
@@ -961,9 +1051,10 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		if (msg.msg == 'markerupdated') {
 			var set = dynmapmarkersets[msg.set];
 			if (!set) return;
+			if (isHiddenLegacy(msg.set, msg.id)) return;   // 場所に写したもの
 			deleteMarker(set, set.markers[msg.id]);
 
-			var marker = { x: msg.x, y: msg.y, z: msg.z, icon: msg.icon, label: msg.label, markup: msg.markup, desc: msg.desc, dim: msg.dim || '16x16', minzoom: msg.minzoom || -1, maxzoom: msg.maxzoom };
+			var marker = { id: msg.id, x: msg.x, y: msg.y, z: msg.z, icon: msg.icon, label: msg.label, markup: msg.markup, desc: msg.desc, dim: msg.dim || '16x16', minzoom: msg.minzoom || -1, maxzoom: msg.maxzoom };
 			set.markers[msg.id] = marker;
 			createMarker(set, marker, msg.timestamp);
 		}

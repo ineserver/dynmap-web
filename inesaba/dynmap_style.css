@@ -3308,3 +3308,933 @@ body.inesaba-category-filtering .dynmap .mapMarker.has-pin[data-set="residential
     --pin-s: 22px;
     opacity: 1;
 }
+
+/* =====================================================================
+   ゲームとの連携・保存・現在地・場所の登録（webmap.js）
+   ===================================================================== */
+
+/* ---- 検索窓の右はしのアカウントボタン ---- */
+.wm-account {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    margin-left: 6px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #5f6368;
+    cursor: pointer;
+}
+
+.wm-account:hover {
+    background: #e8eaed;
+}
+
+.wm-account .wm-icon {
+    width: 22px;
+    height: 22px;
+}
+
+@media (max-width: 768px) {
+    .wm-account {
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        margin: 0;
+    }
+
+    #close-search {
+        right: 46px !important;
+    }
+
+    #search-input {
+        padding-right: 70px;
+    }
+}
+
+/* 顔（Dynmap の顔の絵。読めなければ頭文字） */
+.wm-avatar {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 50%;
+    background: #5b8064;
+    color: #fff;
+    font-weight: 600;
+}
+
+.wm-avatar img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+}
+
+/* ---- アカウントのメニュー ---- */
+.wm-menu {
+    position: fixed;
+    z-index: 20001;
+    min-width: 240px;
+    padding: 6px 0;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    font-family: 'Noto Sans JP', sans-serif;
+}
+
+.wm-menu-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px 12px;
+    border-bottom: 1px solid #e8eaed;
+    margin-bottom: 4px;
+}
+
+.wm-menu-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: #202124;
+    word-break: break-all;
+}
+
+.wm-menu-sub {
+    font-size: 12px;
+    color: #5f6368;
+}
+
+.wm-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 16px;
+    border: none;
+    background: none;
+    color: #202124;
+    font-family: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.wm-menu-item:hover {
+    background: #f1f3f4;
+}
+
+.wm-menu-item .wm-icon {
+    width: 18px;
+    height: 18px;
+    color: #5b8064;
+}
+
+/* ---- 窓（モーダル）---- */
+.wm-modal-back {
+    position: fixed;
+    inset: 0;
+    z-index: 20000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.4);
+    font-family: 'Noto Sans JP', sans-serif;
+}
+
+.wm-modal {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 420px;
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    color: #202124;
+}
+
+.wm-modal.wide {
+    max-width: 560px;
+}
+
+.wm-modal-head {
+    display: flex;
+    align-items: center;
+    padding: 14px 12px 8px 20px;
+}
+
+.wm-modal-title {
+    flex: 1;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.wm-modal-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: #5f6368;
+    cursor: pointer;
+}
+
+.wm-modal-close:hover {
+    background: #f1f3f4;
+}
+
+.wm-modal-close .wm-icon {
+    width: 20px;
+    height: 20px;
+}
+
+.wm-modal-body {
+    overflow-y: auto;
+    padding: 4px 20px 20px;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.wm-modal-body p {
+    margin: 0 0 10px;
+}
+
+@media (max-width: 768px) {
+    .wm-modal-back {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .wm-modal,
+    .wm-modal.wide {
+        max-width: none;
+        max-height: 92vh;
+        max-height: 92dvh;
+        border-radius: 16px 16px 0 0;
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+}
+
+/* 窓の中の入力欄は、選んだり打ったりできるようにする（地図のための「選択させない」を打ち消す） */
+.wm-modal input,
+.wm-modal textarea {
+    -webkit-user-select: text !important;
+    user-select: text !important;
+    -webkit-touch-callout: default !important;
+}
+
+.wm-reason {
+    padding: 8px 12px;
+    background: #e8f3ed;
+    border-radius: 8px;
+    color: #3d6b4a;
+}
+
+.wm-steps {
+    margin: 0 0 12px;
+    padding-left: 22px;
+}
+
+.wm-link-form {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.wm-code {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 20px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+}
+
+.wm-code:focus {
+    outline: 2px solid #5b8064;
+    border-color: transparent;
+}
+
+.wm-note {
+    color: #5f6368;
+    font-size: 12px;
+}
+
+.wm-error {
+    color: #d93025;
+    font-size: 13px;
+}
+
+.wm-muted {
+    color: #9aa0a6;
+}
+
+/* ボタン */
+.wm-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 18px;
+    border: 1px solid #dadce0;
+    border-radius: 20px;
+    background: #fff;
+    color: #3c4043;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.wm-btn:hover {
+    background: #f1f3f4;
+}
+
+.wm-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.wm-btn.primary {
+    border-color: #5b8064;
+    background: #5b8064;
+    color: #fff;
+}
+
+.wm-btn.primary:hover {
+    background: #4a6b54;
+}
+
+.wm-btn.danger {
+    border-color: #d93025;
+    background: #fff;
+    color: #d93025;
+}
+
+.wm-btn.danger:hover {
+    background: #fce8e6;
+}
+
+.wm-btn.small {
+    padding: 5px 12px;
+    font-size: 13px;
+}
+
+.wm-btn .wm-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.wm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+/* ---- 場所の登録フォーム ---- */
+.wm-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.wm-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.wm-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #3c4043;
+}
+
+.wm-label small {
+    float: right;
+    font-weight: 400;
+    color: #9aa0a6;
+}
+
+.wm-form input[type="text"],
+.wm-form textarea,
+.wm-reject textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 15px;
+    resize: vertical;
+}
+
+.wm-form input[type="text"]:focus,
+.wm-form textarea:focus,
+.wm-reject textarea:focus {
+    outline: 2px solid #5b8064;
+    border-color: transparent;
+}
+
+.wm-cat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+}
+
+@media (max-width: 420px) {
+    .wm-cat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.wm-cat {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 4px 8px;
+    border: 1px solid #dadce0;
+    border-radius: 10px;
+    background: #fff;
+    color: #3c4043;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.wm-cat .wm-icon {
+    width: 22px;
+    height: 22px;
+    color: var(--cat-color);
+}
+
+.wm-cat.active {
+    border-color: var(--cat-color);
+    background: var(--cat-color);
+    color: #fff;
+}
+
+.wm-cat.active .wm-icon {
+    color: #fff;
+}
+
+.wm-cat:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.wm-cat small {
+    font-size: 10px;
+}
+
+.wm-sub-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wm-sub {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 12px;
+    border: 1px solid #dadce0;
+    border-radius: 16px;
+    background: #fff;
+    color: #3c4043;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.wm-sub .wm-icon {
+    width: 15px;
+    height: 15px;
+}
+
+.wm-sub.active {
+    border-color: #5b8064;
+    background: #e8f3ed;
+    color: #2d5a3a;
+    font-weight: 600;
+}
+
+.wm-loc-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.wm-loc-text {
+    font-variant-numeric: tabular-nums;
+}
+
+/* 土地の持ち主のお知らせ */
+.wm-land {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #5f6368;
+}
+
+.wm-land:empty {
+    display: none;
+}
+
+.wm-land.mine {
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #e8f3ed;
+    color: #2d5a3a;
+}
+
+.wm-land.other {
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #fef7e0;
+    color: #8a5300;
+}
+
+/* ---- 地図で選び直す（真ん中のピンに合わせる）---- */
+body.wm-picking #custom-sidebar,
+body.wm-picking #category-chips,
+body.wm-picking #wm-locate {
+    visibility: hidden;
+}
+
+.wm-pick-cross {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    z-index: 15000;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+/* 先端が画面の真ん中を指す赤いピン */
+.wm-pick-pin {
+    position: absolute;
+    left: -14px;
+    top: -36px;
+    width: 28px;
+    height: 37px;
+    background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 26 34%22%3E%3Cpath d=%22M13 1C6.4 1 1 6.2 1 12.8 1 21.6 13 33 13 33s12-11.4 12-20.2C25 6.2 19.6 1 13 1z%22 fill=%22%23EA4335%22 stroke=%22%23B31412%22/%3E%3Ccircle cx=%2213%22 cy=%2212.5%22 r=%224.5%22 fill=%22%23B31412%22/%3E%3C/svg%3E") no-repeat center / contain;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+
+.wm-pick-bar {
+    position: fixed;
+    left: 50%;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    z-index: 15001;
+    transform: translateX(-50%);
+    width: min(420px, calc(100vw - 32px));
+    box-sizing: border-box;
+    padding: 14px 16px;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+}
+
+.wm-pick-bar .wm-actions {
+    margin-top: 10px;
+}
+
+/* ---- 現在地のボタン（コンパスの上）と青い点 ---- */
+#wm-locate {
+    position: fixed;
+    right: 20px;
+    bottom: 144px;
+    z-index: 1001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: #fff;
+    color: #5f6368;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.15);
+    cursor: pointer;
+    transition: bottom 0.3s ease;
+}
+
+#wm-locate .wm-icon {
+    width: 20px;
+    height: 20px;
+}
+
+#wm-locate:hover {
+    background: #f1f3f4;
+}
+
+#wm-locate.active {
+    color: #1a73e8;
+}
+
+#wm-locate.follow {
+    background: #1a73e8;
+    color: #fff;
+}
+
+@media (max-width: 768px) {
+    body.detail-active #wm-locate {
+        bottom: calc(var(--sheet-visible, var(--sheet-peek, 160px)) + 139px);
+    }
+
+    body.sheet-dragging #wm-locate {
+        transition: none;
+    }
+}
+
+body.inesaba-measuring #wm-locate {
+    display: none;
+}
+
+.wm-location {
+    pointer-events: none;
+}
+
+.wm-loc-cone {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 64px;
+    height: 64px;
+    margin: -32px 0 0 -32px;
+    border-radius: 50%;
+    background: conic-gradient(from -32deg, rgba(26, 115, 232, 0.45) 0deg 64deg, transparent 64deg);
+    -webkit-mask: radial-gradient(circle, #000 20%, transparent 70%);
+    mask: radial-gradient(circle, #000 20%, transparent 70%);
+}
+
+.wm-loc-dot {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: #1a73e8;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+/* ---- 保存した場所のピンのしるし（右上の小さなしおり）---- */
+.dynmap .mapMarker.has-pin.is-saved::after {
+    content: '';
+    position: absolute;
+    left: calc(var(--pin-s) * 0.18);
+    top: calc(var(--pin-s) * -1.32);
+    width: 9px;
+    height: 11px;
+    background: #d93025;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+    filter: drop-shadow(0 0 1px #fff);
+    pointer-events: none;
+}
+
+.dynmap .mapMarker.square-marker.is-saved::after {
+    left: 4px;
+    top: -14px;
+}
+
+/* Web マップの住宅街も、今までの住宅街と同じく最重要（手前に・小さくしない） */
+.dynmap .mapMarker.has-pin.is-top {
+    z-index: 20000 !important;
+}
+
+body.inesaba-category-filtering .dynmap .mapMarker.has-pin.is-top:not(.filter-hit) {
+    --pin-s: 22px;
+    opacity: 1;
+}
+
+/* ---- 詳細パネル：保存済みのボタン・この場所の情報 ---- */
+.detail-action.active .detail-action-circle {
+    border-color: #5b8064;
+    background: #e8f3ed;
+    color: #2d5a3a;
+}
+
+.detail-action.active .detail-icon {
+    fill: currentColor;
+}
+
+@media (max-width: 768px) {
+    #detail-panel .detail-action.active {
+        background: #cfe3d5;
+    }
+}
+
+.wm-place-info {
+    padding: 12px 16px 4px;
+    border-top: 1px solid #e8eaed;
+}
+
+.wm-place-info-title {
+    margin-bottom: 8px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.wm-place-actions,
+.wm-access {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.wm-access:not(:empty) {
+    margin-top: 8px;
+}
+
+.wm-chip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 1px solid #dadce0;
+    border-radius: 18px;
+    background: #fff;
+    color: #3c4043;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.wm-chip-btn:hover {
+    background: #f1f3f4;
+}
+
+.wm-chip-btn .wm-icon {
+    width: 16px;
+    height: 16px;
+    color: #5b8064;
+}
+
+.wm-chip-btn.primary {
+    border-color: #5b8064;
+    background: #5b8064;
+    color: #fff;
+}
+
+.wm-chip-btn.primary .wm-icon {
+    color: #fff;
+}
+
+.wm-place-note {
+    flex-basis: 100%;
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: #5f6368;
+}
+
+/* ---- 自分の申請・非公開にした場所の一覧 ---- */
+.wm-list-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid #f1f3f4;
+}
+
+.wm-list-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.wm-list-title {
+    font-weight: 600;
+    word-break: break-word;
+}
+
+.wm-list-sub {
+    font-size: 12px;
+    color: #5f6368;
+}
+
+.wm-list-note {
+    margin-top: 2px;
+    font-size: 12px;
+    color: #8a5300;
+    word-break: break-word;
+}
+
+.wm-status {
+    flex-shrink: 0;
+    padding: 2px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.wm-status.pending {
+    background: #fef7e0;
+    color: #8a5300;
+}
+
+.wm-status.approved {
+    background: #e6f4ea;
+    color: #137333;
+}
+
+.wm-status.rejected {
+    background: #f1f3f4;
+    color: #5f6368;
+}
+
+/* ---- 管理画面 ---- */
+.wm-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #e8eaed;
+}
+
+.wm-tab {
+    padding: 8px 14px;
+    border: none;
+    border-bottom: 3px solid transparent;
+    background: none;
+    color: #5f6368;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.wm-tab.active {
+    border-bottom-color: #5b8064;
+    color: #2d5a3a;
+    font-weight: 600;
+}
+
+.wm-card {
+    margin-bottom: 12px;
+    padding: 12px 14px;
+    border: 1px solid #e8eaed;
+    border-radius: 12px;
+}
+
+.wm-card-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wm-card-kind {
+    flex-shrink: 0;
+    padding: 1px 8px;
+    border-radius: 8px;
+    background: #e8f0fe;
+    color: #1a73e8;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.wm-card-kind.edit {
+    background: #fef7e0;
+    color: #8a5300;
+}
+
+.wm-card-kind.remove {
+    background: #fce8e6;
+    color: #d93025;
+}
+
+.wm-card-title {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    word-break: break-word;
+}
+
+.wm-card-sub {
+    margin: 2px 0 8px;
+    font-size: 12px;
+    color: #5f6368;
+}
+
+.wm-diff {
+    width: 100%;
+    margin-bottom: 6px;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.wm-diff th {
+    width: 5.5em;
+    padding: 4px 8px 4px 0;
+    color: #5f6368;
+    font-weight: 500;
+    text-align: left;
+    vertical-align: top;
+    white-space: nowrap;
+}
+
+.wm-diff td {
+    padding: 4px 8px 4px 0;
+    vertical-align: top;
+    word-break: break-word;
+}
+
+.wm-diff td.new {
+    color: #137333;
+    font-weight: 600;
+}
+
+.wm-diff .wm-diff-h {
+    color: #9aa0a6;
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.wm-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.wm-spacer {
+    flex: 1;
+}
+
+.wm-reject {
+    margin-top: 8px;
+}
+
+#wm-admin-back {
+    position: fixed;
+    left: 50%;
+    top: calc(var(--inesaba-search-bottom, 58px) + 56px);
+    z-index: 12000;
+    transform: translateX(-50%);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
