@@ -210,6 +210,7 @@
     // バッジ：Lv5 から、右下に稲穂（色はそのレベルの色）
     var GUIDE_COLORS = ['#b8a88f', '#c9dba8', '#7fb35a', '#4fa3bf', '#5b8064', '#4f8a5c', '#93a84e', '#c3b04f', '#d9a23b', '#c08a2e'];
     var GUIDE_NAMES = ['種もみ', '芽ぶき', '苗', '田植え', '分けつ', '穂ばらみ', '出穂', '実り', '黄金', '稲穂'];
+    var GUIDE_RING_LEVEL = 2;    // 輪は Lv2 から（最初の投稿が承認されてから）
     var GUIDE_BADGE_LEVEL = 5;
     var EAR_GLYPH = '<path d="M12 22V9"/><path d="M12 9c-2-1-3-3-3-5 2 0 3 2 3 5zM12 13c-2-1-3.5-2.5-3.5-4.5 2 .3 3.5 2 3.5 4.5zM12 13c2-1 3.5-2.5 3.5-4.5-2 .3-3.5 2-3.5 4.5zM12 17c-2-1-3.5-2.5-3.5-4.5 2 .3 3.5 2 3.5 4.5zM12 17c2-1 3.5-2.5 3.5-4.5-2 .3-3.5 2-3.5 4.5z"/>';
 
@@ -218,9 +219,9 @@
         return c.length === 1 ? c[0] : 'conic-gradient(' + c.concat([c[0]]).join(',') + ')';
     }
 
-    // 輪つきの顔。level が 0 なら輪なし
+    // 輪つきの顔。Lv1 まで（連携していないときの 0 も）は輪なし
     function ringedAvatarHtml(name, size, level) {
-        if (!level) return avatarHtml(name, size);
+        if (!level || level < GUIDE_RING_LEVEL) return avatarHtml(name, size);
         var ring = Math.max(2, Math.round(size * 0.075));
         var gap = 2;   // 輪と顔（スキン）のあいだ（透明）。どの大きさでも 2px
         var inner = size - (ring + gap) * 2;
@@ -249,7 +250,7 @@
         if (me.linked) {
             var small = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
             btn.innerHTML = ringedAvatarHtml(me.name, small ? 34 : 44, guideLevel());
-            btn.classList.toggle('ringed', guideLevel() > 0);
+            btn.classList.toggle('ringed', guideLevel() >= GUIDE_RING_LEVEL);
             btn.title = me.name + '（ゲームと連携中）';
             btn.setAttribute('aria-label', 'アカウント');
             btn.classList.add('linked');
