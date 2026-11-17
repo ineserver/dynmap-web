@@ -4272,31 +4272,123 @@ body.inesaba-category-filtering .dynmap .mapMarker.has-pin.is-top:not(.filter-hi
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
 
-/* ---- プレイヤーのピン（webmap.js）：場所と同じしずく形のピンの丸に顔、右に名前 ---- */
+/* ---- プレイヤーのピン（webmap.js）：Google マップの「現在地の共有」と同じ形 ----
+   大きさ 0 の箱（.wm-player）がいる場所。丸い顔は上に、下向きのとがりの先がちょうどいる場所を指す。
+   名前と役職は、丸の右に丸の中心の高さでそろえる */
 /* Dynmap 本体のプレイヤー表示（顔と体力のバー）は、ピンを出している間は隠す */
 body.wm-player-pins .dynmap .playerMarker {
     display: none !important;
 }
 
-.dynmap .mapMarker.wm-player {
-    --pin-color: #5b8064;
-    /* Dynmap のプレイヤー表示と同じく、動きをなめらかに */
+/* Dynmap のプレイヤー表示と同じく、動きをなめらかに（ズームの間は短く） */
+.wm-player {
     transition: transform 0.6s ease-in-out;
 }
 
-/* ズームの間は、動きのなめらかさを切る（ずれて見えないように） */
-.dynmap .leaflet-zoom-anim .leaflet-zoom-animated.wm-player {
+.leaflet-zoom-anim .leaflet-zoom-animated.wm-player {
     transition: transform 0.25s cubic-bezier(0, 0, 0.25, 1);
 }
 
-/* 顔はピンの丸（中心は先端から 大きさ × 0.6657 上）の中に、丸く切って入れる */
-.dynmap .mapMarker.wm-player .wm-player-face {
+/* 顔の丸：縁込み 34px。下の端は場所から 6px 上（とがりの分） */
+.wm-player-avatar {
     position: absolute;
-    width: calc(var(--pin-s) * 0.72);
-    height: calc(var(--pin-s) * 0.72);
-    left: calc(var(--pin-s) * -0.36);
-    top: calc(var(--pin-s) * -1.0257);
+    left: -17px;
+    top: -40px;
+    box-sizing: border-box;
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: #3c4043;        /* 顔の絵が読めないときは、黒っぽい丸に頭文字 */
+    color: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+    transform-origin: 50% calc(100% + 6px);   /* 大きくするときは、とがりの先を動かさない */
+    transition: transform 0.15s ease;
+}
+
+.wm-player-avatar img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     border-radius: 50%;
     image-rendering: pixelated;
     pointer-events: none;
+}
+
+/* 下向きのとがり（白）。先がいる場所 */
+.wm-player-avatar::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    transform: translateX(-50%);
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 9px solid #fff;
+    pointer-events: none;
+}
+
+/* 詳細を開いているプレイヤー：赤いピンの代わりに、顔を大きく */
+.wm-player.is-selected .wm-player-avatar {
+    transform: scale(1.25);
+}
+
+/* 名前と役職 */
+.wm-player-label {
+    position: absolute;
+    left: 21px;
+    top: -23px;                 /* 丸の中心の高さ */
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.wm-player.is-selected .wm-player-label {
+    left: 25px;
+}
+
+.wm-player-name {
+    color: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+    text-shadow:
+        -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000,
+        0 -1px 0 #000, 0 1px 0 #000, -1px 0 0 #000, 1px 0 0 #000;
+}
+
+/* 役職（鯖主・管理者・ヘルパー）は色の札。色は webmap.js の ROLE_STYLE */
+.wm-player-role {
+    padding: 0 7px;
+    border-radius: 8px;
+    color: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 16px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* 引いているとき・ほかのプレイヤーと重なるときは、名前を隠す（顔は出す） */
+.wm-player.label-hidden .wm-player-label {
+    display: none;
+}
+
+/* 詳細の名前の前の顔 */
+.detail-title .wm-avatar {
+    margin-right: 8px;
+    vertical-align: -6px;
 }

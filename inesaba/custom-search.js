@@ -2564,6 +2564,9 @@
     function addHighlightMarker(item) {
         removeHighlightMarker();
 
+        // プレイヤーは赤いピンを出さない（webmap.js がプレイヤーのピン（顔）を大きくして示す）
+        if ((item.setKey || item.setId) === 'player') return;
+
         var d = window.dynmap;
         if (!d || !d.map) return;
 

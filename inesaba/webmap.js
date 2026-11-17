@@ -90,7 +90,9 @@
         shield: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
         logout: '<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
         compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
-        crosshair: '<circle cx="12" cy="12" r="8"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/>'
+        crosshair: '<circle cx="12" cy="12" r="8"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/>',
+        follow: '<path d="M12 3l7 18-7-4-7 4z"/>',
+        heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>'
     };
 
     // ---------------- 起動 ----------------
@@ -113,6 +115,7 @@
         setupAccountButton();
         setupLocateButton();
         setupPlayerPins();
+        watchDetailClose();
         installHooks();
         setupModalKeys();
 
@@ -651,19 +654,58 @@
     }
 
     // ============================================================
-    //  ほかのプレイヤー（Dynmap が配る位置）を、場所と同じピンで出す。
-    //  ピンの丸の中に顔、右に名前。連携している本人はピンにせず、現在地の青い点だけ。
+    //  ほかのプレイヤー（Dynmap が配る位置）を、Google マップの「現在地の共有」と同じ形で出す。
+    //  大きめの丸い顔に、下向きの小さなとがり（先がいる場所）。右に名前と、役職（鯖主・管理者・ヘルパーだけ）。
+    //  連携している本人はピンにせず、現在地の青い点だけ。
     //  Dynmap 本体のプレイヤー表示（.playerMarker）は CSS で隠す（body.wm-player-pins の間だけ）
     // ============================================================
-    var playerPins = {};   // アカウント名 → Leaflet のマーカー
+    var playerPins = {};        // アカウント名 → Leaflet のマーカー
+    var playerRoles = {};       // アカウント名（小文字）→ owner / admin / helper（API が LuckPerms から読む）
+    var followAccount = null;   // 「ついていく」中のプレイヤー
+    var selectedAccount = null; // 詳細を開いているプレイヤー
+    var PLAYER_LABEL_MIN_ZOOM = 4;   // これより引いているときは名前を出さない（顔だけ）
+    var ROLES_POLL_MS = 5 * 60000;
+    var ROLE_STYLE = {
+        owner: { label: '鯖主', color: '#65318e' },
+        admin: { label: '管理者', color: '#d93025' },
+        helper: { label: 'ヘルパー', color: '#3b5bdb' }
+    };
 
     function setupPlayerPins() {
-        if (!window.inesabaPinSvg) return;
         document.body.classList.add('wm-player-pins');
-        $(d).bind('playeradded playerupdated', function (e, p) { updatePlayerPin(p); });
-        $(d).bind('playerremoved', function (e, p) { if (p) removePlayerPin(p.account); });
-        $(d).bind('mapchanged worldchanged', refreshPlayerPins);
+        $(d).bind('playeradded playerupdated', function (e, p) { updatePlayerPin(p); schedulePlayerLayout(); });
+        $(d).bind('playerremoved', function (e, p) {
+            if (!p) return;
+            if (followAccount === p.account) {
+                toast(S.htmlToText(p.name || p.account) + ' さんが地図から見えなくなりました（屋内・地下・ログアウト）');
+                setFollow(null);
+            }
+            removePlayerPin(p.account);
+        });
+        $(d).bind('mapchanged worldchanged', function () { refreshPlayerPins(); });
+        d.map.on('zoomend moveend', schedulePlayerLayout);
+        d.map.on('dragstart', function () { if (followAccount) setFollow(null); });
+        loadRoles();
+        setInterval(function () { if (!document.hidden) loadRoles(); }, ROLES_POLL_MS);
         refreshPlayerPins();
+    }
+
+    function loadRoles() {
+        fetch(API + '/roles').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+            if (!j || !j.roles) return;
+            var changed = JSON.stringify(j.roles) !== JSON.stringify(playerRoles);
+            playerRoles = j.roles;
+            if (changed) refreshPlayerPins();
+        }).catch(function () { /* 役職が読めなくても、名前だけで出す */ });
+    }
+
+    function roleOf(p) {
+        var key = p && p.account ? String(p.account).toLowerCase() : '';
+        return ROLE_STYLE[playerRoles[key]] || null;
+    }
+
+    function playerName(p) {
+        return S.htmlToText(p.name || p.account) || p.account;
     }
 
     function isSelf(p) {
@@ -671,14 +713,18 @@
     }
 
     function playerIcon(p) {
-        var name = S.htmlToText(p.name || p.account) || p.account;
+        var name = playerName(p);
+        var role = roleOf(p);
         return L.divIcon({
-            className: 'mapMarker has-pin wm-player',
+            className: 'wm-player',
             iconSize: [0, 0],
             iconAnchor: [0, 0],
-            html: window.inesabaPinSvg('dot') +
-                '<img class="wm-player-face" src="' + esc(faceUrl(p.account)) + '" alt="" onerror="this.remove()">' +
-                '<span class="markerName-show">' + esc(name) + '</span>'
+            html: '<div class="wm-player-avatar">' +
+                '<span class="wm-player-initial">' + esc(String(name).charAt(0).toUpperCase()) + '</span>' +
+                '<img src="' + esc(faceUrl(p.account)) + '" alt="" onerror="this.remove()"></div>' +
+                '<div class="wm-player-label"><span class="wm-player-name">' + esc(name) + '</span>' +
+                (role ? '<span class="wm-player-role" style="background:' + role.color + '">' + esc(role.label) + '</span>' : '') +
+                '</div>'
         });
     }
 
@@ -695,10 +741,25 @@
             });
             pin.addTo(d.map);
             playerPins[p.account] = pin;
+            markSelectedPlayer();
         } else {
             pin.setLatLng(latlng);
         }
         pin._wmPlayer = p;
+        // 開いている詳細のプレイヤーなら、詳細の座標も追いかける。ついていく中なら地図も動かす
+        if (selectedAccount === p.account) {
+            var sel = S.selectedItem();
+            if (sel && sel.setKey === 'player' && sel.obj && sel.obj.player && sel.obj.player.account === p.account) {
+                sel.obj.x = p.location.x; sel.obj.y = p.location.y; sel.obj.z = p.location.z;
+            } else {
+                selectedAccount = null;
+                markSelectedPlayer();
+            }
+        }
+        if (followAccount === p.account) {
+            if (!document.body.classList.contains('detail-active') || selectedAccount !== p.account) setFollow(null);
+            else S.setViewInVisibleArea(latlng, d.map.getZoom());
+        }
     }
 
     function removePlayerPin(account) {
@@ -706,23 +767,108 @@
         if (pin) { d.map.removeLayer(pin); delete playerPins[account]; }
     }
 
-    // ワールド・地図を変えたとき・連携が変わったとき（本人のピンを出す／消す）に作り直す
+    // ワールド・地図を変えたとき・連携が変わったとき（本人のピンを出す／消す）・役職が変わったときに作り直す
     function refreshPlayerPins() {
         if (!document.body.classList.contains('wm-player-pins')) return;
         Object.keys(playerPins).forEach(removePlayerPin);
         var players = d.players || {};
         for (var k in players) updatePlayerPin(players[k]);
+        schedulePlayerLayout();
     }
 
-    // プレイヤーのピンを押したら、その場所の詳細（最寄り駅・座標など）を出す
+    // 名前の出し方：引いているときは出さない。ほかのプレイヤーの顔・名前と重なる名前は隠す（顔はいつも出す）。
+    // 開いているプレイヤーの名前は、いつも出す
+    var playerLayoutQueued = false;
+    function schedulePlayerLayout() {
+        if (playerLayoutQueued) return;
+        playerLayoutQueued = true;
+        setTimeout(function () { playerLayoutQueued = false; layoutPlayerLabels(); }, 0);
+    }
+
+    function layoutPlayerLabels() {
+        var zoomedOut = d.map.getZoom() < PLAYER_LABEL_MIN_ZOOM;
+        var items = [];
+        Object.keys(playerPins).forEach(function (acct) {
+            var el = playerPins[acct].getElement && playerPins[acct].getElement();
+            if (!el) return;
+            var role = playerRoles[String(acct).toLowerCase()];
+            items.push({ el: el, acct: acct, rank: acct === selectedAccount ? 9 : (role === 'owner' ? 3 : role === 'admin' ? 2 : role === 'helper' ? 1 : 0) });
+        });
+        items.sort(function (a, b) { return b.rank - a.rank || (a.acct < b.acct ? -1 : 1); });
+        var placed = [];
+        // 顔はどれも出すので、先に全部の顔を置き場所に入れる
+        items.forEach(function (it) {
+            var av = it.el.querySelector('.wm-player-avatar');
+            if (av) it.avatar = av.getBoundingClientRect();
+            if (it.avatar) placed.push(it.avatar);
+        });
+        function hit(r) {
+            for (var i = 0; i < placed.length; i++) {
+                var b = placed[i];
+                if (b === r) continue;
+                if (r.left < b.right + 2 && r.right + 2 > b.left && r.top < b.bottom + 2 && r.bottom + 2 > b.top) return true;
+            }
+            return false;
+        }
+        items.forEach(function (it) {
+            var label = it.el.querySelector('.wm-player-label');
+            if (!label) return;
+            it.el.classList.remove('label-hidden');
+            if (it.acct !== selectedAccount && zoomedOut) { it.el.classList.add('label-hidden'); return; }
+            var r = label.getBoundingClientRect();
+            if (it.acct !== selectedAccount && hit(r)) { it.el.classList.add('label-hidden'); return; }
+            placed.push(r);
+        });
+    }
+
+    // 詳細を開いているプレイヤーのピンに印（赤いピンの代わりに、顔を大きく）
+    function markSelectedPlayer() {
+        Object.keys(playerPins).forEach(function (acct) {
+            var el = playerPins[acct].getElement && playerPins[acct].getElement();
+            if (el) el.classList.toggle('is-selected', acct === selectedAccount);
+            playerPins[acct].setZIndexOffset(acct === selectedAccount ? 16000 : 15000);
+        });
+    }
+
+    // プレイヤーのピンを押したら、詳細（体力・住所・最寄り駅・座標など。ついていくボタン）を出す
     function openPlayer(p) {
         if (!p || !p.location) return;
-        var name = S.htmlToText(p.name || p.account) || p.account;
+        var name = playerName(p);
+        var role = roleOf(p);
         var item = {
-            obj: { x: p.location.x, y: p.location.y, z: p.location.z, label: esc(name), desc: '' },
-            type: 'marker', label: esc(name), setName: 'プレイヤー', setKey: 'player', setId: 'player'
+            obj: {
+                x: p.location.x, y: p.location.y, z: p.location.z, label: esc(name), desc: '',
+                player: { account: p.account, health: p.health, armor: p.armor }
+            },
+            type: 'marker', label: esc(name), setName: role ? role.label : 'プレイヤー', setKey: 'player', setId: 'player'
         };
+        if (followAccount && followAccount !== p.account) setFollow(null);
+        selectedAccount = p.account;
         S.showDetailPanel(item);
+        markSelectedPlayer();
+        schedulePlayerLayout();
+    }
+
+    // ついていく（そのプレイヤーが動くと地図も動く）。null でやめる
+    function setFollow(account) {
+        followAccount = account;
+        var sel = S.selectedItem();
+        if (sel && sel.setKey === 'player') S.refreshDetail();
+        if (account && playerPins[account]) S.setViewInVisibleArea(playerPins[account].getLatLng(), Math.max(d.map.getZoom(), 4));
+    }
+
+    // 詳細を閉じたら、選んでいる印とついていくをやめる
+    function watchDetailClose() {
+        var panel = document.getElementById('detail-panel');
+        if (!panel || !window.MutationObserver) return;
+        new MutationObserver(function () {
+            if (!document.body.classList.contains('detail-active') && (selectedAccount || followAccount)) {
+                selectedAccount = null;
+                followAccount = null;
+                markSelectedPlayer();
+                schedulePlayerLayout();
+            }
+        }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     }
 
     // 方角（8 方位。北は -Z）
@@ -737,6 +883,10 @@
     function installHooks() {
         // 「保存」ボタン
         window.inesabaDetailButtons = function (item) {
+            if (item.setKey === 'player' && item.obj && item.obj.player) {
+                var on = followAccount === item.obj.player.account;
+                return [{ id: 'wm-follow', label: on ? 'ついていくのをやめる' : 'ついていく', svg: ICON.follow, active: on }];
+            }
             var ref = savedRefFor(item);
             if (!ref) return [];
             var saved = !!savedRefs[ref];
@@ -744,10 +894,18 @@
         };
         window.inesabaDetailAction = function (action, item) {
             if (action === 'wm-save') toggleSave(item);
+            if (action === 'wm-follow' && item.obj && item.obj.player) {
+                var acct = item.obj.player.account;
+                setFollow(followAccount === acct ? null : acct);
+            }
         };
 
         // 現在地からの距離・方角・時間
         window.inesabaDetailRows = function (item, point, row) {
+            var pl = item.obj && item.obj.player;
+            if (pl && typeof pl.health === 'number') {
+                row(ICON.heart, '体力 ' + Math.round(pl.health) + ' / 20' + (typeof pl.armor === 'number' && pl.armor > 0 ? ' · 防具 ' + Math.round(pl.armor) + ' / 20' : ''));
+            }
             var here = window.inesabaCurrentLocation();
             if (!here || !point) return;
             if (item.obj && item.obj.world && item.obj.world !== d.world.name) return;
@@ -785,6 +943,10 @@
 
         window.inesabaDetailBind = function (panel, item, point) {
             var o = item.obj || {};
+            if (o.player) {
+                var title = panel.querySelector('.detail-title');
+                if (title && !title.querySelector('.wm-avatar')) title.insertAdjacentHTML('afterbegin', avatarHtml(o.player.account, 28));
+            }
             panel.querySelectorAll('[data-wm]').forEach(function (b) {
                 b.addEventListener('click', function (e) {
                     e.stopPropagation();
