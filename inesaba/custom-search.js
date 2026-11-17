@@ -533,7 +533,6 @@
         });
 
         searchInput.addEventListener('input', function (e) {
-            document.body.classList.remove('wm-rail-hidden');   // 左の列ごと閉じていたら開く（webmap.js）
             leaveDetailForSearch();
             // ✕ボタンの表示制御（カテゴリを選んでいるときも✕を出す）
             if (e.target.value.length > 0) {
@@ -1381,7 +1380,6 @@
 
     // カテゴリを選ぶ（null で解除）。詳細パネルを開いていたら閉じて、一覧に切り替える
     function chooseCategory(key) {
-        document.body.classList.remove('wm-rail-hidden');   // 左の列ごと閉じていたら開く（webmap.js）
         setActiveCategory(key);
         if (document.body.classList.contains('detail-active')) {
             closeDetailPanel();
@@ -2165,7 +2163,6 @@
         if (!panel) return;
 
         selectedMarker = item;
-        document.body.classList.remove('wm-rail-hidden');   // 左の列ごと閉じていたら開く（webmap.js）
         if (opts && opts.fromSearch) showPlaceNameInSearch(item);
         var target = item.obj;
         var point = objectPoint(target, item.type);

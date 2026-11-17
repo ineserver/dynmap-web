@@ -4630,74 +4630,30 @@ body.wm-player-pins .dynmap .playerMarker {
         left: 82px !important;
     }
 
-    /* ---- 「閉じる」で列ごと閉じたとき：列・詳細・一覧を隠し、検索窓だけを左の端の近くに出す ---- */
-    body.wm-rail.wm-rail-hidden #wm-rail,
-    body.wm-rail.wm-rail-hidden #detail-panel,
-    body.wm-rail.wm-rail-hidden #search-results,
-    body.wm-rail.wm-rail-hidden #search-options {
-        display: none !important;
-    }
-
-    body.wm-rail.wm-rail-hidden:not(.wm-panel-open) #custom-sidebar {
-        top: 16px;
-        left: 34px;                 /* 左の端の「開く」のつまみ（幅 24px）の右 */
-        bottom: auto;
-        width: 360px;
-        border-radius: 12px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    }
-
-    body.wm-rail.wm-rail-hidden:not(.wm-panel-open) #custom-sidebar .search-container {
-        position: relative !important;
-        top: auto;
-        left: auto;
-        width: auto;
-        margin: 0;
-        box-shadow: none;
-    }
-
-    body.wm-rail.wm-rail-hidden:not(.wm-panel-open) #category-chips {
-        left: 402px;
-        max-width: calc(100vw - 402px - 70px);
-    }
-
-    body.wm-rail.wm-rail-hidden:not(.wm-panel-open) #unified-control,
-    body.wm-rail.wm-rail-hidden:not(.wm-panel-open) #scale-bar {
-        left: 34px !important;
-    }
-
-    /* 左の端の「開く」のつまみ（列ごと閉じている間だけ） */
-    #wm-rail-open {
-        display: none;
-    }
-
-    body.wm-rail.wm-rail-hidden #wm-rail-open {
-        position: fixed;
-        left: 0;
-        top: 50%;
-        z-index: 10000;
+    /* ---- 列のいちばん上：いねさばのアイコン（ホームページへ）。検索窓の先頭のアイコンは、PC では出さない ---- */
+    .wm-rail-logo {
+        flex-shrink: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        width: 24px;
-        height: 48px;
-        padding: 0;
-        border: none;
-        border-radius: 0 10px 10px 0;
-        background: #e9f0eb;
-        color: #2f4a37;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-        transform: translateY(-50%);
-        cursor: pointer;
+        width: 72px;
+        padding: 4px 0 10px;
     }
 
-    body.wm-rail.wm-rail-hidden #wm-rail-open:hover {
-        background: #dbe8de;
+    .wm-rail-logo img {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        object-fit: cover;
+        transition: transform 0.15s;
     }
 
-    #wm-rail-open .wm-icon {
-        width: 18px;
-        height: 18px;
+    .wm-rail-logo:hover img {
+        transform: scale(1.06);
+    }
+
+    body.wm-rail #custom-sidebar .search-container > a:first-child {
+        display: none !important;
     }
 
     /* ---- アカウントのボタンは画面の右上（Google マップと同じ。検索窓の縦の中央にそろえる） ---- */

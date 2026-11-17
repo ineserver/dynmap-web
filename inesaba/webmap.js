@@ -258,13 +258,11 @@
 
     // ============================================================
     //  左の縦の列（PC だけ。Google マップと同じ。スマホでは CSS で隠す）
-    //  上：閉じる（左のパネルをたたむ／広げる）・保存済み・ホーム
+    //  上：いねさばのアイコン（ホームページへ）・保存済み・ホーム
     //  下：場所を追加・管理画面（運営だけ。承認待ちの件数の札つき）
     // ============================================================
-    var RAIL_ICON = {
-        collapse: '<path d="M15 5l-7 7 7 7"/>',
-        expand: '<path d="M9 5l7 7-7 7"/>'
-    };
+    var HOME_PAGE_URL = 'https://www.1necat.net';
+    var LOGO_URL = 'https://img.1necat.net/%E6%96%B0%E3%83%AD%E3%82%B4.png';
     var adminPending = 0;
     // 「使い方」のページ（いねさばのホームページ）。空のあいだは、列に出さない
     var HELP_URL = '';
@@ -280,7 +278,8 @@
         rail.id = 'wm-rail';
         rail.setAttribute('aria-label', 'メニュー');
         rail.innerHTML =
-            railItem('collapse', RAIL_ICON.collapse, '閉じる') +
+            '<a class="wm-rail-logo" href="' + HOME_PAGE_URL + '" target="_blank" rel="noopener" title="いねさば（ホームページ）">' +
+            '<img src="' + LOGO_URL + '" alt="いねさば"></a>' +
             railItem('saved', S.GLYPHS.bookmark, '保存済み') +
             railItem('home', S.GLYPHS.house, 'ホーム') +
             '<div class="wm-rail-spacer"></div>' +
@@ -288,18 +287,6 @@
             railItem('admin', ICON.shield, '管理画面') +
             railItem('help', ICON.help, '使い方');
         document.body.appendChild(rail);
-        // 列ごと閉じたときに、左の端に出す「開く」のつまみ
-        var opener = document.createElement('button');
-        opener.type = 'button';
-        opener.id = 'wm-rail-open';
-        opener.title = 'メニューを開く';
-        opener.setAttribute('aria-label', 'メニューを開く');
-        opener.innerHTML = svg(RAIL_ICON.expand);
-        opener.addEventListener('click', function (e) {
-            e.stopPropagation();
-            document.body.classList.remove('wm-rail-hidden');
-        });
-        document.body.appendChild(opener);
         document.body.classList.add('wm-rail');   // 列があるときだけ、CSS が左の部品をずらす
         rail.addEventListener('click', function (e) {
             var b = e.target.closest('.wm-rail-item');
@@ -324,9 +311,8 @@
     function updateRail() {
         var rail = document.getElementById('wm-rail');
         if (!rail) return;
-        var hidden = document.body.classList.contains('wm-rail-hidden');
-        // 薄い緑の列を広げて、白い箱（詳細・一覧）を乗せる（CSS の body.wm-panel-open）。列ごと閉じている間は広げない
-        document.body.classList.toggle('wm-panel-open', !hidden && panelOpen());
+        // 薄い緑の列を広げて、白い箱（詳細・一覧）を乗せる（CSS の body.wm-panel-open）
+        document.body.classList.toggle('wm-panel-open', panelOpen());
         var active = S.activeCategory && S.activeCategory();
         rail.querySelector('[data-id="saved"]').classList.toggle('active', active === 'saved');
         rail.querySelector('[data-id="home"]').classList.toggle('active', active === 'home');
@@ -339,10 +325,7 @@
     }
 
     function onRail(id) {
-        if (id === 'collapse') {
-            // 列ごと閉じる（開いている詳細・一覧も隠す。左の端の「開く」で元に戻る）
-            document.body.classList.add('wm-rail-hidden');
-        } else if (id === 'help') {
+        if (id === 'help') {
             if (HELP_URL) window.open(HELP_URL, '_blank', 'noopener');
         } else if (id === 'saved' || id === 'home') {
             if (!me.linked) { openLinkDialog((id === 'saved' ? '保存済み' : 'ホーム') + 'を見るには、ゲームとの連携が必要です'); return; }
