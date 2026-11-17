@@ -4394,17 +4394,19 @@ body.wm-player-pins .dynmap .playerMarker {
 }
 
 /* =====================================================================
-   左の縦の列（webmap.js。PC だけ。Google マップと同じ）
-   上：閉じる・保存済み・ホーム／下：場所を追加・管理画面
-   あわせて、検索窓・パネル・チップなど左の部品を、列の幅（72px）だけ右へずらす。
-   アカウントのボタンは画面の右上へ（スマホは今までどおり検索窓の右）
+   左の縦の列（webmap.js。PC だけ。Google マップと同じ 2 枚の層）
+   レイヤー1：薄い緑の列。左のパネルを開くと、パネルの分まで右へ広がる
+   レイヤー2：詳細・一覧は、その上に乗る白い角丸の箱（上・右・下に 8px のすき間）
+   検索窓は、開いていても閉じていても同じ場所（左 82px・上 16px・幅 360px）。
+   列は webmap.js が body に .wm-rail を付けたときだけ効く（読めなかったときは今までの形のまま）。
+   アカウントのボタンは画面の右上（スマホは今までどおり検索窓の右）
    ===================================================================== */
 #wm-rail {
     display: none;
 }
 
 @media (min-width: 769px) {
-    #wm-rail {
+    body.wm-rail #wm-rail {
         position: fixed;
         top: 0;
         bottom: 0;
@@ -4414,14 +4416,23 @@ body.wm-player-pins .dynmap .playerMarker {
         width: 72px;
         display: flex;
         flex-direction: column;
-        align-items: stretch;
+        align-items: flex-start;
         padding: 10px 0;
-        background: #fff;
-        border-right: 1px solid #e8eaed;
+        overflow: hidden;
+        background: #e9f0eb;        /* いねさばの緑（#5b8064）をうすくした色 */
         font-family: 'Noto Sans JP', sans-serif;
+        transition: width 0.2s ease;
+    }
+
+    /* パネルを開いたら、薄い緑がパネルの分まで右へ広がる（箱 380px ＋ 右のすき間 8px） */
+    body.wm-rail.wm-panel-open #wm-rail {
+        width: 460px;
     }
 
     .wm-rail-item {
+        flex-shrink: 0;
+        box-sizing: border-box;
+        width: 72px;                /* 広がっても、ボタンは左の 72px の中 */
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -4429,7 +4440,7 @@ body.wm-player-pins .dynmap .playerMarker {
         padding: 8px 2px;
         border: none;
         background: none;
-        color: #3c4043;
+        color: #2f4a37;
         font-family: inherit;
         cursor: pointer;
     }
@@ -4455,12 +4466,12 @@ body.wm-player-pins .dynmap .playerMarker {
     }
 
     .wm-rail-item:hover .wm-rail-icon {
-        background: #f1f3f4;
+        background: rgba(91, 128, 100, 0.14);
     }
 
     .wm-rail-item.active .wm-rail-icon {
-        background: #dcebe0;
-        color: #2d5a3a;
+        background: #c9ddcf;
+        color: #24452f;
     }
 
     .wm-rail-item:disabled {
@@ -4492,7 +4503,7 @@ body.wm-player-pins .dynmap .playerMarker {
         min-width: 17px;
         height: 17px;
         padding: 0 4px;
-        border: 2px solid #fff;
+        border: 2px solid #e9f0eb;
         border-radius: 9px;
         background: #d93025;
         color: #fff;
@@ -4506,50 +4517,99 @@ body.wm-player-pins .dynmap .playerMarker {
         display: none;
     }
 
-    /* ---- 左の部品を、列の幅だけ右へ ---- */
-    #custom-sidebar {
+    /* ---- 閉じているとき：検索窓のカードは列の右に浮かせる ---- */
+    body.wm-rail #custom-sidebar {
+        top: 16px;
         left: 82px;
+        z-index: 10001;             /* 薄い緑の列より手前 */
     }
 
-    body.detail-active #custom-sidebar {
-        left: 72px;
-    }
-
-    #category-chips {
+    body.wm-rail #category-chips {
+        top: 20px;                  /* 検索窓の縦の中央（16 + 48/2 = 40px）にそろえる */
         left: 450px;
         max-width: calc(100vw - 450px - 70px);    /* 右上のアカウントのボタンの分もあける */
     }
 
-    body.detail-active #category-chips {
-        left: 460px;
-        max-width: calc(100vw - 460px - 70px);
-    }
-
-    #unified-control {
+    body.wm-rail #unified-control {
         left: 82px;
     }
 
-    body.detail-active #unified-control {
-        left: 462px;
-    }
-
-    #scale-bar {
+    body.wm-rail #scale-bar {
         left: 82px !important;
     }
 
-    body.detail-active #scale-bar {
-        left: 462px !important;
+    /* ---- 開いているとき：白い角丸の箱（レイヤー2）---- */
+    body.wm-rail.wm-panel-open #custom-sidebar {
+        top: 8px;
+        bottom: 8px;
+        left: 72px;
+        width: 380px;
+        max-height: none;
+        border-radius: 16px;
+        box-shadow: 0 1px 3px rgba(60, 64, 67, 0.18);
     }
 
-    /* ---- 「閉じる」で左のパネルをたたんだとき：検索窓だけのカードに戻す ---- */
-    body.wm-panel-collapsed #detail-panel,
-    body.wm-panel-collapsed #search-results,
-    body.wm-panel-collapsed #search-options {
+    /* 検索窓は箱の中の上。画面の上では閉じているときと同じ場所（82px, 16px） */
+    body.wm-rail.wm-panel-open #custom-sidebar .search-container {
+        position: relative !important;
+        top: auto;
+        left: auto;
+        flex-shrink: 0;
+        box-sizing: border-box;
+        width: 360px;
+        margin: 8px 10px 0;
+        z-index: 2;
+        border-radius: 12px !important;
+        border-bottom: none !important;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    /* 詳細のときは、検索窓を絵の上に浮かせる（場所は同じ） */
+    body.wm-rail.wm-panel-open.detail-active #custom-sidebar .search-container {
+        position: absolute !important;
+        top: 8px;
+        left: 10px;
+        margin: 0;
+    }
+
+    /* 一覧は、検索窓の下から箱の下まで */
+    body.wm-rail.wm-panel-open #search-results {
+        flex: 1 1 auto;
+        max-height: none;
+        margin-top: 8px;
+        border-radius: 0 0 16px 16px;
+    }
+
+    body.wm-rail.wm-panel-open #search-options {
+        flex-shrink: 0;
+        margin: 6px 10px 0;
+        border: none !important;
+        border-radius: 8px;
+    }
+
+    /* 地図の上の部品は、広がった薄い緑の右へ */
+    body.wm-rail.wm-panel-open #category-chips {
+        left: 470px;
+        max-width: calc(100vw - 470px - 70px);
+    }
+
+    body.wm-rail.wm-panel-open #unified-control {
+        left: 470px;
+    }
+
+    body.wm-rail.wm-panel-open #scale-bar {
+        left: 470px !important;
+    }
+
+    /* ---- 「閉じる」で左のパネルをたたんだとき：中身を隠して、検索窓だけのカードに戻す ---- */
+    body.wm-rail.wm-panel-collapsed #detail-panel,
+    body.wm-rail.wm-panel-collapsed #search-results,
+    body.wm-rail.wm-panel-collapsed #search-options {
         display: none !important;
     }
 
-    body.detail-active.wm-panel-collapsed #custom-sidebar {
-        top: 10px;
+    body.wm-rail.detail-active:not(.wm-panel-open) #custom-sidebar {
+        top: 16px;
         left: 82px;
         bottom: auto;
         width: 360px;
@@ -4557,7 +4617,7 @@ body.wm-player-pins .dynmap .playerMarker {
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
     }
 
-    body.detail-active.wm-panel-collapsed #custom-sidebar .search-container {
+    body.wm-rail.detail-active:not(.wm-panel-open) #custom-sidebar .search-container {
         position: relative !important;
         top: auto;
         left: auto;
@@ -4565,22 +4625,22 @@ body.wm-player-pins .dynmap .playerMarker {
         box-shadow: none;
     }
 
-    body.detail-active.wm-panel-collapsed #category-chips {
+    body.wm-rail.detail-active:not(.wm-panel-open) #category-chips {
         left: 450px;
         max-width: calc(100vw - 450px - 70px);
     }
 
-    body.detail-active.wm-panel-collapsed #unified-control,
-    body.detail-active.wm-panel-collapsed #scale-bar {
+    body.wm-rail.detail-active:not(.wm-panel-open) #unified-control,
+    body.wm-rail.detail-active:not(.wm-panel-open) #scale-bar {
         left: 82px !important;
     }
 
-    /* ---- アカウントのボタンは画面の右上（Google マップと同じ） ---- */
+    /* ---- アカウントのボタンは画面の右上（Google マップと同じ。検索窓の縦の中央にそろえる） ---- */
     .wm-account {
         position: fixed;
-        top: 10px;
+        top: 18px;
         right: 12px;
-        z-index: 10001;
+        z-index: 10002;
         width: 44px;
         height: 44px;
         margin: 0;
@@ -4597,7 +4657,7 @@ body.wm-player-pins .dynmap .playerMarker {
         height: 36px !important;
     }
 
-    /* 計測中・場所を選び直している間は、列とアカウントも隠す（地図を広く使う） */
+    /* 場所を選び直している間は、列とアカウントも隠す（地図を広く使う） */
     body.wm-picking #wm-rail,
     body.wm-picking .wm-account {
         visibility: hidden;

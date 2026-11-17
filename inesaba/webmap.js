@@ -284,6 +284,7 @@
             railItem('add', ICON.add, '場所を追加') +
             railItem('admin', ICON.shield, '管理画面');
         document.body.appendChild(rail);
+        document.body.classList.add('wm-rail');   // 列があるときだけ、CSS が左の部品をずらす
         rail.addEventListener('click', function (e) {
             var b = e.target.closest('.wm-rail-item');
             if (!b || b.disabled) return;
@@ -310,6 +311,8 @@
         var collapsed = document.body.classList.contains('wm-panel-collapsed');
         // たたんだまま中身がなくなったら（× で閉じたなど）、たたんだ印も外す
         if (collapsed && !panelOpen()) { document.body.classList.remove('wm-panel-collapsed'); collapsed = false; }
+        // 薄い緑の列を広げて、白い箱（詳細・一覧）を乗せる（CSS の body.wm-panel-open）
+        document.body.classList.toggle('wm-panel-open', !collapsed && panelOpen());
         var c = rail.querySelector('[data-id="collapse"]');
         c.querySelector('.wm-rail-icon').firstChild.outerHTML = svg(collapsed ? RAIL_ICON.expand : RAIL_ICON.collapse);
         c.querySelector('.wm-rail-label').textContent = collapsed ? '開く' : '閉じる';
