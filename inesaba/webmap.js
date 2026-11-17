@@ -15,6 +15,10 @@
 (function () {
     'use strict';
 
+    // 二重に読み込まれても、動くのは 1 回だけ
+    if (window.inesabaWebmapLoaded) return;
+    window.inesabaWebmapLoaded = true;
+
     // ---------------- API ----------------
     // 本番は api.1necat.net。localhost で開いたときは、同じ PC の API（4000 番）を使う。
     // 試すときは localStorage の inesaba.webmapApi に別の API を書いておける（例: http://localhost:4100/api/webmap）

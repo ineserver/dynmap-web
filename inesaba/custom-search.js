@@ -1,6 +1,18 @@
 // Dynmap Custom Search Addon v4 (Google Maps Style with Detail Panel)
 // js/inesaba.js から読み込まれる。
 (function () {
+    // webmap.js（ゲームとの連携・保存・現在地・場所の登録）を読み込む。
+    // 入口の js/inesaba.js は Cloudflare やブラウザに数時間キャッシュされるので、
+    // 毎回新しく読まれるこのファイル（?_=時刻 付き）から読む
+    (function loadWebmap() {
+        var self = document.currentScript && document.currentScript.src;
+        if (!self || window.inesabaWebmapRequested) return;
+        window.inesabaWebmapRequested = true;
+        var s = document.createElement('script');
+        s.src = self.replace(/custom-search\.js(\?.*)?$/, 'webmap.js?_=' + new Date().getTime());
+        document.head.appendChild(s);
+    })();
+
     var selectedMarker = null;
     var highlightMarker = null; // 選択中マーカーの赤いピン
     var closeLayerUI = function () {}; // 左下の並び・一覧・シートを閉じる（setupUnifiedControl で中身を入れる）
