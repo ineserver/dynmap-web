@@ -259,6 +259,8 @@ window.InesabaMarkers = function (dynmap, configuration) {
 
 	// グローバルに公開（検索結果の一覧・詳細パネルのアイコンで使う）
 	window.createMarkerSVGIcon = createSVGIcon;
+	// ピンの SVG（プレイヤーのピンなど、webmap.js でも同じ形を使う）。関数の宣言は下にあるが、巻き上げで使える
+	window.inesabaPinSvg = function (glyphName) { return pinSvg(glyphName); };
 
 	// ■ 地図上のマーカーのピン（白いしずく形の中に色の丸と白い絵柄）
 	// 形は Fable がデザインしたもの（角の丸みが 50%/50%/50%/10% の正方形を -45° 回したしずく形）。

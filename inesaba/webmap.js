@@ -103,7 +103,6 @@
             setTimeout(function () { ready(fn); }, 100);
         }
     }
-    ready(init);
 
     function init() {
         S = window.inesabaSearch;
@@ -113,6 +112,7 @@
         setupSavedCategory();
         setupAccountButton();
         setupLocateButton();
+        setupPlayerPins();
         installHooks();
         setupModalKeys();
 
@@ -163,6 +163,7 @@
         redrawIfSavedChanged();
         S.refreshCategories();
         updateDot();
+        refreshPlayerPins();   // 本人のピンは出さない
     }
 
     function setupAccountButton() {
@@ -647,6 +648,81 @@
         var el = dotMarker.getElement && dotMarker.getElement();
         var cone = el && el.querySelector('.wm-loc-cone');
         if (cone) cone.style.transform = 'rotate(' + deg.toFixed(1) + 'deg)';
+    }
+
+    // ============================================================
+    //  ほかのプレイヤー（Dynmap が配る位置）を、場所と同じピンで出す。
+    //  ピンの丸の中に顔、右に名前。連携している本人はピンにせず、現在地の青い点だけ。
+    //  Dynmap 本体のプレイヤー表示（.playerMarker）は CSS で隠す（body.wm-player-pins の間だけ）
+    // ============================================================
+    var playerPins = {};   // アカウント名 → Leaflet のマーカー
+
+    function setupPlayerPins() {
+        if (!window.inesabaPinSvg) return;
+        document.body.classList.add('wm-player-pins');
+        $(d).bind('playeradded playerupdated', function (e, p) { updatePlayerPin(p); });
+        $(d).bind('playerremoved', function (e, p) { if (p) removePlayerPin(p.account); });
+        $(d).bind('mapchanged worldchanged', refreshPlayerPins);
+        refreshPlayerPins();
+    }
+
+    function isSelf(p) {
+        return !!(me.linked && me.name && p.account && String(p.account).toLowerCase() === String(me.name).toLowerCase());
+    }
+
+    function playerIcon(p) {
+        var name = S.htmlToText(p.name || p.account) || p.account;
+        return L.divIcon({
+            className: 'mapMarker has-pin wm-player',
+            iconSize: [0, 0],
+            iconAnchor: [0, 0],
+            html: window.inesabaPinSvg('dot') +
+                '<img class="wm-player-face" src="' + esc(faceUrl(p.account)) + '" alt="" onerror="this.remove()">' +
+                '<span class="markerName-show">' + esc(name) + '</span>'
+        });
+    }
+
+    function updatePlayerPin(p) {
+        if (!p || !p.location || !p.account) return;
+        if (isSelf(p) || p.location.world !== d.world) { removePlayerPin(p.account); return; }
+        var latlng = d.getProjection().fromLocationToLatLng(p.location);
+        var pin = playerPins[p.account];
+        if (!pin) {
+            pin = L.marker(latlng, { icon: playerIcon(p), zIndexOffset: 15000, keyboard: false });
+            pin.on('click', function (ev) {
+                if (ev && ev.originalEvent) L.DomEvent.stop(ev.originalEvent);
+                openPlayer(pin._wmPlayer);
+            });
+            pin.addTo(d.map);
+            playerPins[p.account] = pin;
+        } else {
+            pin.setLatLng(latlng);
+        }
+        pin._wmPlayer = p;
+    }
+
+    function removePlayerPin(account) {
+        var pin = playerPins[account];
+        if (pin) { d.map.removeLayer(pin); delete playerPins[account]; }
+    }
+
+    // ワールド・地図を変えたとき・連携が変わったとき（本人のピンを出す／消す）に作り直す
+    function refreshPlayerPins() {
+        if (!document.body.classList.contains('wm-player-pins')) return;
+        Object.keys(playerPins).forEach(removePlayerPin);
+        var players = d.players || {};
+        for (var k in players) updatePlayerPin(players[k]);
+    }
+
+    // プレイヤーのピンを押したら、その場所の詳細（最寄り駅・座標など）を出す
+    function openPlayer(p) {
+        if (!p || !p.location) return;
+        var name = S.htmlToText(p.name || p.account) || p.account;
+        var item = {
+            obj: { x: p.location.x, y: p.location.y, z: p.location.z, label: esc(name), desc: '' },
+            type: 'marker', label: esc(name), setName: 'プレイヤー', setKey: 'player', setId: 'player'
+        };
+        S.showDetailPanel(item);
     }
 
     // 方角（8 方位。北は -Z）
@@ -1312,4 +1388,7 @@
             if (modalEl && modalEl.style.display !== 'none') { closeModal(); e.stopPropagation(); }
         }, true);
     }
+
+    // 起動はファイルの最後で（上の var の値がそろってから。準備ができていればすぐ init が走るため）
+    ready(init);
 })();

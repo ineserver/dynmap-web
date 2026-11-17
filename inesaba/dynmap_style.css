@@ -4271,3 +4271,32 @@ body.inesaba-category-filtering .dynmap .mapMarker.has-pin.is-top:not(.filter-hi
     transform: translateX(-50%);
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
+
+/* ---- プレイヤーのピン（webmap.js）：場所と同じしずく形のピンの丸に顔、右に名前 ---- */
+/* Dynmap 本体のプレイヤー表示（顔と体力のバー）は、ピンを出している間は隠す */
+body.wm-player-pins .dynmap .playerMarker {
+    display: none !important;
+}
+
+.dynmap .mapMarker.wm-player {
+    --pin-color: #5b8064;
+    /* Dynmap のプレイヤー表示と同じく、動きをなめらかに */
+    transition: transform 0.6s ease-in-out;
+}
+
+/* ズームの間は、動きのなめらかさを切る（ずれて見えないように） */
+.dynmap .leaflet-zoom-anim .leaflet-zoom-animated.wm-player {
+    transition: transform 0.25s cubic-bezier(0, 0, 0.25, 1);
+}
+
+/* 顔はピンの丸（中心は先端から 大きさ × 0.6657 上）の中に、丸く切って入れる */
+.dynmap .mapMarker.wm-player .wm-player-face {
+    position: absolute;
+    width: calc(var(--pin-s) * 0.72);
+    height: calc(var(--pin-s) * 0.72);
+    left: calc(var(--pin-s) * -0.36);
+    top: calc(var(--pin-s) * -1.0257);
+    border-radius: 50%;
+    image-rendering: pixelated;
+    pointer-events: none;
+}
