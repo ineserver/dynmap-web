@@ -508,11 +508,21 @@
         var closeSearchBtn = document.getElementById('close-search');
         var isComposing = false;  // IME変換中かどうかのフラグ
 
+        // 詳細を開いたまま文字を打ち始めたら、詳細を閉じて検索の一覧だけにする（詳細と一覧を同時に出さない）。
+        // 検索窓の場所の名前は、元の検索の文字に戻さず、打った文字のままにする
+        function leaveDetailForSearch() {
+            if (!document.body.classList.contains('detail-active')) return;
+            placeNameInSearch = null;
+            searchQueryBeforeDetail = '';
+            closeDetailPanel();
+        }
+
         // IME変換中の入力にも対応
         searchInput.addEventListener('compositionstart', function () {
             isComposing = true;
         });
         searchInput.addEventListener('compositionupdate', function (e) {
+            leaveDetailForSearch();
             // 変換中のひらがなでも検索を実行
             var fakeEvent = { target: { value: e.data || e.target.value } };
             performHybridSearch(fakeEvent);
@@ -523,7 +533,8 @@
         });
 
         searchInput.addEventListener('input', function (e) {
-            document.body.classList.remove('wm-panel-collapsed');   // 左のパネルをたたんでいたら広げる（webmap.js）
+            document.body.classList.remove('wm-rail-hidden');   // 左の列ごと閉じていたら開く（webmap.js）
+            leaveDetailForSearch();
             // ✕ボタンの表示制御（カテゴリを選んでいるときも✕を出す）
             if (e.target.value.length > 0) {
                 closeSearchBtn.classList.add('visible');
@@ -549,6 +560,7 @@
             if (!this.value) this.placeholder = 'ここで検索...';
         });
         searchInput.addEventListener('focus', function () {
+            if (document.body.classList.contains('detail-active')) return;   // 詳細のまま（打ち始めたら一覧へ）
             if (this.value.length > 0) {
                 // 検索窓が開いている場所の名前のときは、その名前で候補を出し直す（前の検索の一覧が出ないように）
                 if (placeNameInSearch !== null && this.value === placeNameInSearch) performHybridSearch({ target: this });
@@ -1369,7 +1381,7 @@
 
     // カテゴリを選ぶ（null で解除）。詳細パネルを開いていたら閉じて、一覧に切り替える
     function chooseCategory(key) {
-        document.body.classList.remove('wm-panel-collapsed');   // 左のパネルをたたんでいたら広げる（webmap.js）
+        document.body.classList.remove('wm-rail-hidden');   // 左の列ごと閉じていたら開く（webmap.js）
         setActiveCategory(key);
         if (document.body.classList.contains('detail-active')) {
             closeDetailPanel();
@@ -2153,7 +2165,7 @@
         if (!panel) return;
 
         selectedMarker = item;
-        document.body.classList.remove('wm-panel-collapsed');   // 左のパネルをたたんでいたら広げる（webmap.js）
+        document.body.classList.remove('wm-rail-hidden');   // 左の列ごと閉じていたら開く（webmap.js）
         if (opts && opts.fromSearch) showPlaceNameInSearch(item);
         var target = item.obj;
         var point = objectPoint(target, item.type);

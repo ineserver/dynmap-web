@@ -92,6 +92,7 @@
         compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
         crosshair: '<circle cx="12" cy="12" r="8"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/>',
         follow: '<path d="M12 3l7 18-7-4-7 4z"/>',
+        help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8 1c0 1.7-2.3 2-2.3 3.5"/><path d="M12 17h.01"/>',
         heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>'
     };
 
@@ -265,6 +266,8 @@
         expand: '<path d="M9 5l7 7-7 7"/>'
     };
     var adminPending = 0;
+    // 「使い方」のページ（いねさばのホームページ）。空のあいだは、列に出さない
+    var HELP_URL = '';
 
     function railItem(id, icon, label) {
         return '<button type="button" class="wm-rail-item" data-id="' + id + '">' +
@@ -282,8 +285,21 @@
             railItem('home', S.GLYPHS.house, 'ホーム') +
             '<div class="wm-rail-spacer"></div>' +
             railItem('add', ICON.add, '場所を追加') +
-            railItem('admin', ICON.shield, '管理画面');
+            railItem('admin', ICON.shield, '管理画面') +
+            railItem('help', ICON.help, '使い方');
         document.body.appendChild(rail);
+        // 列ごと閉じたときに、左の端に出す「開く」のつまみ
+        var opener = document.createElement('button');
+        opener.type = 'button';
+        opener.id = 'wm-rail-open';
+        opener.title = 'メニューを開く';
+        opener.setAttribute('aria-label', 'メニューを開く');
+        opener.innerHTML = svg(RAIL_ICON.expand);
+        opener.addEventListener('click', function (e) {
+            e.stopPropagation();
+            document.body.classList.remove('wm-rail-hidden');
+        });
+        document.body.appendChild(opener);
         document.body.classList.add('wm-rail');   // 列があるときだけ、CSS が左の部品をずらす
         rail.addEventListener('click', function (e) {
             var b = e.target.closest('.wm-rail-item');
@@ -308,15 +324,9 @@
     function updateRail() {
         var rail = document.getElementById('wm-rail');
         if (!rail) return;
-        var collapsed = document.body.classList.contains('wm-panel-collapsed');
-        // たたんだまま中身がなくなったら（× で閉じたなど）、たたんだ印も外す
-        if (collapsed && !panelOpen()) { document.body.classList.remove('wm-panel-collapsed'); collapsed = false; }
-        // 薄い緑の列を広げて、白い箱（詳細・一覧）を乗せる（CSS の body.wm-panel-open）
-        document.body.classList.toggle('wm-panel-open', !collapsed && panelOpen());
-        var c = rail.querySelector('[data-id="collapse"]');
-        c.querySelector('.wm-rail-icon').firstChild.outerHTML = svg(collapsed ? RAIL_ICON.expand : RAIL_ICON.collapse);
-        c.querySelector('.wm-rail-label').textContent = collapsed ? '開く' : '閉じる';
-        c.disabled = !collapsed && !panelOpen();
+        var hidden = document.body.classList.contains('wm-rail-hidden');
+        // 薄い緑の列を広げて、白い箱（詳細・一覧）を乗せる（CSS の body.wm-panel-open）。列ごと閉じている間は広げない
+        document.body.classList.toggle('wm-panel-open', !hidden && panelOpen());
         var active = S.activeCategory && S.activeCategory();
         rail.querySelector('[data-id="saved"]').classList.toggle('active', active === 'saved');
         rail.querySelector('[data-id="home"]').classList.toggle('active', active === 'home');
@@ -325,12 +335,15 @@
         var badge = admin.querySelector('.wm-rail-badge');
         badge.hidden = !adminPending;
         badge.textContent = adminPending > 99 ? '99+' : String(adminPending);
+        rail.querySelector('[data-id="help"]').hidden = !HELP_URL;
     }
 
     function onRail(id) {
         if (id === 'collapse') {
-            if (document.body.classList.contains('wm-panel-collapsed')) document.body.classList.remove('wm-panel-collapsed');
-            else if (panelOpen()) document.body.classList.add('wm-panel-collapsed');
+            // 列ごと閉じる（開いている詳細・一覧も隠す。左の端の「開く」で元に戻る）
+            document.body.classList.add('wm-rail-hidden');
+        } else if (id === 'help') {
+            if (HELP_URL) window.open(HELP_URL, '_blank', 'noopener');
         } else if (id === 'saved' || id === 'home') {
             if (!me.linked) { openLinkDialog((id === 'saved' ? '保存済み' : 'ホーム') + 'を見るには、ゲームとの連携が必要です'); return; }
             if (S.activeCategory() === id) { S.chooseCategory(null); return; }
