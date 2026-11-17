@@ -1835,6 +1835,23 @@
         heroState.base = fit.center;
     }
 
+    // 高い建物の地面からてっぺんまでが、見えている高さ h に入る近さにする（入るときは今の近さのまま）
+    function fitHeroToHeight(w, h) {
+        var t = heroState.tall;
+        var layer = heroState.layer;
+        var crs = window.dynmap.map.options.crs;
+        var proj = layer.getProjection();
+        var loc = heroState.location;
+        var a = crs.latLngToPoint(proj.fromLocationToLatLng({ x: loc.x, y: t.bottom, z: loc.z }), HERO_ZOOM_DEFAULT);
+        var b = crs.latLngToPoint(proj.fromLocationToLatLng({ x: loc.x, y: t.top, z: loc.z }), HERO_ZOOM_DEFAULT);
+        var need = Math.abs(a.y - b.y) + HERO_FIT_PAD * 2;   // 上下に少しすき間
+        var zoom = HERO_ZOOM_DEFAULT;
+        if (need > h) zoom = HERO_ZOOM_DEFAULT - Math.log(need / h) / Math.LN2;
+        zoom = Math.max(layer.options.minZoom || 0, zoom);
+        heroState.zoom = zoom;
+        heroState.fitZoom = zoom;
+    }
+
     // 領域の全体が w×h（まわりに pad px あける）に入る近さ zoom と、真ん中の地図の緯度経度 center
     function shapeFit(w, h, pad) {
         var layer = heroState.layer;
@@ -1902,6 +1919,7 @@
             var inset = heroTopInset(hero);
             // ホイールで近さを変えるまでは、絵の大きさ（検索窓の下の見えている部分）に合わせて収め直す
             if (heroState.shape && heroState.autoZoom) fitHeroToShape(w, h - inset);
+            else if (heroState.tall && heroState.autoZoom) fitHeroToHeight(w, h - inset);
             var crs = window.dynmap.map.options.crs;
             var o = heroState.layer.options;
             var zoom = Math.max(o.minZoom || 0, Math.min(o.maxZoom, heroState.zoom));
@@ -2334,14 +2352,18 @@
         heroState = null;
         if (heroLayer) {
             var shape = heroShapeOf(item);
+            // 高い建物（てっぺんが地面より 4 ブロック以上高い）は、高さの真ん中を絵の真ん中にする
+            var tall = !shape && place && typeof place.topY === 'number' && place.topY > point.y + 4
+                ? { bottom: point.y, top: place.topY } : null;
             heroState = {
                 layer: heroLayer,
-                location: { x: point.x, y: point.y, z: point.z },
+                location: { x: point.x, y: tall ? (tall.bottom + tall.top) / 2 : point.y, z: point.z },
                 zoom: HERO_ZOOM_DEFAULT,
                 shape: shape,
+                tall: tall,
                 base: null,
                 fitZoom: null,
-                autoZoom: !!shape
+                autoZoom: !!shape || !!tall
             };
         }
 
