@@ -209,7 +209,6 @@
     // 輪：田んぼの色を、レベルごとに 1 色ずつ足していく（なめらかにつなぐ）。Lv1 は 1 色、Lv10 は 10 色
     // バッジ：Lv5 から、右下に稲穂（色はそのレベルの色）
     var GUIDE_COLORS = ['#b8a88f', '#c9dba8', '#7fb35a', '#4fa3bf', '#5b8064', '#4f8a5c', '#93a84e', '#c3b04f', '#d9a23b', '#c08a2e'];
-    var GUIDE_NAMES = ['種もみ', '芽ぶき', '苗', '田植え', '分けつ', '穂ばらみ', '出穂', '実り', '黄金', '稲穂'];
     var GUIDE_RING_LEVEL = 2;    // 輪は Lv2 から（最初の投稿が承認されてから）
     var GUIDE_BADGE_LEVEL = 5;
     var EAR_GLYPH = '<path d="M12 22V9"/><path d="M12 9c-2-1-3-3-3-5 2 0 3 2 3 5zM12 13c-2-1-3.5-2.5-3.5-4.5 2 .3 3.5 2 3.5 4.5zM12 13c2-1 3.5-2.5 3.5-4.5-2 .3-3.5 2-3.5 4.5zM12 17c-2-1-3.5-2.5-3.5-4.5 2 .3 3.5 2 3.5 4.5zM12 17c2-1 3.5-2.5 3.5-4.5-2 .3-3.5 2-3.5 4.5z"/>';
@@ -440,9 +439,9 @@
         var g = me.guide;
         menu.innerHTML = '<div class="wm-menu-head">' + ringedAvatarHtml(me.name, 48, guideLevel()) +
             '<div class="wm-menu-head-text"><div class="wm-menu-name">' + esc(me.name) + '</div><div class="wm-menu-sub">ゲームと連携中' + (me.isAdmin ? ' · 運営' : '') + '</div>' +
-            (g ? '<div class="wm-menu-guide">いねさばガイド Lv' + g.level + ' ' + esc(g.name) + ' · ' + g.points + ' pt</div>' +
+            (g ? '<div class="wm-menu-guide">いねさばガイド Lv' + g.level + ' · ' + g.points + ' pt</div>' +
                 '<div class="wm-guide-bar"><span style="width:' + guideProgress(g) + '%"></span></div>' +
-                '<div class="wm-menu-sub">' + (g.next ? '次の Lv' + g.next.level + ' ' + esc(g.next.name) + ' まで ' + (g.next.points - g.points) + ' pt' : '最高のレベルです') + '</div>' : '') +
+                '<div class="wm-menu-sub">' + (g.next ? '次の Lv' + g.next.level + ' まで ' + (g.next.points - g.points) + ' pt' : '最高のレベルです') + '</div>' : '') +
             '</div></div>' +
             items.map(function (it) {
                 return '<button type="button" class="wm-menu-item" data-id="' + it.id + '">' + svg(it.icon) + '<span>' + esc(it.label) + '</span></button>';
@@ -1681,14 +1680,14 @@
                     ];
                     box.innerHTML =
                         '<div class="wm-guide-top">' + ringedAvatarHtml(me.name, 72, g.level) +
-                        '<div><div class="wm-guide-level">Lv' + g.level + ' ' + esc(g.name) + '</div>' +
+                        '<div><div class="wm-guide-level">Lv' + g.level + '</div>' +
                         '<div class="wm-guide-points">' + g.points + ' pt</div></div></div>' +
                         '<div class="wm-guide-bar large"><span style="width:' + guideProgress(g) + '%"></span></div>' +
-                        '<p class="wm-note">' + (g.next ? '次の Lv' + g.next.level + ' ' + esc(g.next.name) + ' まで、あと ' + (g.next.points - g.points) + ' pt' : '最高のレベルです。ありがとうございます！') + '</p>' +
+                        '<p class="wm-note">' + (g.next ? '次の Lv' + g.next.level + ' まで、あと ' + (g.next.points - g.points) + ' pt' : '最高のレベルです。ありがとうございます！') + '</p>' +
                         '<div class="wm-guide-counts">' +
-                        '<div><b>' + g.counts.add + '</b><span>場所の追加（15 pt）</span></div>' +
-                        '<div><b>' + g.counts.edit + '</b><span>情報の修正（5 pt）</span></div>' +
-                        '<div><b>' + g.counts.remove + '</b><span>なくなった報告（5 pt）</span></div></div>' +
+                        '<div><b>' + g.counts.add + '</b><span>場所の追加</span></div>' +
+                        '<div><b>' + g.counts.edit + '</b><span>情報の修正</span></div>' +
+                        '<div><b>' + g.counts.remove + '</b><span>なくなった報告</span></div></div>' +
                         '<p class="wm-note">ポイントは、運営が承認した投稿にだけ付きます。</p>' +
                         '<div class="wm-guide-perks">' + perks.map(function (p) {
                             var ok = g.level >= p.lv;
@@ -1696,7 +1695,7 @@
                         }).join('') + '</div>' +
                         '<div class="wm-guide-levels">' + r.levels.map(function (l) {
                             return '<div class="wm-guide-lv' + (l.level === g.level ? ' current' : '') + (l.level > g.level ? ' locked' : '') + '">' +
-                                ringedAvatarHtml(me.name, 34, l.level) + '<div>Lv' + l.level + '</div><div>' + esc(l.name) + '</div><div class="wm-muted">' + l.points + '</div></div>';
+                                ringedAvatarHtml(me.name, 34, l.level) + '<div>Lv' + l.level + '</div><div class="wm-muted">' + l.points + '</div></div>';
                         }).join('') + '</div>' +
                         '<div class="wm-guide-places-title">追加した場所（' + r.places.length + '）</div>' +
                         (r.places.length ? '<div class="wm-list">' + r.places.map(function (p) {
@@ -1733,7 +1732,7 @@
             openModal({
                 title: 'レベルが上がりました',
                 html: '<div class="wm-levelup">' + ringedAvatarHtml(me.name, 88, g.level) +
-                    '<div class="wm-guide-level">いねさばガイド Lv' + g.level + ' ' + esc(g.name) + '</div>' +
+                    '<div class="wm-guide-level">いねさばガイド Lv' + g.level + '</div>' +
                     '<p class="wm-note">地図をよくしてくれて、ありがとうございます。</p>' +
                     (perks.length ? '<ul class="wm-levelup-perks">' + perks.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
                     '<div class="wm-actions"><button type="button" class="wm-btn primary" data-x="ok">OK</button></div></div>',
