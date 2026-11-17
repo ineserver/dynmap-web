@@ -523,6 +523,7 @@
         });
 
         searchInput.addEventListener('input', function (e) {
+            document.body.classList.remove('wm-panel-collapsed');   // 左のパネルをたたんでいたら広げる（webmap.js）
             // ✕ボタンの表示制御（カテゴリを選んでいるときも✕を出す）
             if (e.target.value.length > 0) {
                 closeSearchBtn.classList.add('visible');
@@ -1349,7 +1350,7 @@
         var html = '';
         for (var i = 0; i < CATEGORIES.length; i++) {
             var cat = CATEGORIES[i];
-            if (countCategoryItems(cat) === 0) continue;
+            if (cat.hidden || countCategoryItems(cat) === 0) continue;   // hidden … 保存済み・ホーム（左の縦の列から開く）
             html += '<button type="button" class="category-chip' + (activeCategory === cat.key ? ' active' : '') +
                 '" data-category="' + cat.key + '" aria-pressed="' + (activeCategory === cat.key) + '">' +
                 categoryIconHtml(cat, 18) + '<span>' + escapeHtml(cat.label) + '</span></button>';
@@ -1368,6 +1369,7 @@
 
     // カテゴリを選ぶ（null で解除）。詳細パネルを開いていたら閉じて、一覧に切り替える
     function chooseCategory(key) {
+        document.body.classList.remove('wm-panel-collapsed');   // 左のパネルをたたんでいたら広げる（webmap.js）
         setActiveCategory(key);
         if (document.body.classList.contains('detail-active')) {
             closeDetailPanel();
@@ -2151,6 +2153,7 @@
         if (!panel) return;
 
         selectedMarker = item;
+        document.body.classList.remove('wm-panel-collapsed');   // 左のパネルをたたんでいたら広げる（webmap.js）
         if (opts && opts.fromSearch) showPlaceNameInSearch(item);
         var target = item.obj;
         var point = objectPoint(target, item.type);
@@ -2532,8 +2535,11 @@
                 var visible = parseFloat(css.getPropertyValue('--sheet-visible')) || parseFloat(css.getPropertyValue('--sheet-peek')) || 0;
                 r.bottom = Math.min(r.bottom, size.y - visible);
             }
-        } else if (detailOpen && sidebar) {
-            r.left = Math.max(r.left, sidebar.getBoundingClientRect().right);
+        } else {
+            if (detailOpen && sidebar) r.left = Math.max(r.left, sidebar.getBoundingClientRect().right);
+            // 左の縦の列（webmap.js。PC だけ）に隠れるところもよける
+            var rail = document.getElementById('wm-rail');
+            if (rail && rail.offsetWidth) r.left = Math.max(r.left, rail.getBoundingClientRect().right);
         }
         if (r.right - r.left < 80 || r.bottom - r.top < 80) return { left: 0, top: 0, right: size.x, bottom: size.y };
         return r;
@@ -2680,6 +2686,7 @@
             if (input && results && results.classList.contains('active')) performHybridSearch({ target: input });
         },
         chooseCategory: chooseCategory,
+        activeCategory: function () { return activeCategory; },
         openPlaceFromUrl: openPlaceFromUrl
     };
 

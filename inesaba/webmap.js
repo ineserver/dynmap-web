@@ -113,6 +113,7 @@
 
         setupSavedCategory();
         setupAccountButton();
+        setupRail();
         setupLocateButton();
         setupPlayerPins();
         watchDetailClose();
@@ -167,6 +168,7 @@
         S.refreshCategories();
         updateDot();
         refreshPlayerPins();   // 本人のピンは出さない
+        refreshAdminBadge();   // 左の縦の列の「管理画面」の札
     }
 
     function setupAccountButton() {
@@ -253,6 +255,103 @@
         });
     }
 
+    // ============================================================
+    //  左の縦の列（PC だけ。Google マップと同じ。スマホでは CSS で隠す）
+    //  上：閉じる（左のパネルをたたむ／広げる）・保存済み・ホーム
+    //  下：場所を追加・管理画面（運営だけ。承認待ちの件数の札つき）
+    // ============================================================
+    var RAIL_ICON = {
+        collapse: '<path d="M15 5l-7 7 7 7"/>',
+        expand: '<path d="M9 5l7 7-7 7"/>'
+    };
+    var adminPending = 0;
+
+    function railItem(id, icon, label) {
+        return '<button type="button" class="wm-rail-item" data-id="' + id + '">' +
+            '<span class="wm-rail-icon">' + svg(icon) + '<span class="wm-rail-badge" hidden></span></span>' +
+            '<span class="wm-rail-label">' + esc(label) + '</span></button>';
+    }
+
+    function setupRail() {
+        var rail = document.createElement('nav');
+        rail.id = 'wm-rail';
+        rail.setAttribute('aria-label', 'メニュー');
+        rail.innerHTML =
+            railItem('collapse', RAIL_ICON.collapse, '閉じる') +
+            railItem('saved', S.GLYPHS.bookmark, '保存済み') +
+            railItem('home', S.GLYPHS.house, 'ホーム') +
+            '<div class="wm-rail-spacer"></div>' +
+            railItem('add', ICON.add, '場所を追加') +
+            railItem('admin', ICON.shield, '管理画面');
+        document.body.appendChild(rail);
+        rail.addEventListener('click', function (e) {
+            var b = e.target.closest('.wm-rail-item');
+            if (!b || b.disabled) return;
+            e.stopPropagation();
+            onRail(b.getAttribute('data-id'));
+        });
+        // パネルの開け閉め・カテゴリの切りかえで、ボタンの見た目を直す
+        if (window.MutationObserver) {
+            new MutationObserver(updateRail).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+            var results = document.getElementById('search-results');
+            if (results) new MutationObserver(updateRail).observe(results, { attributes: true, attributeFilter: ['class'] });
+        }
+        updateRail();
+    }
+
+    function panelOpen() {
+        var results = document.getElementById('search-results');
+        return document.body.classList.contains('detail-active') || !!(results && results.classList.contains('active'));
+    }
+
+    function updateRail() {
+        var rail = document.getElementById('wm-rail');
+        if (!rail) return;
+        var collapsed = document.body.classList.contains('wm-panel-collapsed');
+        // たたんだまま中身がなくなったら（× で閉じたなど）、たたんだ印も外す
+        if (collapsed && !panelOpen()) { document.body.classList.remove('wm-panel-collapsed'); collapsed = false; }
+        var c = rail.querySelector('[data-id="collapse"]');
+        c.querySelector('.wm-rail-icon').firstChild.outerHTML = svg(collapsed ? RAIL_ICON.expand : RAIL_ICON.collapse);
+        c.querySelector('.wm-rail-label').textContent = collapsed ? '開く' : '閉じる';
+        c.disabled = !collapsed && !panelOpen();
+        var active = S.activeCategory && S.activeCategory();
+        rail.querySelector('[data-id="saved"]').classList.toggle('active', active === 'saved');
+        rail.querySelector('[data-id="home"]').classList.toggle('active', active === 'home');
+        var admin = rail.querySelector('[data-id="admin"]');
+        admin.hidden = !(me.linked && me.isAdmin);
+        var badge = admin.querySelector('.wm-rail-badge');
+        badge.hidden = !adminPending;
+        badge.textContent = adminPending > 99 ? '99+' : String(adminPending);
+    }
+
+    function onRail(id) {
+        if (id === 'collapse') {
+            if (document.body.classList.contains('wm-panel-collapsed')) document.body.classList.remove('wm-panel-collapsed');
+            else if (panelOpen()) document.body.classList.add('wm-panel-collapsed');
+        } else if (id === 'saved' || id === 'home') {
+            if (!me.linked) { openLinkDialog((id === 'saved' ? '保存済み' : 'ホーム') + 'を見るには、ゲームとの連携が必要です'); return; }
+            if (S.activeCategory() === id) { S.chooseCategory(null); return; }
+            if (id === 'saved' && !me.saves.length) { toast('まだ保存した場所はありません。場所の詳細の「保存」で保存できます'); return; }
+            if (id === 'home' && !me.homes.length) { toast('ホームがありません。ゲームでホームを設定すると、ここに出ます'); return; }
+            S.chooseCategory(id);
+        } else if (id === 'add') {
+            var c = d.getProjection().fromLatLngToLocation(d.map.getCenter(), 64);
+            addPlaceAt({ x: c.x, z: c.z });
+        } else if (id === 'admin') {
+            openAdmin();
+        }
+        updateRail();
+    }
+
+    // 管理画面の札（承認待ちの件数）。運営のときだけ聞く
+    function refreshAdminBadge() {
+        if (!me.linked || !me.isAdmin) { adminPending = 0; updateRail(); return; }
+        api('GET', '/admin/proposals').then(function (r) {
+            adminPending = (r.proposals || []).length;
+            updateRail();
+        }, function () { /* 数がわからなくても、ボタンは使える */ });
+    }
+
     // ---- アカウントのメニュー ----
     function toggleAccountMenu() {
         var old = document.getElementById('wm-account-menu');
@@ -262,6 +361,7 @@
         menu.className = 'wm-menu';
         var items = [
             { id: 'saved', icon: S.GLYPHS.bookmark, label: '保存済み' },
+            { id: 'home', icon: S.GLYPHS.house, label: 'ホーム' },
             { id: 'add', icon: ICON.add, label: '場所を追加' },
             { id: 'mine', icon: ICON.list, label: '自分の申請' + (me.pending ? '（承認待ち ' + me.pending + ' 件）' : '') },
             { id: 'hidden', icon: ICON.hide, label: '非公開にした場所' }
@@ -282,7 +382,7 @@
             if (!b) return;
             menu.remove();
             var id = b.getAttribute('data-id');
-            if (id === 'saved') S.chooseCategory('saved');
+            if (id === 'saved' || id === 'home') onRail(id);
             else if (id === 'add') {
                 var c = d.getProjection().fromLatLngToLocation(d.map.getCenter(), 64);
                 addPlaceAt({ x: c.x, z: c.z });
@@ -476,35 +576,48 @@
         if (window.inesabaRedrawMarkers) window.inesabaRedrawMarkers();
     }
 
-    // 「保存済み」のカテゴリ（チップの先頭）
+    // 「保存済み」と「ホーム」の一覧（チップには出さず、左の縦の列・アカウントのメニューから開く）
     function setupSavedCategory() {
         S.CATEGORIES.unshift({
-            key: 'saved', label: '保存済み', icon: S.GLYPHS.bookmark, sets: [],
-            count: function () { return me.linked ? (me.saves.length + me.homes.length) : 0; },
-            match: function (setKey, obj) { return setKey === 'wm_home' || setKey === 'wm_pins' || isMarkerSaved(setKey, obj); },
+            key: 'home', label: 'ホーム', icon: S.GLYPHS.house, sets: [], hidden: true,
+            count: function () { return me.linked ? me.homes.length : 0; },
+            match: function (setKey) { return setKey === 'wm_home'; },
+            items: homeItems
+        }, {
+            key: 'saved', label: '保存済み', icon: S.GLYPHS.flagFill, sets: [], hidden: true,
+            count: function () { return me.linked ? me.saves.length : 0; },
+            match: function (setKey, obj) { return setKey === 'wm_pins' || isMarkerSaved(setKey, obj); },
             items: savedItems
         });
     }
 
-    // 保存済みの一覧（ホーム → 保存した場所の新しい順）
+    function worldTitle(w) { return (d.worlds && d.worlds[w] && d.worlds[w].title) || w; }
+
+    // ほかのワールドの場所：押すとそのワールドへ移ってから、ピンとして開く
+    function remoteItem(name, world, x, y, z, sub) {
+        var obj = { x: x, y: y == null ? 64 : y, z: z, label: esc(name), desc: '' };
+        var it = { obj: obj, type: 'marker', label: esc(name), setName: sub, setKey: 'pin', setId: 'pin', world: world,
+            subText: worldTitle(world) + ' のワールド' };
+        it.open = function () { openInWorld(it); };
+        return it;
+    }
+
+    // ホームの一覧（ホーム1〜4）
+    function homeItems() {
+        var sets = window.dynmapmarkersets || {};
+        var here = d.world.name;
+        return (me.homes || []).map(function (h) {
+            var m = sets.wm_home && sets.wm_home.markers['h' + h.slot];
+            if (h.world === here && m) return { obj: m, id: 'h' + h.slot, type: 'marker', label: m.label, setName: 'ホーム', setKey: 'wm_home', setId: 'wm_home' };
+            return remoteItem('ホーム' + h.slot, h.world, h.x, h.y, h.z, 'ホーム');
+        });
+    }
+
+    // 保存済みの一覧（保存した場所の新しい順。ホームは入れない）
     function savedItems() {
         var list = [];
         var sets = window.dynmapmarkersets || {};
         var here = d.world.name;
-        function worldTitle(w) { return (d.worlds && d.worlds[w] && d.worlds[w].title) || w; }
-        function remote(name, world, x, y, z, sub) {
-            // ほかのワールドの場所：押すとそのワールドへ移ってから、ピンとして開く
-            var obj = { x: x, y: y == null ? 64 : y, z: z, label: esc(name), desc: '' };
-            var it = { obj: obj, type: 'marker', label: esc(name), setName: sub, setKey: 'pin', setId: 'pin', world: world,
-                subText: worldTitle(world) + ' のワールド' };
-            it.open = function () { openInWorld(it); };
-            return it;
-        }
-        (me.homes || []).forEach(function (h) {
-            var m = sets.wm_home && sets.wm_home.markers['h' + h.slot];
-            if (h.world === here && m) list.push({ obj: m, id: 'h' + h.slot, type: 'marker', label: m.label, setName: 'ホーム', setKey: 'wm_home', setId: 'wm_home' });
-            else list.push(remote('ホーム' + h.slot, h.world, h.x, h.y, h.z, 'ホーム'));
-        });
         (me.saves || []).forEach(function (s) {
             var hit = null;
             if (s.world === here) {
@@ -523,7 +636,7 @@
                     if (o) hit = { obj: o, id: id, type: type, label: o.label || esc(s.name), setName: sets[setKey].label || setKey, setKey: setKey, setId: setKey };
                 }
             }
-            list.push(hit || remote(s.name, s.world, s.x, s.y, s.z, '保存した場所'));
+            list.push(hit || remoteItem(s.name, s.world, s.x, s.y, s.z, '保存した場所'));
         });
         return list;
     }
@@ -1462,6 +1575,7 @@
                         card.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
                         api('POST', '/admin/proposals/' + id + '/' + action, { note: note }).then(function () {
                             toast(action === 'approve' ? '承認しました' : '見送りました');
+                            refreshAdminBadge();
                             card.remove();
                             if (!listBox.querySelector('.wm-card')) render();
                             placesEtag = null;
