@@ -4991,3 +4991,11 @@ body.wm-player-pins .dynmap .playerMarker {
     font-size: 11px;
     font-weight: 700;
 }
+
+/* ---- 地図のタイルのつなぎ目に出る黒い線を消す ----
+   ズームを細かく動かせるようにしている（map-tweaks.js の zoomSnap: 0）ため、タイルが半端な倍率で拡大され、
+   となりのタイルとの境目が少し透けて、後ろの黒が細い線に見える。
+   となり合うタイルの半透明のふちを足し合わせて、すき間をなくす（Leaflet 1.9 と同じ直し方） */
+.leaflet-container img.leaflet-tile {
+    mix-blend-mode: plus-lighter;
+}
