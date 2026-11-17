@@ -1845,40 +1845,53 @@ body.detail-active #close-search {
     pointer-events: auto;
 }
 
-/* ---- PC：詳細を開いている間は、左のパネルを上から下まで。検索窓は絵の上に浮かせる（Google と同じ）---- */
+/* ---- PC：詳細を開いている間は、パネルを画面の左いっぱい（上から下まで、左の端にくっつける）に出す（Google と同じ）。
+   検索窓は、閉じているときと同じ場所・大きさ・角丸のまま、絵の上に浮かせる ---- */
 @media (min-width: 769px) {
     body.detail-active #custom-sidebar {
-        bottom: 10px;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 380px;               /* 検索窓（左 10px ＋ 幅 360px）の右にも 10px */
         max-height: none;
+        border-radius: 0;
+        box-shadow: 0 0 16px rgba(0, 0, 0, 0.2);
     }
 
     body.detail-active #custom-sidebar .search-container {
         position: absolute !important;
         top: 10px;
         left: 10px;
-        right: 10px;
+        width: 360px;
+        box-sizing: border-box;
         z-index: 2;
-        border-radius: 24px !important;
+        border-radius: 12px !important;
         border-bottom: none !important;
-        background: #fff;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.15);
+        /* 閉じているときのカードと同じ影（絵の上でも見えるように） */
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
     }
 
     body.detail-active #detail-panel {
         border-top: none;
     }
 
+    /* 絵は検索窓の下まで続く（検索窓が絵の上に重なる） */
     body.detail-active .detail-hero {
-        height: 200px;
+        height: 240px;
     }
 
-    /* 左下のサムネイルと縮尺バーは、パネルの右へよける */
+    /* 左下のサムネイル・縮尺バー・上のチップは、パネルの右へよける */
     body.detail-active #unified-control {
-        left: 380px;
+        left: 390px;
     }
 
     body.detail-active #scale-bar {
-        left: 380px !important;
+        left: 390px !important;
+    }
+
+    body.detail-active #category-chips {
+        left: 388px;
+        max-width: calc(100vw - 398px);
     }
 }
 
@@ -3334,6 +3347,11 @@ body.inesaba-category-filtering .dynmap .mapMarker.has-pin[data-set="residential
     background: #e8eaed;
 }
 
+/* アカウントボタンが検索窓からはみ出さないよう、入力欄のほうを縮める */
+#search-input {
+    min-width: 0;
+}
+
 .wm-account .wm-icon {
     width: 22px;
     height: 22px;
@@ -3947,23 +3965,38 @@ body.inesaba-measuring #wm-locate {
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.4);
 }
 
-/* ---- 保存した場所のピンのしるし（右上の小さなしおり）---- */
-.dynmap .mapMarker.has-pin.is-saved::after {
-    content: '';
-    position: absolute;
-    left: calc(var(--pin-s) * 0.18);
-    top: calc(var(--pin-s) * -1.32);
-    width: 9px;
-    height: 11px;
-    background: #d93025;
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
-    filter: drop-shadow(0 0 1px #fff);
-    pointer-events: none;
+/* ---- 丸いアイコン：ホーム（青い丸に家）・保存した場所（緑の丸に旗）。白い縁つき（markers.js の circleIcon）。
+   場所の真ん中に、大きさ 20px の丸を置く。名前は丸の右（ふさがっていれば左）---- */
+.dynmap .mapMarker.circle-marker .marker-square {
+    left: -10px;
+    top: -10px;
+    width: 20px;
+    height: 20px;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
 }
 
-.dynmap .mapMarker.square-marker.is-saved::after {
-    left: 4px;
-    top: -14px;
+.dynmap .mapMarker.circle-marker .markerName-show,
+body.inesaba-category-filtering .dynmap .mapMarker.square-marker.circle-marker.filter-hit .markerName-show {
+    top: 0;
+    left: 10px;
+    right: auto;
+    margin-left: 0;
+    transform: translateY(-50%);
+}
+
+.dynmap .mapMarker.circle-marker.label-left .markerName-show,
+body.inesaba-category-filtering .dynmap .mapMarker.square-marker.circle-marker.filter-hit.label-left .markerName-show {
+    left: auto;
+    right: 10px;
+}
+
+/* 「保存済み」で絞り込んだときも、丸いアイコンのまま（赤いピンにしない） */
+body.inesaba-category-filtering .dynmap .mapMarker.square-marker.circle-marker.filter-hit .map-pin {
+    display: none;
+}
+
+body.inesaba-category-filtering .dynmap .mapMarker.square-marker.circle-marker.filter-hit .marker-square {
+    display: block;
 }
 
 /* Web マップの住宅街も、今までの住宅街と同じく最重要（手前に・小さくしない） */

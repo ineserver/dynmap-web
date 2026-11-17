@@ -87,6 +87,16 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		$(dynmap).trigger('markersupdated', [dynmapmarkersets]);
 	}
 
+	// マーカーを全部作り直す（保存した場所が変わって、ピン⇔丸いアイコンが入れかわるとき。webmap.js から呼ぶ）
+	window.inesabaRedrawMarkers = function () {
+		$.each(dynmapmarkersets, function (setId, set) {
+			$.each(set.markers || {}, function (id, m) {
+				if (m.our_layer) createMarker(set, m, m.timestamp);
+			});
+		});
+		scheduleRelayout();
+	};
+
 	// webmap.js から呼ぶ。glyphs は絵柄の追加（名前 → 24×24 の線画）
 	window.inesabaSetExternalMarkers = function (sets, hidden, glyphs) {
 		externalSets = sets || {};
@@ -197,7 +207,7 @@ window.InesabaMarkers = function (dynmap, configuration) {
 			var glyph = PIN_GLYPHS[glyphNameOf(iconName) || ext.glyph] || PIN_GLYPHS.dot;
 			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 16 16">' +
 				'<circle cx="8" cy="8" r="7.2" fill="' + ext.color + '" stroke="#FFFFFF" stroke-width="1.2"/>' +
-				'<g transform="translate(3 3) scale(0.4167)" fill="none" stroke="#FFFFFF" stroke-width="2.4"' +
+				'<g transform="translate(3 3) scale(0.4167)" fill="none" stroke="#FFFFFF" style="color:#fff" stroke-width="2.4"' +
 				' stroke-linecap="round" stroke-linejoin="round">' + glyph + '</g></svg>';
 			return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
 		}
@@ -207,7 +217,7 @@ window.InesabaMarkers = function (dynmap, configuration) {
 			// 駅 - 黒い角丸四角に、上のカテゴリのボタン（駅）・ピンと同じ電車の線画を白で
 			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 16 16">' +
 				'<rect x="1" y="1" width="14" height="14" rx="3" fill="#000000" stroke="#FFFFFF" stroke-width="1.5"/>' +
-				'<g transform="translate(2 2) scale(0.5)" fill="none" stroke="#FFFFFF" stroke-width="2.4"' +
+				'<g transform="translate(2 2) scale(0.5)" fill="none" stroke="#FFFFFF" style="color:#fff" stroke-width="2.4"' +
 				' stroke-linecap="round" stroke-linejoin="round">' + (PIN_GLYPHS[glyphNameOf(iconName)] || STATION_GLYPH) + '</g>' +
 				'</svg>';
 		} else if (setId === 'public') {
@@ -317,16 +327,31 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		return '<svg class="map-pin" viewBox="0 0 ' + s + ' ' + height + '" aria-hidden="true">' +
 			'<path d="' + drop + '" fill="#fff" transform="rotate(-45 ' + h + ' ' + h + ')"/>' +
 			'<circle class="map-pin__dot" cx="' + h + '" cy="' + h + '" r="' + (h - PIN_RIM) + '"/>' +
-			'<g transform="translate(' + gx + ' ' + gx + ') scale(' + +(g / 24).toFixed(4) + ')" fill="none" stroke="#fff"' +
+			'<g transform="translate(' + gx + ' ' + gx + ') scale(' + +(g / 24).toFixed(4) + ')" fill="none" stroke="#fff" style="color:#fff"' +
 			' stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + PIN_GLYPHS[glyphName] + '</g></svg>';
 	}
 
 	// 今までどおりの四角いアイコンで出すマーカーセット（カテゴリで絞り込んだときだけピンになる）
 	var SQUARE_MARKER_SETS = { station: true };
+	var CIRCLE_SIZE = 20;   // 丸いアイコン（ホーム・保存した場所）の大きさ
 
-	// マーカーの見た目（ピン。駅は四角いアイコンも）を作る。marker の div（.mapMarker）には色を --pin-color で渡す
+	// 丸いアイコン（白い縁の中に色の丸と白い絵柄）。Google マップのホーム・保存した場所と同じ形
+	function circleIcon(color, glyphName, size) {
+		var glyph = PIN_GLYPHS[glyphName] || PIN_GLYPHS.dot;
+		var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24">' +
+			'<circle cx="12" cy="12" r="11.5" fill="#FFFFFF"/>' +
+			'<circle cx="12" cy="12" r="9.5" fill="' + color + '"/>' +
+			'<g transform="translate(6 6) scale(0.5)" fill="none" stroke="#FFFFFF" style="color:#fff" stroke-width="2.8"' +
+			' stroke-linecap="round" stroke-linejoin="round">' + glyph + '</g></svg>';
+		return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+	}
+
+	// マーカーの見た目（ピン。駅は四角いアイコン、ホーム・保存した場所は丸いアイコンも）を作る。
+	// marker の div（.mapMarker）には色を --pin-color で渡す
 	function createPinElement(markerDiv, set, marker) {
 		var style = pinStyleFor(set.id, marker.icon);
+		// 丸いアイコンにするか（webmap.js が決める。{ color, glyph } か null）
+		var circle = window.inesabaCircleStyle ? window.inesabaCircleStyle(set, marker) : null;
 		// 作った直後は隠しておき、relayoutMarkers が置き場所を決めてから出す
 		// （Dynmap はズームのたびにマーカーを作り直すので、決める前の全部が一瞬見えてしまう）
 		markerDiv.classList.add('has-pin', 'layout-pending');
@@ -338,12 +363,14 @@ window.InesabaMarkers = function (dynmap, configuration) {
 		holder.innerHTML = pinSvg(style.glyph);
 		frag.appendChild(holder.firstChild);
 
-		if (SQUARE_MARKER_SETS[set.id]) {
+		// 四角・丸のアイコンは、ふだんはピンの代わりに出す（カテゴリで絞り込んで当てはまったときはピン）
+		if (SQUARE_MARKER_SETS[set.id] || circle) {
 			markerDiv.classList.add('square-marker');
+			if (circle) markerDiv.classList.add('circle-marker');
 			var square = document.createElement('img');
 			square.className = 'marker-square';
 			square.alt = '';
-			square.src = createSVGIcon(set.id, 16, marker.icon);
+			square.src = circle ? circleIcon(circle.color, circle.glyph, CIRCLE_SIZE) : createSVGIcon(set.id, 16, marker.icon);
 			frag.appendChild(square);
 		}
 
@@ -441,7 +468,8 @@ window.InesabaMarkers = function (dynmap, configuration) {
 			var label = it.el.querySelector('.markerName_ads_container') || it.el.querySelector('.markerName-show');
 			it.labelW = label ? label.offsetWidth : 0;
 			it.labelH = label ? label.offsetHeight : 0;
-			it.square = it.el.classList.contains('square-marker') && !(filterSets && it.isHit);
+			it.square = it.el.classList.contains('square-marker') && !((filterSets || window.inesabaFilterMatch) && it.isHit && !it.el.classList.contains('circle-marker'));
+			it.half = it.el.classList.contains('circle-marker') ? CIRCLE_SIZE / 2 : 8;   // 四角は 16px、丸は CIRCLE_SIZE
 			it.s = parseFloat(getComputedStyle(it.el).getPropertyValue('--pin-s')) || 22;
 		});
 		items.sort(function (a, b) { return a.prio - b.prio || a.order - b.order; });
@@ -457,13 +485,13 @@ window.InesabaMarkers = function (dynmap, configuration) {
 			if (it.isSelected) {
 				pin = { l: x - SELECTED_PIN.w / 2, r: x + SELECTED_PIN.w / 2, t: y - SELECTED_PIN.h, b: y };
 			} else if (it.square) {
-				pin = { l: x - 8, r: x + 8, t: y - 8, b: y + 8 };
+				pin = { l: x - it.half, r: x + it.half, t: y - it.half, b: y + it.half };
 			} else {
 				pin = { l: x - it.s / 2, r: x + it.s / 2, t: y - it.s * 1.1657, b: y };
 			}
 			// 名前の位置（dynmap_style.css と同じ）：四角は 8px 横・高さは場所と同じ、ピンは丸の横・丸の中心の高さ
 			if (it.square) {
-				labelOffset = 8; labelCy = y;
+				labelOffset = it.half; labelCy = y;
 			} else {
 				labelOffset = it.s / 2; labelCy = y - it.s * 0.6657;
 			}

@@ -79,7 +79,10 @@
         camera: '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
         office: '<rect x="6" y="3" width="12" height="18" rx="1"/><path d="M10 7h.01M14 7h.01M10 11h.01M14 11h.01M10 15h.01M14 15h.01M11 21v-3h2v3"/>',
         mountain: '<path d="M3 19l6.5-11 4 6.5 2.5-3.5L21 19z"/>',
-        museum: '<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 16l5-5 4 4 3-3 4 4"/><circle cx="15.5" cy="9" r="1.2"/>',
+        museum: '<path d="M3 9.5L12 4l9 5.5"/><path d="M5 10v10M19 10v10M3.5 20.5h17"/><path d="M8.5 17v-5l3.5 3.5 3.5-3.5v5"/>',
+        photo: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 16l5-5 4 4 2.5-2.5 5 5"/><circle cx="15.5" cy="9.5" r="1.5"/>',
+        blocks: '<rect x="8.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/>',
+        dot: '<circle cx="12" cy="12" r="4" fill="currentColor"/>',
         star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
         facility: '<path d="M3 9.5L12 4l9 5.5"/><path d="M5.5 10v8M10 10v8M14 10v8M18.5 10v8"/><path d="M3 20.5h18"/>',
         shield: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>',
@@ -114,16 +117,16 @@
         {
             key: 'shopping', label: '小売', sets: ['wm_shopping', 'ads', 'commercial'], color: '#1a73e8', glyph: 'bag', ownerRule: true,
             subs: [
-                { key: 'grocery', label: 'スーパー（食べ物）', glyph: 'cart' }, { key: 'tools', label: '道具・武器', glyph: 'sword' },
+                { key: 'grocery', label: 'スーパー（食べ物）', glyph: 'cart' }, { key: 'tools', label: '道具・武器', glyph: 'dot' },
                 { key: 'interior', label: 'インテリア・建材', glyph: 'sofa' }, { key: 'vehicles', label: '乗り物', glyph: 'truck' },
-                { key: 'mall', label: '百貨店・ショッピングモール', glyph: 'bag' }, { key: 'other', label: 'その他', glyph: 'bag' }
+                { key: 'mall', label: '百貨店・ショッピングモール', glyph: 'bag' }, { key: 'other', label: 'その他', glyph: 'dot' }
             ]
         },
         {
             key: 'leisure', label: '娯楽', sets: ['wm_leisure'], color: '#129eaf', glyph: 'camera', ownerRule: true,
             subs: [
-                { key: 'architecture', label: '建築', glyph: 'office' }, { key: 'scenery', label: '景色', glyph: 'mountain' },
-                { key: 'museum', label: '美術館・博物館', glyph: 'museum' }, { key: 'entertainment', label: '娯楽', glyph: 'star' }
+                { key: 'architecture', label: '建築', glyph: 'blocks' }, { key: 'scenery', label: '景勝地', glyph: 'photo' },
+                { key: 'museum', label: '美術館・博物館', glyph: 'museum' }, { key: 'entertainment', label: '娯楽', glyph: 'dot' }
             ]
         },
         {
@@ -131,12 +134,12 @@
             subs: [
                 { key: 'office', label: '役所', glyph: 'facility' }, { key: 'police', label: '警察・消防', glyph: 'shield' },
                 { key: 'school', label: '学校・図書館', glyph: 'book' }, { key: 'shrine', label: '神社・寺・教会', glyph: 'torii' },
-                { key: 'other', label: 'その他', glyph: 'facility' }
+                { key: 'other', label: 'その他', glyph: 'dot' }
             ]
         },
         {
             key: 'outdoor', label: '公園', sets: ['wm_outdoor'], color: '#188038', glyph: 'tree', ownerRule: true,
-            subs: [{ key: 'park', label: '公園', glyph: 'tree' }, { key: 'stadium', label: 'スタジアム', glyph: 'stadium' }]
+            subs: [{ key: 'park', label: '公園', glyph: 'tree' }, { key: 'stadium', label: 'スタジアム', glyph: 'dot' }]
         },
         {
             key: 'transport', label: '交通', sets: ['wm_transport', 'station'], color: '#202124', glyph: 'train', adminOnly: true,
@@ -147,7 +150,7 @@
         },
         {
             key: 'housing', label: '住宅', sets: ['wm_housing', 'residential'], color: '#8d6e63', glyph: 'house', ownerRule: true,
-            subs: [{ key: 'residential', label: '住宅街', glyph: 'house' }, { key: 'apartment', label: 'マンション', glyph: 'apartment' }, { key: 'lot', label: '分譲地', glyph: 'flag' }]
+            subs: [{ key: 'residential', label: '住宅街', glyph: 'house' }, { key: 'apartment', label: 'マンション', glyph: 'dot' }, { key: 'lot', label: '分譲地', glyph: 'dot' }]
         },
         {
             key: 'service', label: 'サービス', sets: ['wm_service'], color: '#6a5acd', glyph: 'bell', ownerRule: true,

@@ -160,7 +160,7 @@
         (me.saves || []).forEach(function (s) { savedRefs[s.ref] = s; });
         renderAccountButton();
         applyExternalSets();
-        decorateAllMarkers();
+        redrawIfSavedChanged();
         S.refreshCategories();
         updateDot();
     }
@@ -351,7 +351,7 @@
         });
         // 自分のホーム（自分にだけ見える）
         if (me.linked && me.homes && me.homes.length) {
-            sets.wm_home = { label: 'ホーム', color: '#5b8064', glyph: 'house', priority: 2, minzoom: -1, markers: {} };
+            sets.wm_home = { label: 'ホーム', color: HOME_COLOR, glyph: 'house', priority: 2, minzoom: -1, markers: {} };
             me.homes.forEach(function (h) {
                 sets.wm_home.markers['h' + h.slot] = {
                     label: esc('ホーム' + h.slot), x: h.x, y: h.y, z: h.z, world: h.world, icon: 'g:house', desc: '',
@@ -362,10 +362,10 @@
         // 保存したピン（地図に置いたピンを保存したもの）
         var pins = (me.saves || []).filter(function (s) { return s.ref.indexOf('pin:') === 0; });
         if (me.linked && pins.length) {
-            sets.wm_pins = { label: '保存したピン', color: '#d93025', glyph: 'bookmark', priority: 3, minzoom: -1, markers: {} };
+            sets.wm_pins = { label: '保存したピン', color: SAVED_COLOR, glyph: 'flag', priority: 3, minzoom: -1, markers: {} };
             pins.forEach(function (s) {
                 sets.wm_pins.markers['s' + s.id] = {
-                    label: esc(s.name), x: s.x, y: s.y == null ? 64 : s.y, z: s.z, world: s.world, icon: 'g:bookmark', desc: '',
+                    label: esc(s.name), x: s.x, y: s.y == null ? 64 : s.y, z: s.z, world: s.world, icon: 'g:flag', desc: '',
                     save: s, searchText: '保存 ピン'
                 };
             });
@@ -449,22 +449,27 @@
         }, showError);
     }
 
-    // 保存した場所のピンに、しるしを付ける（markers.js がピンを作るたびに呼ぶ）
+    // ホームは青い丸に家、保存した場所（保存したピンも）は緑の丸に旗（Google マップと同じ。白い縁つき）。
+    // markers.js がピンを作るたびに呼ぶ。ほかは null（ふつうのピン）
+    var HOME_COLOR = '#1a73e8';
+    var SAVED_COLOR = '#188038';
+    window.inesabaCircleStyle = function (set, marker) {
+        if (set.id === 'wm_home') return { color: HOME_COLOR, glyph: 'house' };
+        if (set.id === 'wm_pins' || isMarkerSaved(set.id, marker)) return { color: SAVED_COLOR, glyph: 'flag' };
+        return null;
+    };
+
     window.inesabaDecorateMarker = function (div, set, marker) {
-        div.classList.toggle('is-saved', isMarkerSaved(set.id, marker) && set.id !== 'wm_pins');
         div.classList.toggle('is-top', marker.top === true);   // Web マップの住宅街（最重要）
     };
 
-    function decorateAllMarkers() {
-        var sets = window.dynmapmarkersets || {};
-        for (var k in sets) {
-            var ms = sets[k].markers || {};
-            for (var id in ms) {
-                var layer = ms[id].our_layer;
-                var el = layer && layer.getElement ? layer.getElement() : null;
-                if (el) el.classList.toggle('is-saved', isMarkerSaved(k, ms[id]) && k !== 'wm_pins');
-            }
-        }
+    // 保存した場所が変わったら、ピン⇔丸いアイコンを入れかえるためにマーカーを作り直す
+    var savedSignature = '';
+    function redrawIfSavedChanged() {
+        var sig = Object.keys(savedRefs).sort().join('|');
+        if (sig === savedSignature) return;
+        savedSignature = sig;
+        if (window.inesabaRedrawMarkers) window.inesabaRedrawMarkers();
     }
 
     // 「保存済み」のカテゴリ（チップの先頭）
