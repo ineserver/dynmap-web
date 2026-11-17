@@ -217,21 +217,21 @@ window.InesabaMarkers = function (dynmap, configuration) {
 				'<circle cx="8" cy="8" r="3" fill="#FFFFFF"/>' +
 				'</svg>';
 		} else if (setId === 'residential') {
-			// 住宅街 - 白縁+青い円+白丸
+			// 住宅街 - 白縁+茶色の円+白丸
 			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 16 16">' +
-				'<circle cx="8" cy="8" r="7" fill="#1E88E5" stroke="#FFFFFF" stroke-width="2"/>' +
+				'<circle cx="8" cy="8" r="7" fill="#8D6E63" stroke="#FFFFFF" stroke-width="2"/>' +
 				'<circle cx="8" cy="8" r="3" fill="#FFFFFF"/>' +
 				'</svg>';
 		} else if (setId === 'commercial') {
-			// 商業施設 - 白縁+オレンジの円+白丸
+			// 商業施設 - 白縁+青い円+白丸（小売の色）
 			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 16 16">' +
-				'<circle cx="8" cy="8" r="7" fill="#FF9800" stroke="#FFFFFF" stroke-width="2"/>' +
+				'<circle cx="8" cy="8" r="7" fill="#1A73E8" stroke="#FFFFFF" stroke-width="2"/>' +
 				'<circle cx="8" cy="8" r="3" fill="#FFFFFF"/>' +
 				'</svg>';
 		} else if (setId === 'ads') {
-			// 広告 - 白縁+オレンジの四角+白丸(大きめ)
+			// 広告 - 白縁+青い四角+白丸(大きめ)（小売の色）
 			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 16 16">' +
-				'<rect x="2" y="2" width="12" height="12" rx="2" fill="#FF9800" stroke="#FFFFFF" stroke-width="2"/>' +
+				'<rect x="2" y="2" width="12" height="12" rx="2" fill="#1A73E8" stroke="#FFFFFF" stroke-width="2"/>' +
 				'<circle cx="8" cy="8" r="3" fill="#FFFFFF"/>' +
 				'</svg>';
 		} else {
@@ -261,11 +261,12 @@ window.InesabaMarkers = function (dynmap, configuration) {
 	var PIN_GLYPH_RATIO = 0.76; // 絵柄の大きさ（色の丸の直径に対する割合）
 	var PIN_TIP = 0.6657;       // 丸の中心から先端まで（大きさに対する割合。先端の丸み 10% ぶん引いた値）
 	var PIN_SET_STYLES = {
+		// 色は custom-search.js のカテゴリと同じ（小売は青・公共はグレー・住宅は茶色・交通は黒）
 		station: { color: '#202124', glyph: 'train' },
-		ads: { color: '#f08300', glyph: 'bag' },
-		commercial: { color: '#f08300', glyph: 'bag' },
+		ads: { color: '#1a73e8', glyph: 'bag' },
+		commercial: { color: '#1a73e8', glyph: 'bag' },
 		public: { color: '#7b7f85', glyph: 'facility' },
-		residential: { color: '#1e88e5', glyph: 'house' }
+		residential: { color: '#8d6e63', glyph: 'house' }
 	};
 	var PIN_DEFAULT_STYLE = { color: '#e74c3c', glyph: 'dot' };
 	// Dynmap のアイコン名 → 絵柄

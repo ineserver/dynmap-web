@@ -102,6 +102,8 @@
     // ■ カテゴリのチップ（検索窓の横・下のボタン）
     //   Web マップの場所（webmap.js が API から読み、wm_<key> のセットにする）と、今までの Dynmap のマーカーセット。
     //   subs は場所を登録するときに選ぶ小カテゴリ（API の webmap.js の CATEGORIES と同じキーにすること）
+    //   名前は 1 単語。色は Google マップに合わせる（飲食 オレンジ・小売 青・サービス 青紫・娯楽 青緑・公園 緑・公共 グレー）。
+    //   交通は黒（今までの駅と同じ）、住宅は茶色（ほかと重ならない色）
     //   ownerRule … 「土地の持ち主＝オーナー」の決まりを使う。adminOnly … 運営だけが追加・変更できる
     //   webmap.js が「保存済み」を先頭に足す（そのときは sets の代わりに match / items で決める）
     var CATEGORIES = [
@@ -110,7 +112,7 @@
             subs: [{ key: 'restaurant', label: 'レストラン', glyph: 'food' }, { key: 'cafe', label: 'カフェ', glyph: 'cafe' }, { key: 'bar', label: 'バー', glyph: 'bar' }]
         },
         {
-            key: 'shopping', label: '小売・買い物', sets: ['wm_shopping', 'ads', 'commercial'], color: '#1a73e8', glyph: 'bag', ownerRule: true,
+            key: 'shopping', label: '小売', sets: ['wm_shopping', 'ads', 'commercial'], color: '#1a73e8', glyph: 'bag', ownerRule: true,
             subs: [
                 { key: 'grocery', label: 'スーパー（食べ物）', glyph: 'cart' }, { key: 'tools', label: '道具・武器', glyph: 'sword' },
                 { key: 'interior', label: 'インテリア・建材', glyph: 'sofa' }, { key: 'vehicles', label: '乗り物', glyph: 'truck' },
@@ -118,7 +120,7 @@
             ]
         },
         {
-            key: 'leisure', label: '娯楽・観光', sets: ['wm_leisure'], color: '#129eaf', glyph: 'camera', ownerRule: true,
+            key: 'leisure', label: '娯楽', sets: ['wm_leisure'], color: '#129eaf', glyph: 'camera', ownerRule: true,
             subs: [
                 { key: 'architecture', label: '建築', glyph: 'office' }, { key: 'scenery', label: '景色', glyph: 'mountain' },
                 { key: 'museum', label: '美術館・博物館', glyph: 'museum' }, { key: 'entertainment', label: '娯楽', glyph: 'star' }
@@ -133,7 +135,7 @@
             ]
         },
         {
-            key: 'outdoor', label: 'アウトドア', sets: ['wm_outdoor'], color: '#188038', glyph: 'tree', ownerRule: true,
+            key: 'outdoor', label: '公園', sets: ['wm_outdoor'], color: '#188038', glyph: 'tree', ownerRule: true,
             subs: [{ key: 'park', label: '公園', glyph: 'tree' }, { key: 'stadium', label: 'スタジアム', glyph: 'stadium' }]
         },
         {
@@ -144,11 +146,11 @@
             ]
         },
         {
-            key: 'housing', label: '住宅', sets: ['wm_housing', 'residential'], color: '#7e57c2', glyph: 'house', ownerRule: true,
+            key: 'housing', label: '住宅', sets: ['wm_housing', 'residential'], color: '#8d6e63', glyph: 'house', ownerRule: true,
             subs: [{ key: 'residential', label: '住宅街', glyph: 'house' }, { key: 'apartment', label: 'マンション', glyph: 'apartment' }, { key: 'lot', label: '分譲地', glyph: 'flag' }]
         },
         {
-            key: 'service', label: 'サービス', sets: ['wm_service'], color: '#c2185b', glyph: 'bell', ownerRule: true,
+            key: 'service', label: 'サービス', sets: ['wm_service'], color: '#6a5acd', glyph: 'bell', ownerRule: true,
             subs: [
                 { key: 'bank', label: '銀行', glyph: 'bank' }, { key: 'post', label: '郵便局', glyph: 'mail' },
                 { key: 'hotel', label: '宿泊', glyph: 'bed' }, { key: 'hospital', label: '病院', glyph: 'hospital' },
