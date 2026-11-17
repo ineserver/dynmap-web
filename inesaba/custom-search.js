@@ -1653,12 +1653,13 @@
                 var setNameShown = placeSub ? placeSub.label : item.setName;
                 // 1 行目：名前。2 行目：小カテゴリ · 距離（灰色の文字）。3 行目：説明（広告の PR 文など。あるときだけ）
                 var metaHtml = [labelHtml(setNameShown), escapeHtml(distanceText)].filter(Boolean).join(' · ');
-                div.className += item.type === 'marker' ? ' is-marker' : '';
+                // 左のアイコンはやめて、2 行目の頭にカテゴリの色の小さな丸だけ出す（Google マップの一覧と同じく、文字を主役に）
+                var dotCat = placeSub ? getCategory(item.obj.place.category) : CATEGORIES.filter(function (c) { return c.sets && c.sets.indexOf(item.setKey) >= 0; })[0];
+                var dotHtml = dotCat && dotCat.color ? '<span class="r-dot" style="background:' + dotCat.color + '"></span>' : '';
                 div.innerHTML = `
-                    <div class="r-icon">${iconHtml}</div>
                     <div class="r-info">
                         <div class="r-title">${labelHtml(item.label)}</div>
-                        <div class="r-meta">${metaHtml}</div>
+                        <div class="r-meta">${dotHtml}${metaHtml}</div>
                         ${displayDesc ? '<div class="r-desc">' + escapeHtml(displayDesc) + '</div>' : ''}
                     </div>
                 `;
