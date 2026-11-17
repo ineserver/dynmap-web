@@ -1538,6 +1538,49 @@ polyline.detail-hero-shape-line {
     fill: none;
 }
 
+/* スマホだけの「俯瞰マップへの窓」（PC では出さない。スマホの見た目は下の @media (max-width: 768px)） */
+#detail-overview-card {
+    display: none;
+}
+
+.detail-overview-tiles,
+.detail-overview-shape {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.detail-overview-tiles img {
+    position: absolute;
+    max-width: none;
+    pointer-events: none;
+}
+
+.detail-overview-badge {
+    position: absolute;
+    left: 4px;
+    bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 1px 6px 1px 4px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 11px;
+    line-height: 16px;
+    pointer-events: none;
+}
+
+.detail-overview-badge .detail-icon {
+    width: 12px;
+    height: 12px;
+}
+
 /* 名前と「カテゴリ · オーナー」（スマホは右に共有・閉じるの丸いボタン） */
 .detail-header {
     flex-shrink: 0;
@@ -1881,13 +1924,26 @@ body.detail-active #close-search {
         box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.2);
         z-index: 10000;
         transition: transform 0.3s ease;
-        /* 最初の高さは、名前・カテゴリ・ボタンと絵が見えるところまで（--sheet-peek は custom-search.js が測って入れる） */
+        /* 高さは 3 段階（custom-search.js の setSheetState）。
+           中（開いたとき）は、名前・カテゴリ・ボタンと絵が見えるところまで（--sheet-peek は custom-search.js が測って入れる） */
         transform: translateY(calc(100% - var(--sheet-peek, 160px)));
     }
 
+    /* 最小は、つまみ・名前・横に並ぶボタンだけ */
+    #detail-panel.sheet-min {
+        transform: translateY(calc(100% - var(--sheet-min, 120px)));
+    }
+
+    /* 全は上まで。中身をスクロールできる（一番上でさらに下へなぞると、シートごと下がる） */
     #detail-panel.expanded {
         transform: translateY(0);
         overflow-y: auto;
+        overscroll-behavior-y: none;
+    }
+
+    /* 最小・中のときは、縦になぞるとシートが動く（横は、ボタンの列のスクロールに使う） */
+    #detail-panel:not(.expanded) {
+        touch-action: pan-x;
     }
 
     /* Google マップのスマホと同じ並び：名前（右に共有・閉じる）→ 横に並ぶボタン → 絵 → 項目 */
@@ -1988,14 +2044,16 @@ body.detail-active #close-search {
         display: none;
     }
 
+    /* スマホの絵は押しても何もしない（俯瞰マップへは、左下の窓から） */
     #detail-panel .detail-hero {
         order: 3;
         height: 180px;
         margin: 12px 16px 0;
         border-radius: 12px;
+        cursor: default;
     }
 
-    /* 最初の高さのときは、絵の上を引き上げるとシートが開く（custom-search.js） */
+    /* 最小・中のときは、絵の上をなぞってもシートが動く（custom-search.js） */
     #detail-panel:not(.expanded) .detail-hero {
         touch-action: none;
     }
@@ -2004,15 +2062,51 @@ body.detail-active #close-search {
         order: 4;
     }
 
-    /* ズームボタン・コンパスは、シートの最初の高さの上へ */
+    /* ズームボタン・コンパスは、今のシートの高さの上へ（--sheet-visible は custom-search.js が入れる） */
     body.detail-active .leaflet-control-zoom {
-        bottom: calc(var(--sheet-peek, 160px) + 16px) !important;
+        bottom: calc(var(--sheet-visible, var(--sheet-peek, 160px)) + 16px) !important;
         transition: bottom 0.3s ease;
     }
 
     body.detail-active #rotatable-compass {
-        bottom: calc(var(--sheet-peek, 160px) + 95px) !important;   /* ズームボタン（高さ 69px）の上に 10px あける */
+        bottom: calc(var(--sheet-visible, var(--sheet-peek, 160px)) + 95px) !important;   /* ズームボタン（高さ 69px）の上に 10px あける */
         transition: bottom 0.3s ease;
+    }
+
+    /* 左下の「俯瞰マップへの窓」（Google マップのストリートビューの小さな写真と同じ場所） */
+    #detail-overview-card {
+        display: block;
+        position: fixed;
+        left: 12px;
+        bottom: calc(var(--sheet-visible, var(--sheet-peek, 160px)) + 12px);
+        z-index: 1001;
+        box-sizing: content-box;   /* 中の絵の大きさを 96×64 にそろえる（custom-search.js の OVERVIEW_CARD_W・H） */
+        width: 96px;
+        height: 64px;
+        padding: 0;
+        border: 2px solid #fff;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #2b2b2b;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+        cursor: pointer;
+        transition: bottom 0.3s ease;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    #detail-overview-card[hidden] {
+        display: none;
+    }
+
+    #detail-overview-card:active {
+        filter: brightness(0.9);
+    }
+
+    /* 指でシートを動かしている間は、ズームボタンなども遅れずについてくる */
+    body.sheet-dragging .leaflet-control-zoom,
+    body.sheet-dragging #rotatable-compass,
+    body.sheet-dragging #detail-overview-card {
+        transition: none !important;
     }
 
     /* 左サイドズームエリア */

@@ -349,71 +349,10 @@
         // 左下：平面⇔俯瞰のサムネイル、マップの種類の並び（PC）・シート（スマホ）
         setupUnifiedControl();
 
-        // スマホ用: 詳細パネルのスワイプジェスチャー
+        // スマホ用: 詳細のシートを指で上下に動かす（3 段階の高さ）
+        setupSheetGestures();
+
         if (window.innerWidth <= 768) {
-            var detailPanel = document.getElementById('detail-panel');
-            var detailHeader = document.querySelector('#detail-panel .detail-header');
-            var panelStartY = 0;
-            var panelCurrentY = 0;
-            var isPanelDragging = false;
-
-            if (detailHeader) {
-                var startPanelDrag = function (e) {
-                    // 右上の丸いボタン（共有・閉じる）を押したときは、シートを動かさない
-                    if (e.target.closest('.detail-tool')) return;
-                    isPanelDragging = true;
-                    panelStartY = e.touches[0].clientY;
-                    panelCurrentY = panelStartY;   // 前回のスワイプの位置が残らないように
-                    detailPanel.style.transition = 'none';
-                };
-                detailHeader.addEventListener('touchstart', startPanelDrag, { passive: true });
-                // 最初の高さのときは、絵の上からでも引き上げられる（引き上げた後は、絵の上はスクロールに使う）
-                var detailHero = detailPanel.querySelector('.detail-hero');
-                if (detailHero) {
-                    detailHero.addEventListener('touchstart', function (e) {
-                        if (!detailPanel.classList.contains('expanded')) startPanelDrag(e);
-                    }, { passive: true });
-                }
-
-                document.addEventListener('touchmove', function (e) {
-                    if (!isPanelDragging) return;
-                    panelCurrentY = e.touches[0].clientY;
-                    var deltaY = panelCurrentY - panelStartY;
-
-                    if (detailPanel.classList.contains('expanded')) {
-                        // 展開時は下にスワイプで縮小
-                        if (deltaY > 0) {
-                            detailPanel.style.transform = 'translateY(' + deltaY + 'px)';
-                        }
-                    } else {
-                        // 縮小時は上にスワイプで展開（最初の高さは --sheet-peek。showDetailPanel が測って入れる）
-                        if (deltaY < 0) {
-                            detailPanel.style.transform = 'translateY(calc(100% - var(--sheet-peek, 160px) + ' + deltaY + 'px))';
-                        }
-                    }
-                }, { passive: true });
-
-                document.addEventListener('touchend', function (e) {
-                    if (!isPanelDragging) return;
-                    isPanelDragging = false;
-                    detailPanel.style.transition = 'transform 0.3s ease';
-
-                    var deltaY = panelCurrentY - panelStartY;
-
-                    if (detailPanel.classList.contains('expanded')) {
-                        if (deltaY > 80) {
-                            detailPanel.classList.remove('expanded');
-                        }
-                        detailPanel.style.transform = '';
-                    } else {
-                        if (deltaY < -80) {
-                            detailPanel.classList.add('expanded');
-                        }
-                        detailPanel.style.transform = '';
-                    }
-                });
-            }
-
             // 左サイドズームエリアを作成
             var leftZoomArea = document.createElement('div');
             leftZoomArea.id = 'left-zoom-area';
@@ -531,13 +470,13 @@
         $(window.dynmap).bind('markersupdated', function () {
             renderCategoryChips();
         });
-        // スマホでは名前のところを押すと、シートを引き上げる／下げる
+        // スマホでは名前のところを押すと、シートの高さを変える（最小→中、中→全、全→中）
         var detailHeader = document.querySelector('#detail-panel .detail-header');
         if (detailHeader) {
             detailHeader.addEventListener('click', function (e) {
                 if (e.target.closest('.detail-tool')) return;
-                if (window.innerWidth <= 768) {
-                    document.getElementById('detail-panel').classList.toggle('expanded');
+                if (isMobileSheet()) {
+                    setSheetState(sheetState === 'mid' ? 'full' : 'mid');
                 }
             });
         }
@@ -560,11 +499,13 @@
         setupDetailHero();
 
         // 平面⇔俯瞰を切り替えたら、赤いピンの位置（地図ごとに座標の向きが違う）と、ボタンの「俯瞰で見る／平面で見る」を直す
+        // 左下の「俯瞰マップへの窓」も、もう俯瞰マップを見ているなら隠す
         $(window.dynmap).bind('mapchanged', function () {
             if (selectedMarker && document.body.classList.contains('detail-active')) {
                 addHighlightMarker(selectedMarker);
                 renderDetailButtons(selectedMarker);
             }
+            updateOverviewCard();
         });
     }
 
@@ -1710,6 +1651,14 @@
     // 領域の全体が w×h の絵に入る近さと、真ん中を決める。
     // 小さい領域は、点と同じいちばん引いた近さ（HERO_ZOOM_DEFAULT）のまま。大きい領域だけさらに引く
     function fitHeroToShape(w, h) {
+        var fit = shapeFit(w, h, HERO_FIT_PAD);
+        heroState.fitZoom = fit.zoom;
+        heroState.zoom = fit.zoom;
+        heroState.base = fit.center;
+    }
+
+    // 領域の全体が w×h（まわりに pad px あける）に入る近さ zoom と、真ん中の地図の緯度経度 center
+    function shapeFit(w, h, pad) {
         var layer = heroState.layer;
         var crs = window.dynmap.map.options.crs;
         var proj = layer.getProjection();
@@ -1724,12 +1673,13 @@
                 if (pt.y > maxY) maxY = pt.y;
             });
         });
-        var fw = Math.max(w - HERO_FIT_PAD * 2, 1) / Math.max(maxX - minX, 1);
-        var fh = Math.max(h - HERO_FIT_PAD * 2, 1) / Math.max(maxY - minY, 1);
+        var fw = Math.max(w - pad * 2, 1) / Math.max(maxX - minX, 1);
+        var fh = Math.max(h - pad * 2, 1) / Math.max(maxY - minY, 1);
         var fit = REF + Math.log(Math.min(fw, fh)) / Math.LN2;
-        heroState.fitZoom = Math.max(layer.options.minZoom || 0, Math.min(HERO_ZOOM_DEFAULT, fit));
-        heroState.zoom = heroState.fitZoom;
-        heroState.base = crs.pointToLatLng(L.point((minX + maxX) / 2, (minY + maxY) / 2), REF);
+        return {
+            zoom: Math.max(layer.options.minZoom || 0, Math.min(HERO_ZOOM_DEFAULT, fit)),
+            center: crs.pointToLatLng(L.point((minX + maxX) / 2, (minY + maxY) / 2), REF)
+        };
     }
 
     // 領域の線を絵に重ねる（数字だけなので、プレイヤーの文字は入らない）。center は絵の真ん中の地図の緯度経度
@@ -1802,21 +1752,88 @@
             heroState.autoZoom = false;
             renderDetailHero();
         }, { passive: false });
-        // 押すと、俯瞰マップでその場所を表示する
+        // PC は押すと、俯瞰マップでその場所を表示する。
+        // スマホは押しても何もしない（シートを動かすときに触るので。代わりに左下の「俯瞰マップへの窓」を使う）
         hero.addEventListener('click', function (e) {
-            if (!heroState) return;
+            if (!heroState || isMobileSheet()) return;
             e.stopPropagation();
-            var d = window.dynmap;
-            if (d.maptype === heroState.layer) {
-                d.map.panTo(heroState.base || heroState.layer.getProjection().fromLocationToLatLng(heroState.location));
-            } else {
-                d.selectMapAndPan(heroState.layer, heroState.location);
-            }
+            showHeroOnMap();
         });
+        setupOverviewCard();
         window.addEventListener('resize', function () {
             if (heroState) renderDetailHero();
             if (document.body.classList.contains('detail-active')) updateSheetPeek();
+            updateOverviewCard();
         });
+    }
+
+    // 絵の場所を、俯瞰マップ（メインの地図）で、見えている部分の真ん中に表示する
+    function showHeroOnMap() {
+        if (!heroState) return;
+        var d = window.dynmap;
+        var layer = heroState.layer;
+        if (d.maptype !== layer) d.selectMapAndPan(layer, heroState.location);
+        var target = heroState.base || layer.getProjection().fromLocationToLatLng(heroState.location);
+        setViewInVisibleArea(target, d.map.getZoom());
+    }
+
+    // ---- スマホ：左下の「俯瞰マップへの窓」（Google マップのストリートビューの小さな写真と同じ場所）----
+    // シートのすぐ上の左に、その場所の俯瞰マップの絵を小さく出す。押すとメインの地図が俯瞰マップになる
+    var OVERVIEW_CARD_W = 96;
+    var OVERVIEW_CARD_H = 64;
+    var OVERVIEW_FIT_PAD = 6;
+
+    function setupOverviewCard() {
+        var card = document.createElement('button');
+        card.type = 'button';
+        card.id = 'detail-overview-card';
+        card.hidden = true;
+        card.title = '俯瞰マップで見る';
+        card.setAttribute('aria-label', '俯瞰マップで見る');
+        card.innerHTML =
+            '<span class="detail-overview-tiles"></span>' +
+            '<svg class="detail-overview-shape" aria-hidden="true"></svg>' +
+            '<span class="detail-overview-badge">' + detailIcon('overhead') + '俯瞰</span>';
+        card.addEventListener('click', function (e) {
+            e.stopPropagation();
+            showHeroOnMap();
+        });
+        document.body.appendChild(card);
+    }
+
+    // 窓を出すか決めて、出すなら絵を描く。
+    // 出すのは、スマホで詳細を開いていて、俯瞰マップの絵があり、シートが最小か中で、まだ俯瞰マップを見ていないとき
+    function updateOverviewCard() {
+        var card = document.getElementById('detail-overview-card');
+        if (!card) return;
+        var d = window.dynmap;
+        var show = !!(heroState && isMobileSheet() && document.body.classList.contains('detail-active') &&
+            sheetState !== 'full' && d && d.maptype !== heroState.layer);
+        card.hidden = !show;
+        if (!show) return;
+        var box = card.querySelector('.detail-overview-tiles');
+        var svg = card.querySelector('.detail-overview-shape');
+        var w = OVERVIEW_CARD_W, h = OVERVIEW_CARD_H;
+        var tiles = [];
+        try {
+            var o = heroState.layer.options;
+            var zoom, center;
+            if (heroState.shape) {
+                // 領域は、小さな窓にも全体が入るように（点と同じ近さより近くはしない）
+                var fit = shapeFit(w, h, OVERVIEW_FIT_PAD);
+                zoom = fit.zoom;
+                center = fit.center;
+            } else {
+                zoom = HERO_ZOOM_DEFAULT;
+                center = heroState.layer.getProjection().fromLocationToLatLng(heroState.location);
+            }
+            zoom = Math.max(o.minZoom || 0, Math.min(o.maxZoom, zoom));
+            tiles = mapImageTiles(heroState.layer, center, zoom, w, h, 16);
+            renderHeroShape(svg, w, h, center, zoom);
+        } catch (err) {
+            console.warn('俯瞰マップへの窓の絵を作れませんでした', err);
+        }
+        renderThumbnailTiles(box, tiles);
     }
 
     // ---- 土地（領域保護の区画）----
@@ -2083,32 +2100,203 @@
         if (searchOptions) searchOptions.style.display = 'none';
 
         panel.classList.add('active');
-        panel.classList.remove('expanded');   // スマホは最初の高さから
+        panel.style.transform = '';
+        setSheetState('mid');   // スマホは中の高さ（絵まで見える）から
         panel.scrollTop = 0;
         document.body.classList.add('detail-active');
         renderDetailHero();
         updateSheetPeek();
+        updateOverviewCard();
 
         // 赤いピンを表示
         addHighlightMarker(item);
     }
 
-    // スマホ：シートの最初の高さを測って CSS に渡す。
-    // Google マップと同じく、名前・カテゴリ・ボタンと、その下の絵まで見えるところ（画面の高さの 55% まで）
+    // ---- スマホ：詳細は下から出るシート。高さは 3 段階（Google マップのスマホと同じ）----
+    //   最小 'min'  … つまみ・名前・横に並ぶボタンだけ
+    //   中   'mid'  … その下の絵まで（開いたときの高さ）
+    //   全   'full' … 上まで。中身をスクロールできる
+    // CSS には、中と最小の高さ（--sheet-peek・--sheet-min）と、
+    // 今のシートの見えている高さ（--sheet-visible。ズームボタン・コンパス・左下の窓の位置に使う）を渡す
     var SHEET_PEEK_MAX = 0.55;
+    var sheetState = 'mid';
+
+    function isMobileSheet() {
+        return window.matchMedia('(max-width: 768px)').matches;
+    }
+
+    function sheetHeights() {
+        var css = getComputedStyle(document.documentElement);
+        var peek = parseFloat(css.getPropertyValue('--sheet-peek')) || 160;
+        var min = parseFloat(css.getPropertyValue('--sheet-min')) || 120;
+        return { peek: peek, min: Math.min(min, peek) };
+    }
+
+    function setSheetVisible(px) {
+        document.documentElement.style.setProperty('--sheet-visible', Math.round(px) + 'px');
+    }
+
+    function setSheetState(state) {
+        var panel = document.getElementById('detail-panel');
+        if (!panel) return;
+        sheetState = state;
+        panel.classList.toggle('expanded', state === 'full');
+        panel.classList.toggle('sheet-min', state === 'min');
+        if (state !== 'full') panel.scrollTop = 0;
+        var hs = sheetHeights();
+        // 全のときは、ズームボタンなどは中の高さのまま（シートの下に隠れる）
+        setSheetVisible(state === 'min' ? hs.min : hs.peek);
+        updateOverviewCard();
+    }
+
+    // 中と最小の高さを測って CSS に渡す。
+    // 中は Google マップと同じく、名前・カテゴリ・ボタンと、その下の絵まで見えるところ（画面の高さの 55% まで）
     function updateSheetPeek() {
         var panel = document.getElementById('detail-panel');
         if (!panel) return;
         var header = panel.querySelector('.detail-header');
         var buttons = panel.querySelector('.detail-buttons');
+        var min = header.offsetHeight + buttons.offsetHeight + 12;
         var peek = header.offsetHeight + buttons.offsetHeight + 8;
         var hero = panel.querySelector('.detail-hero');
-        if (hero && hero.offsetHeight && window.matchMedia('(max-width: 768px)').matches) {
+        if (hero && hero.offsetHeight && isMobileSheet()) {
             var cs = window.getComputedStyle(hero);
             peek += hero.offsetHeight + (parseFloat(cs.marginTop) || 0) + 12;
         }
         peek = Math.ceil(Math.min(peek, window.innerHeight * SHEET_PEEK_MAX));
+        min = Math.ceil(Math.min(min, peek));
         document.documentElement.style.setProperty('--sheet-peek', peek + 'px');
+        document.documentElement.style.setProperty('--sheet-min', min + 'px');
+        setSheetVisible(sheetState === 'min' ? min : peek);
+    }
+
+    // シートを指で動かす。
+    //   最小・中のとき … シートのどこをなぞっても上下に動く（横になぞったときは、ボタンの列の横スクロール）
+    //   全のとき       … 中身のスクロール。中身が一番上にあるときに下へなぞると、シートごと下がる。
+    //                    スクロールして一番上まで戻ったら、指を離さなくてもそのままシートが下がり始める
+    //   指を離したら、離した位置と勢いから近い高さ（全・中・最小）に止まる。最小より下へは行かない（閉じるのは ×）
+    var SHEET_DRAG_SLOP = 6;        // これだけ動いたら、どちらへのなぞりか決める（px）
+    var SHEET_FLING_MS = 250;       // 離したときの勢いで、何ミリ秒先まで進むとみなすか
+
+    function setupSheetGestures() {
+        var panel = document.getElementById('detail-panel');
+        if (!panel) return;
+        var drag = null;
+
+        // 今のシートの位置（translateY の px）。動いている途中でも、見えている位置を返す
+        function currentOffset() {
+            var m = /matrix(3d)?\(([^)]+)\)/.exec(getComputedStyle(panel).transform || '');
+            if (!m) return 0;
+            var v = m[2].split(',');
+            return parseFloat(m[1] ? v[13] : v[5]) || 0;
+        }
+
+        // 高さごとのシートの位置（translateY の px）
+        function stateOffsets() {
+            var H = panel.offsetHeight;
+            var hs = sheetHeights();
+            return { full: 0, mid: Math.max(0, H - hs.peek), min: Math.max(0, H - hs.min) };
+        }
+
+        function beginSheetDrag(y, offset) {
+            drag.mode = 'sheet';
+            drag.baseY = y;
+            drag.baseOffset = offset;
+            drag.offsets = stateOffsets();
+            panel.style.transition = 'none';
+            document.body.classList.add('sheet-dragging');
+        }
+
+        panel.addEventListener('touchstart', function (e) {
+            drag = null;
+            if (!isMobileSheet() || !panel.classList.contains('active') || e.touches.length !== 1) return;
+            var t = e.touches[0];
+            drag = {
+                mode: null,         // null（まだ決めていない）・'sheet'（シートを動かす）・'scroll'（中身のスクロール）・'none'
+                startX: t.clientX, startY: t.clientY,
+                topY: null,         // 中身が一番上に来たときの指の位置
+                samples: [{ y: t.clientY, t: e.timeStamp }]
+            };
+        }, { passive: true });
+
+        panel.addEventListener('touchmove', function (e) {
+            if (!drag || drag.mode === 'none') return;
+            var t = e.touches[0];
+            var x = t.clientX, y = t.clientY;
+            drag.samples.push({ y: y, t: e.timeStamp });
+            if (drag.samples.length > 12) drag.samples.shift();
+
+            if (drag.mode === null) {
+                var dx = x - drag.startX, dy = y - drag.startY;
+                if (Math.abs(dx) < SHEET_DRAG_SLOP && Math.abs(dy) < SHEET_DRAG_SLOP) return;
+                if (Math.abs(dx) > Math.abs(dy)) {
+                    drag.mode = 'none';   // 横になぞった（ボタンの列のスクロールなど）
+                    return;
+                }
+                if (sheetState !== 'full' || (panel.scrollTop <= 0 && dy > 0)) {
+                    beginSheetDrag(y, currentOffset());
+                } else {
+                    drag.mode = 'scroll';
+                }
+            }
+
+            if (drag.mode === 'scroll') {
+                // 中身のスクロール中。一番上まで戻って、さらに下へ動かしたら、そこからシートを下げる
+                if (panel.scrollTop > 0) {
+                    drag.topY = null;
+                    return;
+                }
+                if (drag.topY === null) {
+                    drag.topY = y;
+                    return;
+                }
+                if (y <= drag.topY) return;
+                beginSheetDrag(drag.topY, 0);
+            }
+
+            if (e.cancelable) e.preventDefault();
+            var off = drag.baseOffset + (y - drag.baseY);
+            var maxOff = drag.offsets.min;
+            if (off < 0) off = 0;
+            if (off > maxOff) off = maxOff + (off - maxOff) * 0.2;   // 最小より下は、ゴムのように少しだけ
+            if (panel.scrollTop !== 0) panel.scrollTop = 0;
+            panel.style.transform = 'translateY(' + off + 'px)';
+            drag.offset = off;
+            // ズームボタン・コンパス・左下の窓も、シートについてくる（中の高さより上へは行かない）
+            setSheetVisible(Math.max(0, Math.min(sheetHeights().peek, panel.offsetHeight - off)));
+        }, { passive: false });
+
+        function endDrag() {
+            var d = drag;
+            drag = null;
+            if (!d || d.mode !== 'sheet') return;
+            document.body.classList.remove('sheet-dragging');
+            panel.style.transition = '';
+
+            // 離す直前（0.1 秒ほど）の指の速さ（px/ms。下向きが正）
+            var last = d.samples[d.samples.length - 1];
+            var first = last;
+            for (var i = d.samples.length - 1; i >= 0; i--) {
+                first = d.samples[i];
+                if (last.t - first.t >= 100) break;
+            }
+            var v = last.t > first.t ? (last.y - first.y) / (last.t - first.t) : 0;
+            var projected = (typeof d.offset === 'number' ? d.offset : d.baseOffset) + v * SHEET_FLING_MS;
+
+            var best = 'mid', bestDist = Infinity;
+            ['full', 'mid', 'min'].forEach(function (s) {
+                var dist = Math.abs(d.offsets[s] - projected);
+                if (dist < bestDist) {
+                    best = s;
+                    bestDist = dist;
+                }
+            });
+            panel.style.transform = '';
+            setSheetState(best);
+        }
+
+        panel.addEventListener('touchend', endDrag);
+        panel.addEventListener('touchcancel', endDrag);
     }
 
     // 地図の見えている部分（スマホは検索窓とチップより下、詳細のシートより上。PC は左のパネルより右）
@@ -2118,13 +2306,15 @@
         var r = { left: 0, top: 0, right: size.x, bottom: size.y };
         var detailOpen = document.body.classList.contains('detail-active');
         var sidebar = document.getElementById('custom-sidebar');
-        if (window.matchMedia('(max-width: 768px)').matches) {
+        if (isMobileSheet()) {
             if (sidebar) r.top = Math.max(r.top, sidebar.getBoundingClientRect().bottom);
             var chips = document.getElementById('category-chips');
             if (chips && chips.offsetParent && chips.offsetHeight) r.top = Math.max(r.top, chips.getBoundingClientRect().bottom);
             if (detailOpen) {
-                var peek = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sheet-peek')) || 0;
-                r.bottom = Math.min(r.bottom, size.y - peek);
+                // 今のシートの高さ（最小・中。全のときは中）より上
+                var css = getComputedStyle(document.documentElement);
+                var visible = parseFloat(css.getPropertyValue('--sheet-visible')) || parseFloat(css.getPropertyValue('--sheet-peek')) || 0;
+                r.bottom = Math.min(r.bottom, size.y - visible);
             }
         } else if (detailOpen && sidebar) {
             r.left = Math.max(r.left, sidebar.getBoundingClientRect().right);
@@ -2278,11 +2468,14 @@
         var searchInput = document.getElementById('search-input');
         var searchOptions = document.getElementById('search-options');
 
-        panel.classList.remove('active', 'expanded');
-        document.body.classList.remove('detail-active');
+        panel.classList.remove('active', 'expanded', 'sheet-min');
+        panel.style.transform = '';
+        sheetState = 'mid';
+        document.body.classList.remove('detail-active', 'sheet-dragging');
         selectedMarker = null;
         heroState = null;
         renderDetailHero();
+        updateOverviewCard();
 
         // 赤いピンを削除
         removeHighlightMarker();
