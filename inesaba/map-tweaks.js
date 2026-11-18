@@ -16,9 +16,64 @@
 	// ---- ズーム操作（以前 map.js の L.map オプションに書いていた値）----
 	// Leaflet はこれらを操作のたびに map.options から読むので、作成後に変えても効く
 	map.options.zoomSnap = 0;
-	map.options.zoomDelta = 0.2;
-	map.options.wheelPxPerZoomLevel = 80;
-	map.options.wheelDebounceTime = 40;
+	// ＋/− のボタン・ダブルクリック・キーボードで 1 回に変わる量。Google マップと同じく 1 段
+	// （以前は 0.2 で、押してもほとんど変わらなかった。ホイールとピンチには関係しない値）
+	map.options.zoomDelta = 1;
+
+	// ---- ホイール・トラックパッドの拡大・縮小（なめらかに）----
+	// Leaflet の標準は、ホイールの量を少しためてから 0.25 秒のアニメーションで拡大し、そのアニメーション中に来た
+	// ホイールは捨てる。そのため、速く回すと回した量の半分ほどしか拡大せず、トラックパッドでは小刻みに引っかかっていた。
+	// ここでは、回した量を「行き先の倍率」に足していき、毎コマ少しずつ行き先へ近づける。カーソルの下の場所は動かさない。
+	// （Leaflet の内部の関数が見つからないとき＝Leaflet が大きく変わったときは、標準のまま）
+	var WHEEL_UNITS_PER_LEVEL = 120;   // ホイール 1 目盛り（100）で 約 0.8 段（以前の 1 目盛りと同じくらい）
+	var PINCH_UNITS_PER_LEVEL = 70;    // トラックパッドのピンチ（Ctrl 付きのホイールとして届く）。指の開き具合とほぼ同じ倍率になる
+	var WHEEL_EASE = 0.3;              // 1 コマで、行き先との差のどれだけ進むか
+	var WHEEL_IDLE_MS = 200;           // ホイールが止まり、行き先に着いてから、この時間で拡大を終える
+	if (map.scrollWheelZoom && L.DomEvent.getWheelDelta && typeof map._move === 'function' &&
+		typeof map._moveStart === 'function' && typeof map._moveEnd === 'function' && typeof map._limitZoom === 'function') {
+		map.scrollWheelZoom.disable();
+		var wheelZoom = null;   // 拡大・縮小の途中だけ { goal, mouse, anchor, lastWheel, moved }
+
+		map.getContainer().addEventListener('wheel', function (e) {
+			e.preventDefault();
+			var units = L.DomEvent.getWheelDelta(e);   // 上へ回すと正（拡大）
+			if (!units) return;
+			if (!wheelZoom) {
+				if (map._animatingZoom) return;   // ボタン・ダブルクリックの拡大（0.25 秒）の途中は待つ
+				map._stop();
+				wheelZoom = { goal: map.getZoom(), moved: false };
+				requestAnimationFrame(stepWheelZoom);
+			}
+			wheelZoom.mouse = map.mouseEventToContainerPoint(e);
+			wheelZoom.anchor = map.containerPointToLatLng(wheelZoom.mouse);   // いまカーソルの下にある場所
+			wheelZoom.goal = map._limitZoom(wheelZoom.goal + units / (e.ctrlKey ? PINCH_UNITS_PER_LEVEL : WHEEL_UNITS_PER_LEVEL));
+			wheelZoom.lastWheel = Date.now();
+		}, { passive: false });
+
+		var stepWheelZoom = function () {
+			var g = wheelZoom;
+			if (!g) return;
+			var zoom = map.getZoom();
+			var diff = g.goal - zoom;
+			var next = Math.abs(diff) < 0.005 ? g.goal : zoom + diff * WHEEL_EASE;
+			if (next !== zoom) {
+				// カーソルの下にあった場所が、同じ画面の位置に来るように真ん中を決める
+				var half = map.getSize().divideBy(2);
+				var center = map.unproject(map.project(g.anchor, next).subtract(g.mouse.subtract(half)), next);
+				if (!g.moved) {
+					map._moveStart(true);
+					g.moved = true;
+				}
+				map._move(center, next);
+			}
+			if (next === g.goal && Date.now() - g.lastWheel > WHEEL_IDLE_MS) {
+				wheelZoom = null;
+				if (g.moved) map._moveEnd(true);   // zoomend・moveend（地図の画像の読み直し・ラベルの並べ直し）
+				return;
+			}
+			requestAnimationFrame(stepWheelZoom);
+		};
+	}
 
 	// ---- 最初に開いたときの位置 ----
 	// URL で場所を指定していないときは、世界全体（いちばん引いた状態）ではなく、
