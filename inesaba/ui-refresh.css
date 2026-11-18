@@ -1,0 +1,438 @@
+/*
+ * いねさばマップ：2026年11月の見た目の見直しで足したスタイル
+ *
+ * custom-search.js が読み込む（dynmap_style.css より後ろに置かれるので、同じ強さの指定ならこちらが勝つ）。
+ * 新しく足した部品の見た目はここにまとめ、dynmap_style.css は既存の指定を直すだけにしている。
+ *
+ *   1. 検索窓の虫眼鏡
+ *   2. 検索結果の一覧（アイコン・リアクションの数・領域保護のチップ・スマホの下端）
+ *   3. 詳細パネルの情報の行（方角の矢印・持ち主の顔・区画の「+1」）
+ *   4. リアクション（名前の下の件数・リアクション欄）
+ *   5. プレイヤー（一覧の画面・詳細）
+ */
+
+/* =====================================================================
+   1. 検索窓の虫眼鏡（PC。Google マップと同じく右側）
+   ===================================================================== */
+#search-submit {
+    display: none;
+}
+
+@media (min-width: 769px) {
+    #search-submit {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 36px;
+        height: 36px;
+        margin-left: 4px;
+        padding: 0;
+        border: none;
+        border-radius: 50%;
+        background: none;
+        color: #5f6368;
+        cursor: pointer;
+    }
+
+    #search-submit:hover {
+        background: #f1f3f4;
+        color: #202124;
+    }
+
+    /* ✕ は文字があるときだけ場所をとる（文字がないときは虫眼鏡が右端に来るように） */
+    #close-search:not(.visible) {
+        display: none;
+    }
+
+    #search-input {
+        padding-right: 0;
+    }
+}
+
+/* =====================================================================
+   2. 検索結果の一覧
+   ===================================================================== */
+/* 名前の下のリアクション（絵文字を重ねて合計。Google マップの「4.3 ★ (123)」の位置） */
+.r-rate {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 1px 0;
+    font-size: 13px;
+    color: #202124;
+}
+
+.r-rate:empty {
+    display: none;
+}
+
+.r-rate .wm-react-stack {
+    font-size: 14px;
+}
+
+/* 付近のスポットのリアクション（「小売 · ❤️ 5 · 97 ブロック」） */
+.nearby-rate:not(:empty)::after {
+    content: ' · ';
+}
+
+.nearby-rate .wm-react-emoji {
+    font-size: 12px;
+    margin-right: 2px;
+}
+
+/* 「領域保護を含める」：チェックボックスの行ではなく、小さなチップ */
+#search-options {
+    padding: 8px 15px 4px;
+}
+
+.search-option-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 12px 0 8px;
+    border: 1px solid #dadce0;
+    border-radius: 14px;
+    background: #fff;
+    color: #3c4043;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.search-option-chip input {
+    margin: 0;
+    accent-color: #5b8064;
+}
+
+.search-option-chip:has(input:checked) {
+    border-color: #5b8064;
+    background: #e8f3ed;
+    color: #24452d;
+}
+
+@media (max-width: 768px) {
+    /* 一覧は決まった高さで切れるので、下をぼかして続きがあることを示す */
+    #search-results.active {
+        -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+        mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+    }
+}
+
+/* =====================================================================
+   3. 詳細パネルの情報の行（アイコン＋値。項目の名前は title）
+   ===================================================================== */
+/* 値の後ろの薄い字（駅からの向きと距離・持ち主・防具など） */
+.detail-meta {
+    margin-left: 10px;
+    color: #5f6368;
+    white-space: nowrap;
+}
+
+/* 行の頭に来るとき（現在地の行の矢印） */
+.detail-meta-lead {
+    margin-left: 0;
+    margin-right: 4px;
+}
+
+/* 方角の矢印（上が北。向きは style の rotate） */
+.detail-dir,
+.detail-meta-icon {
+    width: 15px;
+    height: 15px;
+    margin-right: 3px;
+    vertical-align: -2px;
+}
+
+/* 持ち主の顔（区画名の後ろ） */
+.detail-owner .wm-avatar {
+    display: inline-flex;
+    margin-right: 4px;
+    vertical-align: -4px;
+}
+
+/* 区画が 2 つ以上あるときの「+1」と、開く矢印 */
+.detail-count {
+    align-self: center;
+    margin-right: -4px;
+    font-size: 12px;
+    color: #5f6368;
+}
+
+.detail-more-btn svg {
+    transition: transform 0.2s;
+}
+
+.detail-more-btn.open svg {
+    transform: rotate(180deg);
+}
+
+.detail-more > .detail-row {
+    background: #fafbfa;
+}
+
+/* =====================================================================
+   4. リアクション（いねさばのクチコミ）
+   ===================================================================== */
+.wm-react-emoji {
+    font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+    line-height: 1;
+}
+
+/* 絵文字を少し重ねる */
+.wm-react-stack {
+    display: inline-flex;
+}
+
+.wm-react-stack .wm-react-emoji + .wm-react-emoji {
+    margin-left: -4px;
+}
+
+.wm-react-total {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 名前の下の行（押すとリアクション欄へ） */
+.wm-react-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 3px 0 1px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #5f6368;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.wm-react-line[hidden] {
+    display: none;
+}
+
+.wm-react-line .wm-react-stack {
+    font-size: 14px;
+}
+
+.wm-react-line .wm-react-total {
+    margin-left: 2px;
+    color: #202124;
+}
+
+/* リアクション欄（情報の行の下） */
+.wm-reactions {
+    padding: 18px 16px 8px;
+    border-top: 1px solid #e8eaed;
+}
+
+.wm-react-title {
+    margin-bottom: 12px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #202124;
+}
+
+/* 種類ごとの棒グラフと、大きな合計 */
+.wm-react-overview {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 14px;
+}
+
+.wm-react-overview[hidden] {
+    display: none;
+}
+
+.wm-react-bars {
+    flex: 1;
+    min-width: 0;
+}
+
+.wm-react-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 24px;
+    font-size: 12px;
+    color: #202124;
+}
+
+.wm-react-bar .wm-react-emoji {
+    width: 20px;
+    font-size: 15px;
+    text-align: center;
+}
+
+.wm-react-track {
+    flex: 1;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #e8eaed;
+}
+
+.wm-react-track span {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: #5b8064;
+}
+
+.wm-react-n {
+    min-width: 18px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.wm-react-big {
+    min-width: 76px;
+    text-align: center;
+    color: #202124;
+}
+
+.wm-react-big-num {
+    font-size: 42px;
+    line-height: 1;
+}
+
+.wm-react-big .wm-react-stack {
+    margin-top: 4px;
+    font-size: 15px;
+}
+
+.wm-react-big-unit {
+    margin-top: 2px;
+    font-size: 12px;
+    color: #5f6368;
+}
+
+/* 自分の顔と、4 つの絵文字のボタン（Google マップの「評価を付ける」の位置） */
+.wm-react-mine {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 0 10px;
+    border-top: 1px solid #e8eaed;
+}
+
+.wm-react-overview[hidden] + .wm-react-mine {
+    padding-top: 0;
+    border-top: none;
+}
+
+.wm-react-noface {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #f1f3f4;
+    color: #9aa0a6;
+}
+
+.wm-react-noface svg {
+    width: 22px;
+    height: 22px;
+}
+
+.wm-react-mine-label {
+    margin-bottom: 6px;
+    font-size: 13px;
+    color: #5f6368;
+}
+
+.wm-react-choices {
+    display: flex;
+    gap: 8px;
+}
+
+.wm-react-choice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 1px solid #dadce0;
+    border-radius: 50%;
+    background: #fff;
+    font-size: 20px;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.wm-react-choice:hover {
+    background: #f1f3f4;
+}
+
+.wm-react-choice.active {
+    border-color: #5b8064;
+    background: #e8f3ed;
+}
+
+.wm-reactions.own .wm-react-choice {
+    cursor: default;
+    opacity: 0.45;
+}
+
+.wm-react-choice.pop .wm-react-emoji {
+    animation: wm-react-pop 0.35s ease-out;
+}
+
+@keyframes wm-react-pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.35); }
+    100% { transform: scale(1); }
+}
+
+/* =====================================================================
+   5. プレイヤー（Google マップの「現在地の共有」にあたるもの）
+   ===================================================================== */
+/* 一覧の上の、顔の横一列。押すとその人へ */
+.wm-player-faces {
+    display: flex;
+    gap: 2px;
+    padding: 12px 10px 8px;
+    overflow-x: auto;
+    border-bottom: 1px solid #f1f3f4;
+    scrollbar-width: none;
+}
+
+.wm-player-faces::-webkit-scrollbar {
+    display: none;
+}
+
+.wm-player-face {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 5px;
+    width: 72px;
+    padding: 6px 0;
+    border: none;
+    border-radius: 12px;
+    background: none;
+    cursor: pointer;
+}
+
+.wm-player-face:hover {
+    background: #f1f3f4;
+}
+
+.wm-player-face-name {
+    max-width: 66px;
+    overflow: hidden;
+    color: #3c4043;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

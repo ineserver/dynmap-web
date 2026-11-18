@@ -1268,7 +1268,7 @@ div.statusmessage {
     max-height: calc(100vh - 140px);
     background: white;
     border-radius: 12px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
     z-index: 9999;
     display: flex;
     flex-direction: column;
@@ -1309,14 +1309,18 @@ div.statusmessage {
     padding: 8px 15px;          /* ロゴ 32px と合わせて高さ 48px（右のカテゴリのボタンと同じ） */
     display: flex;
     align-items: center;
-    background: #f8f9fa;
+    background: #fff;           /* チップ・ボタンと同じ白（灰色の入力欄に見えないように） */
     border-radius: 12px 12px 0 0;
     position: relative;
 }
 
-/* 検索結果がない時は検索窓の角丸を完全に */
+/* 検索結果がない時は、検索窓だけの丸いカード（Google マップと同じく、両端が丸い形） */
 #custom-sidebar:has(#search-results:not(.active)) .search-container {
-    border-radius: 12px;
+    border-radius: 24px;
+}
+
+body:not(.detail-active):not(.wm-panel-open) #custom-sidebar:has(#search-results:not(.active)) {
+    border-radius: 24px;
 }
 
 #search-input {
@@ -1909,10 +1913,10 @@ body.detail-active #close-search {
         width: 360px;
         box-sizing: border-box;
         z-index: 2;
-        border-radius: 12px !important;
+        border-radius: 24px !important;
         border-bottom: none !important;
         /* 閉じているときのカードと同じ影（絵の上でも見えるように） */
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
     }
 
     body.detail-active #detail-panel {
@@ -2314,7 +2318,7 @@ body.detail-active #close-search {
     cursor: pointer;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
     transition: background-color 0.2s, color 0.2s;
 }
 
@@ -2760,7 +2764,7 @@ body.detail-active #close-search {
     background: #fff !important;
     border: none !important;
     border-radius: 8px !important;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.15) !important;
+    box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15) !important;
     z-index: 1000 !important;
 }
 
@@ -2845,12 +2849,12 @@ button[title*="URL"],
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    height: 32px;
+    height: 34px;               /* 右のズーム・現在地のボタンと同じ高さ・角丸にそろえる */
     box-sizing: border-box;
     padding: 0 8px 0 10px;
     border: none;
     background: #fff;
-    border-radius: 16px;
+    border-radius: 8px;
     box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
     color: #3c4043;
     font-family: 'Noto Sans JP', sans-serif;
@@ -2939,8 +2943,8 @@ button[title*="URL"],
 #rotatable-compass svg {
     width: 100%;
     height: 100%;
-    /* 白い丸なので、ズームボタンと同じくらいの影で地図から浮かせる */
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.15));
+    /* ズーム・現在地のボタンと同じ角丸の四角（custom-search.js の SVG）。影もボタンと同じくらいにする */
+    filter: drop-shadow(0 1px 1px rgba(60, 64, 67, 0.3)) drop-shadow(0 1px 2px rgba(60, 64, 67, 0.2));
 }
 
 /*******************
@@ -3877,150 +3881,7 @@ body.inesaba-category-filtering .dynmap .mapMarker.has-pin[data-set="residential
     color: #8a5300;
 }
 
-/* 場所へのリアクション（説明の下。Google マップと同じ形） */
-.wm-reactions {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin: 10px 16px 0;
-    min-height: 44px;
-}
-
-.wm-react-anchor {
-    position: relative;
-    flex: none;
-}
-
-.wm-react-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: #5f6368;
-    cursor: pointer;
-    /* 長押しで、スマホのメニューや文字選択が出ないように */
-    -webkit-touch-callout: none;
-    -webkit-user-select: none;
-    user-select: none;
-    touch-action: manipulation;
-}
-
-.wm-react-btn:hover {
-    background: #f1f3f4;
-}
-
-.wm-react-btn .wm-react-heart {
-    width: 26px;
-    height: 26px;
-}
-
-.wm-react-btn .wm-react-emoji {
-    font-size: 24px;
-}
-
-.wm-reactions.own .wm-react-btn {
-    cursor: default;
-    opacity: 0.45;
-}
-
-.wm-reactions.own .wm-react-btn:hover {
-    background: transparent;
-}
-
-.wm-react-btn.pop .wm-react-emoji {
-    animation: wm-react-pop 0.35s ease-out;
-}
-
-@keyframes wm-react-pop {
-    0% { transform: scale(1); }
-    40% { transform: scale(1.35); }
-    100% { transform: scale(1); }
-}
-
-.wm-react-emoji {
-    font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
-    line-height: 1;
-}
-
-/* もらったリアクション：絵文字を少し重ねて、合計 */
-.wm-react-summary {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    font-size: 15px;
-    color: #202124;
-}
-
-.wm-react-stack {
-    display: inline-flex;
-    font-size: 19px;
-}
-
-.wm-react-stack .wm-react-emoji + .wm-react-emoji {
-    margin-left: -5px;
-}
-
-.wm-react-total {
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-}
-
-.wm-react-hint {
-    font-size: 14px;
-    color: #5f6368;
-}
-
-/* 選ぶ窓（♡ の上に浮かぶ） */
-.wm-react-picker {
-    position: absolute;
-    left: -6px;
-    bottom: calc(100% + 6px);
-    z-index: 20;
-    display: flex;
-    gap: 2px;
-    padding: 6px;
-    border-radius: 28px;
-    background: #fff;
-    box-shadow: 0 2px 6px rgba(60, 64, 67, 0.15), 0 6px 20px rgba(60, 64, 67, 0.2);
-    animation: wm-react-picker-in 0.15s ease-out;
-}
-
-.wm-react-picker[hidden] {
-    display: none;
-}
-
-.wm-react-picker button {
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
-    font-size: 26px;
-    line-height: 1;
-    cursor: pointer;
-    transition: transform 0.12s;
-}
-
-.wm-react-picker button:hover {
-    transform: scale(1.2);
-}
-
-.wm-react-picker button.active {
-    background: #e8f3ed;
-}
-
-@keyframes wm-react-picker-in {
-    from { opacity: 0; transform: translateY(6px) scale(0.95); }
-    to { opacity: 1; transform: none; }
-}
+/* 場所へのリアクション（いねさばのクチコミ）の見た目は ui-refresh.css にある */
 
 /* 場所の画像の窓 */
 .wm-image-preview {
@@ -4109,7 +3970,7 @@ body.wm-picking #wm-locate {
     border-radius: 8px;
     background: #fff;
     color: #5f6368;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
     cursor: pointer;
     transition: bottom 0.3s ease;
 }
@@ -4772,9 +4633,9 @@ body.wm-player-pins .dynmap .playerMarker {
         width: 360px;
         margin: 8px 10px 0;
         z-index: 2;
-        border-radius: 12px !important;
+        border-radius: 24px !important;
         border-bottom: none !important;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+        box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
     }
 
     /* 詳細のときは、検索窓を絵の上に浮かせる（場所は同じ） */
@@ -4820,8 +4681,8 @@ body.wm-player-pins .dynmap .playerMarker {
         left: 82px;
         bottom: auto;
         width: 360px;
-        border-radius: 12px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        border-radius: 24px;
+        box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
     }
 
     body.wm-rail.detail-active:not(.wm-panel-open) #custom-sidebar .search-container {
@@ -4932,7 +4793,7 @@ body.wm-player-pins .dynmap .playerMarker {
         height: 44px;
         margin: 0;
         background: #fff;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.15);
+        box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
     }
 
     .wm-account:hover {
@@ -5307,18 +5168,12 @@ body.wm-player-pins .dynmap .playerMarker {
     background: #eef0f1;
 }
 
-/* ---- 一覧：左にカテゴリの色の縦線、名前と「小カテゴリ · 距離」の 2 行（絵はやめる） ---- */
+/* ---- 一覧：左に地図のピンと同じアイコン、名前・リアクション・「カテゴリ · 距離」（絵はやめる）。
+        アイコンの大きさ・領域の丸は、上の .r-icon の指定のまま ---- */
 .result-item {
-    align-items: stretch;
+    align-items: center;
     gap: 12px;
     padding: 12px 18px 12px 16px;
-}
-
-.r-bar {
-    flex-shrink: 0;
-    width: 4px;
-    border-radius: 2px;
-    background: var(--cat-color, #c4c7c5);
 }
 
 .r-info {

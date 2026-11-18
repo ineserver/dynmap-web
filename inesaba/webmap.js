@@ -94,7 +94,9 @@
         crosshair: '<circle cx="12" cy="12" r="8"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/>',
         follow: '<path d="M12 3l7 18-7-4-7 4z"/>',
         help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8 1c0 1.7-2.3 2-2.3 3.5"/><path d="M12 17h.01"/>',
-        heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>'
+        heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+        armor: '<path d="M8 3.5h2.5L12 5l1.5-1.5H16l4 3-2 3.5-2-1V20H8V9l-2 1-2-3.5z"/>',
+        players: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2A6.5 6.5 0 0 1 21.5 20"/>'
     };
 
     // ---------------- 起動 ----------------
@@ -331,6 +333,7 @@
             '<img src="' + LOGO_URL + '" alt="いねさば"></a>' +
             railItem('saved', S.GLYPHS.bookmark, '保存済み') +
             railItem('home', S.GLYPHS.house, 'ホーム') +
+            railItem('players', ICON.players, 'プレイヤー') +
             '<div class="wm-rail-spacer"></div>' +
             railItem('add', ICON.add, '場所を追加') +
             railItem('admin', ICON.shield, '管理画面') +
@@ -387,6 +390,7 @@
         var active = S.activeCategory && S.activeCategory();
         rail.querySelector('[data-id="saved"]').classList.toggle('active', active === 'saved');
         rail.querySelector('[data-id="home"]').classList.toggle('active', active === 'home');
+        rail.querySelector('[data-id="players"]').classList.toggle('active', active === 'players');
         var admin = rail.querySelector('[data-id="admin"]');
         admin.hidden = !(me.linked && me.isAdmin);
         var badge = admin.querySelector('.wm-rail-badge');
@@ -403,6 +407,11 @@
             if (S.activeCategory() === id) { S.chooseCategory(null); return; }
             if (id === 'saved' && !me.saves.length) { toast('まだ保存した場所はありません。場所の詳細の「保存」で保存できます'); return; }
             if (id === 'home' && !me.homes.length) { toast('ホームがありません。ゲームでホームを設定すると、ここに出ます'); return; }
+            S.chooseCategory(id);
+        } else if (id === 'players') {
+            // 連携していなくても見られる（Dynmap の地図にもともと出ている人だけ）
+            if (S.activeCategory() === id) { S.chooseCategory(null); return; }
+            if (!onlinePlayers().length) { toast('いま地図に出ているプレイヤーはいません'); return; }
             S.chooseCategory(id);
         } else if (id === 'add') {
             var c = d.getProjection().fromLatLngToLocation(d.map.getCenter(), 64);
@@ -669,6 +678,85 @@
             match: function (setKey, obj) { return setKey === 'wm_pins' || isMarkerSaved(setKey, obj); },
             items: savedItems
         });
+        S.CATEGORIES.push({
+            // Google マップの「現在地の共有」にあたるもの。地図のマーカーはどれも当てはまらないので、
+            // 選んでいる間は場所のピンが薄くなり、プレイヤーの顔が目立つ。
+            // PC は左の縦の列から開く。列のないスマホでは、チップの最後に出す（いま地図に誰かいるときだけ）
+            key: 'players', label: 'プレイヤー', icon: ICON.players, sets: [], hidden: true, mobileChip: true,
+            count: function () { return onlinePlayers().length; },
+            match: function () { return false; },
+            items: playerItems,
+            header: playerFacesRow
+        });
+    }
+
+    // ---- 「プレイヤー」の一覧（左の縦の列から開く）----
+    // 自分は入れない。ゲームのメニューで地図から隠れている人は、もともと Dynmap の players に入ってこない
+    function playerWorldName(p) {
+        var w = p.location && p.location.world;
+        return w && w.name ? w.name : w;
+    }
+
+    function onlinePlayers() {
+        var list = [];
+        var players = d.players || {};
+        for (var k in players) {
+            var p = players[k];
+            if (p && p.location && p.account && !isSelf(p)) list.push(p);
+        }
+        return list;
+    }
+
+    // 押したら、そのプレイヤーの詳細（いる場所・方角と距離・体力と防具）を開き、地図をその人へ動かす
+    function showPlayer(p) {
+        if (playerWorldName(p) !== d.world.name) { toast(playerName(p) + ' さんは ' + worldTitle(playerWorldName(p)) + ' のワールドにいます'); return; }
+        openPlayer(p);
+        S.setViewInVisibleArea(d.getProjection().fromLocationToLatLng(p.location), Math.max(d.map.getZoom(), 4));
+    }
+
+    function playerItems() {
+        return onlinePlayers().map(function (p) {
+            var name = playerName(p);
+            var role = roleOf(p);
+            var here = playerWorldName(p) === d.world.name;
+            var city = here ? S.findCityArea(p.location.x, p.location.z) : null;
+            var it = {
+                obj: {
+                    x: p.location.x, y: p.location.y, z: p.location.z, label: esc(name), desc: '',
+                    player: { account: p.account, health: p.health, armor: p.armor }
+                },
+                id: 'player:' + p.account, type: 'marker', label: esc(name),
+                setName: role ? role.label : 'プレイヤー', setKey: 'player', setId: 'player',
+                // 一覧の下の段：いる場所（市町村・字）。ほかのワールドならワールドの名前
+                subText: here ? (city ? S.htmlToText(city.label) : '') : worldTitle(playerWorldName(p)) + ' のワールド'
+            };
+            it.open = function () { showPlayer(p); };
+            return it;
+        });
+    }
+
+    // 一覧の上の、顔の横一列（Google マップの「現在地の共有」の画面の上と同じ）。押すとその人へ
+    function playerFacesRow(hits) {
+        var players = onlinePlayers();
+        if (!players.length) return null;
+        var row = document.createElement('div');
+        row.className = 'wm-player-faces';
+        row.setAttribute('role', 'list');
+        players.forEach(function (p) {
+            var name = playerName(p);
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'wm-player-face';
+            b.setAttribute('role', 'listitem');
+            b.title = name;
+            b.innerHTML = ringedAvatarHtml(p.account, 52, 0) + '<span class="wm-player-face-name">' + esc(name) + '</span>';
+            b.addEventListener('click', function (e) {
+                e.stopPropagation();
+                showPlayer(p);
+            });
+            row.appendChild(b);
+        });
+        return row;
     }
 
     function worldTitle(w) { return (d.worlds && d.worlds[w] && d.worlds[w].title) || w; }
@@ -1064,12 +1152,6 @@
         }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     }
 
-    // 方角（8 方位。北は -Z）
-    function directionText(dx, dz) {
-        var deg = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
-        return ['北', '北東', '東', '南東', '南', '南西', '西', '北西'][Math.round(deg / 45) % 8];
-    }
-
     // ============================================================
     //  詳細パネルへの追加（custom-search.js から呼ばれる）
     // ============================================================
@@ -1095,21 +1177,26 @@
 
         // 現在地からの距離・方角・時間
         window.inesabaDetailRows = function (item, point, row) {
+            // プレイヤーの体力・防具（Google マップの現在地の共有でいう、バッテリー残量にあたるもの）。
+            // マイクラのハートと防具のアイコンで示し、「体力」「防具」の言葉は title に回す
             var pl = item.obj && item.obj.player;
             if (pl && typeof pl.health === 'number') {
-                row(ICON.heart, '体力 ' + Math.round(pl.health) + ' / 20' + (typeof pl.armor === 'number' && pl.armor > 0 ? ' · 防具 ' + Math.round(pl.armor) + ' / 20' : ''));
+                row(ICON.heart, Math.round(pl.health) + ' / 20' + (typeof pl.armor === 'number' && pl.armor > 0
+                    ? '<span class="detail-meta">' + svg(ICON.armor, 'detail-meta-icon') + Math.round(pl.armor) + ' / 20</span>' : ''),
+                    '', '', typeof pl.armor === 'number' && pl.armor > 0 ? '体力・防具' : '体力');
             }
+            // 現在地から：照準（現在地のボタンと同じ絵）＋その場所の向きの矢印＋距離。「約」や時間は出さない
             var here = window.inesabaCurrentLocation();
             if (!here || !point) return;
             if (item.obj && item.obj.world && item.obj.world !== d.world.name) return;
             var dx = point.x - here.x, dz = point.z - here.z;
             var dist = Math.sqrt(dx * dx + dz * dz);
-            if (dist < 2) { row(ICON.compass, '現在地のすぐそば'); return; }
-            row(ICON.compass, '現在地から約 ' + S.formatNumber(dist) + ' ブロック · ' + directionText(dx, dz),
-                esc(S.travelTimeText(dist) + '（直線距離）'));
+            if (dist < 2) { row(ICON.locate, 'すぐそば', '', '', '現在地から'); return; }
+            row(ICON.locate, '<span class="detail-meta detail-meta-lead">' + S.dirArrowHtml(dx, dz) + '</span>' + S.formatNumber(dist) + ' ブロック',
+                '', '', '現在地から');
         };
 
-        // リアクション（説明の下。数はあとから届く）
+        // リアクション（情報の行の下。数はあとから届く）
         window.inesabaDetailReactions = function (item) {
             var o = item.obj || {};
             return o.place ? reactionsHtml(o.place) : '';
@@ -1157,8 +1244,9 @@
                     else if (what === 'add-here') addPlaceAt({ x: point.x, z: point.z });
                 });
             });
+            var reactLine = placeReactionLine(panel, o.place);
             var reactBox = panel.querySelector('.wm-reactions');
-            if (reactBox && o.place) bindReactions(reactBox, o.place);
+            if (reactBox && o.place) bindReactions(reactBox, o.place, reactLine);
             // オーナーとして登録・非公開にする（連携している人の土地のときだけ。あとから届く）
             var box = panel.querySelector('.wm-access');
             if (box && o.place && me.linked) {
@@ -1182,64 +1270,163 @@
         };
     }
 
-    // ---- リアクション ----
-    // 荒らしや批判で人がいなくならないように、前向きな決まったものだけ（低い評価や、自由に書ける文はない）。
-    // Google マップと同じ形：♡ を押すと ❤️、長押し（PC はマウスを乗せる）でほかの種類を選べる。1 人が 1 か所に 1 つ。
-    // 横には、もらったリアクションの絵文字（多い順に 3 つまで重ねる）と合計。誰が押したかは出さない
+    // ---- リアクション（いねさばのクチコミ）----
+    // 荒らしや批判で人がいなくならないように、前向きな決まったものだけ（低い評価や、自由に書ける文はない）。1 人が 1 か所に 1 つ。
+    // 見せ方は Google マップのクチコミに合わせる：
+    //   名前の下      … 多い順に 3 つまで重ねた絵文字と「16 件のリアクション」（押すとリアクション欄へ）
+    //   リアクション欄 … 情報の行の下。種類ごとの棒グラフと大きな合計、自分の顔と 4 つの絵文字のボタン
+    //                    （押すとそのリアクション、同じものをもう一度押すと取り消し）
+    //   一覧・付近    … 絵文字と合計
+    // 種類の名前（「好き」など）と、誰が押したかは画面に出さない（名前は読み上げ用の aria-label だけ）
     var REACTIONS = [
         { key: 'heart', emoji: '❤️', label: '好き' },
         { key: 'good', emoji: '👍', label: 'いいね' },
         { key: 'thanks', emoji: '🙏', label: 'ありがとう' },
         { key: 'yummy', emoji: '😋', label: 'おいしい' }
     ];
-    var REACT_LONG_PRESS_MS = 450;   // 長押しとみなす長さ
-    var REACT_HOVER_MS = 500;        // マウスを乗せてから選ぶ窓を出すまで
-    var HEART_ICON = '<path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.9 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.3 0 5.6 3.1 4.4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/>';
 
-    function reactionOf(key) {
-        for (var i = 0; i < REACTIONS.length; i++) if (REACTIONS[i].key === key) return REACTIONS[i];
-        return null;
+    // 一覧・付近のスポットの数は、場所ごとに聞く（まとめて返す API はまだない）。
+    // 同じ場所を何度も聞かないよう 5 分覚えておき、同時に聞くのは 4 件まで
+    var REACT_CACHE_MS = 5 * 60 * 1000;
+    var REACT_PARALLEL = 4;
+    var reactCache = {};      // 場所の id → { counts, total, at }
+    var reactInflight = {};   // 場所の id → 聞いている途中の Promise
+    var reactQueue = [];
+    var reactActive = 0;
+
+    function topReactions(counts, n) {
+        return REACTIONS.filter(function (r) { return counts[r.key] > 0; })
+            .sort(function (a, b) { return counts[b.key] - counts[a.key]; })
+            .slice(0, n);
     }
+
+    function reactStackHtml(counts, n) {
+        return '<span class="wm-react-stack">' + topReactions(counts, n).map(function (r) {
+            return '<span class="wm-react-emoji">' + r.emoji + '</span>';
+        }).join('') + '</span>';
+    }
+
+    function rememberReactions(id, r) {
+        reactCache[id] = { counts: Object.assign({}, r.counts || {}), total: r.total || 0, at: Date.now() };
+    }
+
+    function pumpReactQueue() {
+        while (reactActive < REACT_PARALLEL && reactQueue.length) {
+            var job = reactQueue.shift();
+            reactActive++;
+            job().then(onJobDone, onJobDone);
+        }
+        function onJobDone() {
+            reactActive--;
+            pumpReactQueue();
+        }
+    }
+
+    function loadReactions(id) {
+        var c = reactCache[id];
+        if (c && Date.now() - c.at < REACT_CACHE_MS) return Promise.resolve(c);
+        if (reactInflight[id]) return reactInflight[id];
+        var p = new Promise(function (resolve, reject) {
+            reactQueue.push(function () {
+                return api('GET', '/places/' + id + '/reactions').then(function (r) {
+                    rememberReactions(id, r);
+                    resolve(reactCache[id]);
+                }, reject);
+            });
+            pumpReactQueue();
+        });
+        reactInflight[id] = p;
+        p.then(function () { delete reactInflight[id]; }, function () { delete reactInflight[id]; });
+        return p;
+    }
+
+    // 一覧（.r-rate）・付近のスポット（.nearby-rate）の場所に、絵文字と合計を入れる（custom-search.js から呼ばれる）
+    window.inesabaFillListReactions = function (root) {
+        if (!S) return;   // まだ起動していない（数は次に一覧を出したときに入る）
+        (root || document).querySelectorAll('.r-rate[data-place], .nearby-rate[data-place]').forEach(function (el) {
+            var id = el.getAttribute('data-place');
+            loadReactions(id).then(function (r) {
+                if (!document.body.contains(el)) return;
+                var nearby = el.classList.contains('nearby-rate');
+                el.innerHTML = r.total > 0
+                    ? reactStackHtml(r.counts, nearby ? 1 : 3) + '<span class="wm-react-total">' + S.formatNumber(r.total) + '</span>'
+                    : '';
+            }, function () { /* 数がわからなければ何も出さない */ });
+        });
+    };
 
     function reactionsHtml(place) {
+        var face = me.linked
+            ? ringedAvatarHtml(me.name, 40, guideLevel())
+            : '<span class="wm-react-noface">' + svg(ICON.person) + '</span>';
         return '<div class="wm-reactions" data-place="' + place.id + '">' +
-            '<div class="wm-react-anchor">' +
-            '<button type="button" class="wm-react-btn" aria-label="リアクション（長押しでほかの種類）" aria-haspopup="menu"></button>' +
-            '<div class="wm-react-picker" role="menu" hidden>' + REACTIONS.map(function (r) {
-                return '<button type="button" role="menuitem" data-kind="' + r.key + '" title="' + r.label + '" aria-label="' + r.label + '">' + r.emoji + '</button>';
-            }).join('') + '</div></div>' +
-            '<div class="wm-react-summary"></div></div>';
+            '<div class="wm-react-title">リアクション</div>' +
+            '<div class="wm-react-overview" hidden></div>' +
+            '<div class="wm-react-mine">' + face +
+            '<div class="wm-react-mine-body"><div class="wm-react-mine-label">この場所にリアクションする</div>' +
+            '<div class="wm-react-choices" role="group" aria-label="リアクション">' + REACTIONS.map(function (r) {
+                return '<button type="button" class="wm-react-choice" data-kind="' + r.key + '" aria-label="' + r.label + '" aria-pressed="false">' +
+                    '<span class="wm-react-emoji">' + r.emoji + '</span></button>';
+            }).join('') + '</div></div></div></div>';
     }
 
-    function bindReactions(box, place) {
-        var state = { counts: {}, total: 0, mine: null, own: false };
-        var anchor = box.querySelector('.wm-react-anchor');
-        var btn = box.querySelector('.wm-react-btn');
-        var picker = box.querySelector('.wm-react-picker');
-        var summary = box.querySelector('.wm-react-summary');
-        var hoverMouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    // 名前の下の「絵文字・件数」の行（詳細を開くたびに作り直す。場所でないときは消すだけ）
+    function placeReactionLine(panel, place) {
+        var old = panel.querySelector('.wm-react-line');
+        if (old) old.remove();
+        if (!place) return null;
+        var title = panel.querySelector('.detail-title');
+        if (!title) return null;
+        var line = document.createElement('button');
+        line.type = 'button';
+        line.className = 'wm-react-line';
+        line.hidden = true;
+        line.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var sec = panel.querySelector('.wm-reactions');
+            if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+        title.insertAdjacentElement('afterend', line);
+        return line;
+    }
+
+    function bindReactions(box, place, line) {
+        var cached = reactCache[place.id];
+        var state = { counts: cached ? Object.assign({}, cached.counts) : {}, total: cached ? cached.total : 0, mine: null, own: false };
+        var overview = box.querySelector('.wm-react-overview');
+        var choices = box.querySelectorAll('.wm-react-choice');
 
         function render() {
-            var mine = reactionOf(state.mine);
-            btn.innerHTML = mine ? '<span class="wm-react-emoji">' + mine.emoji + '</span>' : svg(HEART_ICON, 'wm-react-heart');
-            btn.classList.toggle('active', !!mine);
-            btn.setAttribute('aria-pressed', mine ? 'true' : 'false');
             box.classList.toggle('own', state.own);
-            picker.querySelectorAll('[data-kind]').forEach(function (b) {
-                b.classList.toggle('active', b.getAttribute('data-kind') === state.mine);
+            choices.forEach(function (b) {
+                var on = b.getAttribute('data-kind') === state.mine;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
             });
             if (state.total > 0) {
-                var list = REACTIONS.filter(function (r) { return state.counts[r.key] > 0; })
-                    .sort(function (a, b) { return state.counts[b.key] - state.counts[a.key]; });
-                summary.innerHTML = '<span class="wm-react-stack">' + list.slice(0, 3).map(function (r) {
-                    return '<span class="wm-react-emoji">' + r.emoji + '</span>';
-                }).join('') + '</span><span class="wm-react-total">' + S.formatNumber(state.total) + '</span>';
-                summary.title = list.map(function (r) { return r.emoji + ' ' + state.counts[r.key]; }).join(' · ');
+                var max = 0;
+                REACTIONS.forEach(function (r) { max = Math.max(max, state.counts[r.key] || 0); });
+                overview.innerHTML = '<div class="wm-react-bars">' + REACTIONS.map(function (r) {
+                    var n = state.counts[r.key] || 0;
+                    return '<div class="wm-react-bar" aria-label="' + r.label + ' ' + n + '">' +
+                        '<span class="wm-react-emoji">' + r.emoji + '</span>' +
+                        '<span class="wm-react-track"><span style="width:' + (max ? Math.round(n / max * 100) : 0) + '%"></span></span>' +
+                        '<span class="wm-react-n">' + S.formatNumber(n) + '</span></div>';
+                }).join('') + '</div>' +
+                    '<div class="wm-react-big"><div class="wm-react-big-num">' + S.formatNumber(state.total) + '</div>' +
+                    reactStackHtml(state.counts, 3) + '<div class="wm-react-big-unit">件</div></div>';
+                overview.hidden = false;
             } else {
-                summary.innerHTML = '<span class="wm-react-hint">' +
-                    (state.own ? 'まだリアクションはありません' : hoverMouse ? 'マウスを乗せてリアクション' : '長押ししてリアクション') + '</span>';
-                summary.title = '';
+                overview.innerHTML = '';
+                overview.hidden = true;
             }
+            if (line) {
+                line.innerHTML = state.total > 0
+                    ? reactStackHtml(state.counts, 3) + '<span class="wm-react-total">' + S.formatNumber(state.total) + '</span><span>件のリアクション</span>'
+                    : '';
+                line.hidden = !(state.total > 0);
+            }
+            rememberReactions(place.id, state);
         }
 
         // 押せるか（連携していない・自分の場所のときは案内を出して false）
@@ -1250,16 +1437,16 @@
         }
 
         // kind にする（null なら取り消す）。先に見た目を変え、届かなかったら戻す
-        function setReaction(kind) {
+        function setReaction(kind, button) {
             var before = { counts: Object.assign({}, state.counts), total: state.total, mine: state.mine, own: state.own };
             if (state.mine) { state.counts[state.mine] = Math.max(0, (state.counts[state.mine] || 0) - 1); state.total--; }
             if (kind) { state.counts[kind] = (state.counts[kind] || 0) + 1; state.total++; }
             state.mine = kind;
             render();
-            if (kind) {
-                btn.classList.remove('pop');
-                void btn.offsetWidth;   // アニメーションをもう一度
-                btn.classList.add('pop');
+            if (kind && button) {
+                button.classList.remove('pop');
+                void button.offsetWidth;   // アニメーションをもう一度
+                button.classList.add('pop');
             }
             api('POST', '/places/' + place.id + '/reactions', { kind: kind }).then(function (r) {
                 if (!document.body.contains(box)) return;
@@ -1272,76 +1459,12 @@
             });
         }
 
-        // ---- 選ぶ窓 ----
-        var pressTimer = null, hoverTimer = null, leaveTimer = null, longPressed = false;
-        function openPicker() {
-            if (!picker.hidden) return;
-            picker.hidden = false;
-            document.addEventListener('pointerdown', onOutside, true);
-            document.addEventListener('keydown', onKey);
-        }
-        function closePicker() {
-            if (picker.hidden) return;
-            picker.hidden = true;
-            document.removeEventListener('pointerdown', onOutside, true);
-            document.removeEventListener('keydown', onKey);
-        }
-        function onOutside(e) { if (!anchor.contains(e.target)) closePicker(); }
-        function onKey(e) { if (e.key === 'Escape') closePicker(); }
-        function clearTimers() {
-            clearTimeout(pressTimer);
-            clearTimeout(hoverTimer);
-            pressTimer = hoverTimer = null;
-        }
-
-        // 長押し（指でもマウスでも）
-        btn.addEventListener('pointerdown', function (e) {
-            if (e.button !== 0) return;
-            longPressed = false;
-            clearTimeout(pressTimer);
-            pressTimer = setTimeout(function () {
-                pressTimer = null;
-                longPressed = true;
-                if (canReact()) openPicker();
-            }, REACT_LONG_PRESS_MS);
-        });
-        ['pointerup', 'pointercancel'].forEach(function (t) {
-            btn.addEventListener(t, function () { clearTimeout(pressTimer); pressTimer = null; });
-        });
-        // 長押しで出る、スマホのメニューや文字選択を出さない
-        btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-
-        // 軽く押す：リアクションしていなければ ❤️、していれば取り消す（長押しのあとの click は何もしない）
-        btn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            if (longPressed) { longPressed = false; return; }
-            closePicker();
-            if (!canReact()) return;
-            setReaction(state.mine ? null : 'heart');
-        });
-
-        // PC：マウスを乗せると選ぶ窓を出し、離れると閉じる
-        anchor.addEventListener('pointerenter', function (e) {
-            if (e.pointerType !== 'mouse') return;
-            clearTimeout(leaveTimer);
-            if (!me.linked || state.own) return;
-            clearTimeout(hoverTimer);
-            hoverTimer = setTimeout(openPicker, REACT_HOVER_MS);
-        });
-        anchor.addEventListener('pointerleave', function (e) {
-            if (e.pointerType !== 'mouse') return;
-            clearTimers();
-            leaveTimer = setTimeout(closePicker, 300);
-        });
-
-        // 選ぶ窓の絵文字：同じものをもう一度選ぶと取り消し
-        picker.querySelectorAll('[data-kind]').forEach(function (b) {
+        choices.forEach(function (b) {
             b.addEventListener('click', function (e) {
                 e.stopPropagation();
-                var k = this.getAttribute('data-kind');
-                closePicker();
                 if (!canReact()) return;
-                setReaction(state.mine === k ? null : k);
+                var k = this.getAttribute('data-kind');
+                setReaction(state.mine === k ? null : k, this);
             });
         });
 
