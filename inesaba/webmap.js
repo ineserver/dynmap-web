@@ -118,6 +118,7 @@
         setupSavedCategory();
         setupAccountButton();
         setupRail();
+        setupTabBar();
         setupLocateButton();
         setupPlayerPins();
         watchDetailClose();
@@ -397,6 +398,7 @@
         badge.hidden = !adminPending;
         badge.textContent = adminPending > 99 ? '99+' : String(adminPending);
         rail.querySelector('[data-id="help"]').hidden = !HELP_URL;
+        updateTabBar();
     }
 
     function onRail(id) {
@@ -420,6 +422,65 @@
             openAdmin();
         }
         updateRail();
+    }
+
+    // ============================================================
+    //  下のタブ（スマホだけ。Google マップのアプリと同じ。PC では CSS で隠す）
+    //  探索（地図だけに戻る）・保存済み・プレイヤー・場所を追加。中身は左の縦の列と同じ（onRail）
+    //  詳細のシート・検索の一覧（タブから開いたものを除く）・文字を打っている間などは CSS で隠す
+    // ============================================================
+    var TABS = [
+        { id: 'explore', icon: ICON.compass, label: '探索' },
+        { id: 'saved', icon: null, label: '保存済み' },
+        { id: 'players', icon: ICON.players, label: 'プレイヤー' },
+        { id: 'add', icon: ICON.add, label: '場所を追加' }
+    ];
+
+    function setupTabBar() {
+        TABS[1].icon = S.GLYPHS.bookmark;   // S（custom-search.js）は起動のときに入る
+        var bar = document.createElement('nav');
+        bar.id = 'wm-tabbar';
+        bar.setAttribute('aria-label', 'メニュー');
+        bar.innerHTML = TABS.map(function (t) {
+            return '<button type="button" class="wm-tab" data-id="' + t.id + '">' +
+                '<span class="wm-tab-pill">' + svg(t.icon) + '</span>' +
+                '<span class="wm-tab-label">' + esc(t.label) + '</span></button>';
+        }).join('');
+        document.body.appendChild(bar);
+        bar.addEventListener('click', function (e) {
+            var b = e.target.closest('.wm-tab');
+            if (!b) return;
+            e.stopPropagation();
+            var id = b.getAttribute('data-id');
+            if (id === 'explore') {
+                // タブから開いた一覧（保存済み・プレイヤー）を閉じて、地図だけに戻る
+                var cat = S.activeCategory() && S.getCategory(S.activeCategory());
+                if (cat && cat.tab) S.chooseCategory(null);
+                updateRail();
+            } else {
+                onRail(id);
+            }
+        });
+        // 検索窓に文字を打っている間は隠す（キーボードの上に出てこないように）
+        var input = document.getElementById('search-input');
+        if (input) {
+            input.addEventListener('focus', function () { document.body.classList.add('wm-typing'); });
+            input.addEventListener('blur', function () { document.body.classList.remove('wm-typing'); });
+        }
+        updateTabBar();
+    }
+
+    function updateTabBar() {
+        var bar = document.getElementById('wm-tabbar');
+        if (!bar) return;
+        var active = S.activeCategory && S.activeCategory();
+        var cat = active && S.getCategory(active);
+        var on = cat && cat.tab ? active : 'explore';
+        bar.querySelectorAll('.wm-tab').forEach(function (b) {
+            var id = b.getAttribute('data-id');
+            b.classList.toggle('active', id === on);
+            if (id === on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+        });
     }
 
     // 管理画面の札（承認待ちの件数）。運営のときだけ聞く
@@ -673,7 +734,7 @@
             match: function (setKey) { return setKey === 'wm_home'; },
             items: homeItems
         }, {
-            key: 'saved', label: '保存済み', icon: S.GLYPHS.flagFill, sets: [], hidden: true,
+            key: 'saved', label: '保存済み', icon: S.GLYPHS.flagFill, sets: [], hidden: true, tab: true,
             count: function () { return me.linked ? me.saves.length : 0; },
             match: function (setKey, obj) { return setKey === 'wm_pins' || isMarkerSaved(setKey, obj); },
             items: savedItems
@@ -681,8 +742,8 @@
         S.CATEGORIES.push({
             // Google マップの「現在地の共有」にあたるもの。地図のマーカーはどれも当てはまらないので、
             // 選んでいる間は場所のピンが薄くなり、プレイヤーの顔が目立つ。
-            // PC は左の縦の列から開く。列のないスマホでは、チップの最後に出す（いま地図に誰かいるときだけ）
-            key: 'players', label: 'プレイヤー', icon: ICON.players, sets: [], hidden: true, mobileChip: true,
+            // PC は左の縦の列から、スマホは下のタブから開く（tab … 一覧のシートをタブの上に乗せる。custom-search.js）
+            key: 'players', label: 'プレイヤー', icon: ICON.players, sets: [], hidden: true, tab: true,
             count: function () { return onlinePlayers().length; },
             match: function () { return false; },
             items: playerItems,

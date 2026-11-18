@@ -18,6 +18,8 @@ Dynmap は `configuration.txt` の `components` に書かれた `type` ごとに
 | `inesaba/map-tweaks.js` | ズームの細かさ、縮尺バー、右クリックメニュー（ピン・共有・座標コピー・距離を測る）、距離の計測 |
 | `inesaba/markers.js` | SVGアイコン、広告の2行ラベル、市町村・字の点線とラベル、クリックで詳細パネル |
 | `inesaba/standalone.css`<br>`inesaba/dynmap_style.css` | 見た目。標準の `css/standalone.css` / `css/dynmap_style.css` の代わりに使う |
+| `inesaba/webmap.js` | ゲームとの連携・保存・現在地・場所の登録・リアクション、PC の左の縦の列とスマホの下のタブ（`custom-search.js` が読み込む） |
+| `inesaba/ui-refresh.css`<br>`inesaba/mobile-app.css` | 追加の見た目（`custom-search.js` が `dynmap_style.css` の後ろに読み込む）。`mobile-app.css` はスマホを Google マップのアプリの形にする（下のタブ・下からの一覧・詳細のシート） |
 
 `js/inesaba.js` と `js/inesaba-markers.js` は小さな読み込み口なので、ほぼ触る必要はありません。普段の修正は `inesaba/` の中だけで済みます（毎回最新版が読み込まれるようにしてあります）。
 

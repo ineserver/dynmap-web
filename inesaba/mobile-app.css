@@ -1,0 +1,357 @@
+/* =====================================================================
+   スマホの形を Google マップのアプリに合わせる（幅 768px まで）
+   custom-search.js が ui-refresh.css の後ろに読み込む。
+     1. 下のタブ（探索・保存済み・プレイヤー・場所を追加。webmap.js）
+     2. 右下のボタン（＋−・コンパスはなし。現在地・天気・縮尺はタブの上）
+     3. 検索窓はどの画面でも両端の丸い形のまま
+     4. 検索結果は下からのシート（custom-search.js の setupResultsSheet）
+     5. 詳細のシート：上まで広げると検索窓の上端まで。
+        下へスクロールすると名前の行が上に貼り付き、ボタンは画面の下に並ぶ
+   ===================================================================== */
+
+/* PC では下のタブ・下に並ぶボタンは使わない */
+#wm-tabbar,
+#detail-dock {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    :root {
+        --wm-tabbar-h: calc(64px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* =================================================================
+       1. 下のタブ
+       ================================================================= */
+    #wm-tabbar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        /* 一覧のシート（#custom-sidebar：9999 の中）より上。タブの上に乗る一覧は、下げるとタブの後ろに隠れる。
+           レイヤのシート（10002〜）・アカウントのボタン（10002）より下 */
+        z-index: 10001;
+        display: flex;
+        height: var(--wm-tabbar-h);
+        box-sizing: border-box;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        background: #fff;
+        box-shadow: 0 -1px 3px rgba(60, 64, 67, 0.15);
+    }
+
+    .wm-tab {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        padding: 0;
+        border: none;
+        background: none;
+        color: #444746;
+        font: 500 12px 'Noto Sans JP', sans-serif;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .wm-tab-pill {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 56px;
+        height: 30px;
+        border-radius: 15px;
+        transition: background-color 0.2s;
+    }
+
+    .wm-tab-pill .wm-icon {
+        width: 22px;
+        height: 22px;
+    }
+
+    .wm-tab-label {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .wm-tab.active {
+        color: #1f3d27;
+        font-weight: 700;
+    }
+
+    .wm-tab.active .wm-tab-pill {
+        background: #d7e8db;
+    }
+
+    /* 詳細のシート・検索の一覧（タブから開いたものを除く）・文字を打っている間・計測や地図で選び直している間は隠す */
+    body.detail-active #wm-tabbar,
+    body.wm-typing #wm-tabbar,
+    body.wm-picking #wm-tabbar,
+    body.inesaba-measuring #wm-tabbar,
+    body:has(#search-results.active):not(.results-on-tabs) #wm-tabbar {
+        display: none;
+    }
+
+    /* =================================================================
+       2. 右下のボタン
+       ================================================================= */
+    /* ＋−とコンパスは出さない（ピンチと、左端を上下になぞるので足りる。Google マップのアプリにもない） */
+    .leaflet-control-zoom,
+    #rotatable-compass {
+        display: none !important;
+    }
+
+    /* 現在地のボタン：タブの上 → 一覧のシートの上 → 詳細のシートの上 */
+    #wm-locate {
+        bottom: calc(var(--wm-tabbar-h) + 16px);
+    }
+
+    body:has(#search-results.active) #wm-locate {
+        bottom: calc(var(--results-bottom, 0px) + var(--results-anchor, 45vh) + 12px);
+    }
+
+    body.detail-active #wm-locate {
+        bottom: calc(var(--sheet-visible, var(--sheet-peek, 160px)) + 12px);
+    }
+
+    body.sheet-dragging #wm-locate {
+        transition: none !important;
+    }
+
+    /* 天気（現在地のボタンの左）と縮尺（左下）もタブの上。一覧を出している間は隠す */
+    #world-info {
+        bottom: calc(var(--wm-tabbar-h) + 16px);
+    }
+
+    #scale-bar {
+        bottom: calc(var(--wm-tabbar-h) + 8px) !important;
+    }
+
+    body:has(#search-results.active) #world-info,
+    body:has(#search-results.active) #scale-bar {
+        display: none !important;
+    }
+
+    /* 左端を上下になぞって拡大・縮小するところも、タブにかからないように */
+    #left-zoom-area {
+        bottom: calc(var(--wm-tabbar-h) + 16px);
+    }
+
+    /* =================================================================
+       3. 検索窓は両端の丸い形のまま（一覧・詳細は下からのシートなので、検索窓とくっつかない）
+       ================================================================= */
+    #custom-sidebar,
+    body.detail-active #custom-sidebar {
+        border-radius: 24px;
+    }
+
+    #custom-sidebar .search-container,
+    #custom-sidebar:has(#search-results.active) .search-container {
+        border-radius: 24px;
+        border-bottom: none;
+    }
+
+    /* 「領域保護を含める」は、検索窓の下に浮かぶチップ（カテゴリのチップと同じ場所） */
+    #search-options {
+        position: fixed;
+        top: calc(var(--inesaba-search-bottom, 58px) + 6px);
+        left: 10px;
+        padding: 0;
+    }
+
+    #search-options .search-option-chip {
+        height: 30px;
+        border: none;
+        border-radius: 15px;
+        box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+    }
+
+    #search-options .search-option-chip:has(input:checked) {
+        background: #e8f3ed;
+    }
+
+    /* =================================================================
+       4. 検索結果：下からのシート（高さは 3 段階。custom-search.js が --results-* を入れる）
+       ================================================================= */
+    #search-results.active {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: auto;
+        bottom: var(--results-bottom, 0px);
+        height: var(--results-full, 80vh);
+        max-height: none;
+        box-sizing: border-box;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        border-radius: 16px 16px 0 0;
+        background: #fff;
+        box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.15);
+        overflow-y: hidden;
+        overflow-anchor: none;
+        transform: translateY(calc(var(--results-full, 80vh) - var(--results-visible, 45vh)));
+        transition: transform 0.3s ease;
+        touch-action: pan-x;        /* 縦になぞるとシートが動く（全のときだけ中身のスクロール） */
+        -webkit-mask-image: none;
+        mask-image: none;
+    }
+
+    #search-results.active.sheet-full {
+        overflow-y: auto;
+        overscroll-behavior-y: none;
+        touch-action: auto;
+    }
+
+    /* つまみ（スクロールしても上に残る） */
+    #search-results.active::before {
+        content: '';
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: block;
+        height: 20px;
+        background: #fff linear-gradient(#dadce0, #dadce0) center 8px / 36px 4px no-repeat;
+        cursor: grab;
+    }
+
+    /* 距離を測っている間は隠す（下に出る計測のパネルと重なるので。終わったら戻る） */
+    body.inesaba-measuring #search-results.active {
+        display: none;
+    }
+
+    /* 下の角は画面の端なので丸めない */
+    #search-results.active .result-item:last-child {
+        border-radius: 0;
+    }
+
+    /* =================================================================
+       5. 詳細のシート
+       ================================================================= */
+    /* 上まで広げると、検索窓の上端まで（検索窓は隠れて、その上に地図が少しだけ見える）。
+       --inesaba-search-top は custom-search.js が検索窓の位置を測って入れる */
+    #detail-panel {
+        max-height: none;
+        height: calc(100vh - var(--inesaba-search-top, 10px));
+        height: calc(100dvh - var(--inesaba-search-top, 10px));
+        box-sizing: border-box;
+        overflow-anchor: none;      /* 名前の行が縮んだときに、スクロールの位置を勝手に直さない */
+    }
+
+    /* 上まで広げたときは、下に並ぶボタンの分だけ下をあける */
+    #detail-panel.expanded {
+        padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* 名前の行は、スクロールしても上に残る */
+    #detail-panel .detail-header {
+        position: sticky;
+        top: 0;
+        z-index: 6;
+        background: #fff;
+    }
+
+    /* ボタンが画面の下に並んだら、名前の行は 1 行に縮める（カテゴリ・リアクションの行は隠す） */
+    body.detail-docked #detail-panel .detail-subtitle,
+    body.detail-docked #detail-panel .wm-react-line {
+        display: none !important;
+    }
+
+    body.detail-docked #detail-panel .detail-title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* 画面の下に並ぶボタン（名前の下のボタンの写し。custom-search.js の setupDetailDock） */
+    body.detail-docked #detail-dock {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 10003;             /* シート（#custom-sidebar：9999 の中）より上 */
+        display: flex;
+        gap: 8px;
+        padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+        background: #fff;
+        box-shadow: 0 -1px 4px rgba(60, 64, 67, 0.18);
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    #detail-dock::-webkit-scrollbar {
+        display: none;
+    }
+
+    #detail-dock .detail-action {
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        width: auto;
+        min-width: 0;
+        gap: 6px;
+        height: 40px;
+        padding: 0 16px 0 12px;
+        border: none;
+        border-radius: 20px;
+        background: #e6efe8;
+        color: #3d6b4a;
+        font: 500 14px 'Noto Sans JP', sans-serif;
+        white-space: nowrap;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    #detail-dock .detail-action.active {
+        background: #d7e8db;
+        color: #1f3d27;
+    }
+
+    #detail-dock .detail-action-circle,
+    #detail-dock .detail-action:hover .detail-action-circle {
+        display: flex;
+        width: auto;
+        height: auto;
+        border: none;
+        border-radius: 0;
+        background: none;
+        color: inherit;
+    }
+
+    #detail-dock .detail-action-label {
+        font-size: 14px;
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    #detail-dock .detail-icon,
+    #detail-dock svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    /* いちばん左の「付近を検索」は、丸いアイコンだけ（本家の「経路」と同じ） */
+    #detail-dock .detail-action.primary {
+        width: 40px;
+        padding: 0;
+        justify-content: center;
+        background: #5b8064;
+        color: #fff;
+    }
+
+    #detail-dock .detail-action.primary .detail-action-label {
+        display: none;
+    }
+
+    /* 共有は名前の右の丸いボタンにあるので、下の列には出さない */
+    #detail-dock .detail-action-share {
+        display: none;
+    }
+
+    #detail-dock .detail-action:active {
+        filter: brightness(0.95);
+    }
+}

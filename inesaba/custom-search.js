@@ -11,12 +11,14 @@
         var s = document.createElement('script');
         s.src = self.replace(/custom-search\.js(\?.*)?$/, 'webmap.js?_=' + new Date().getTime());
         document.head.appendChild(s);
-        // 追加の見た目（ui-refresh.css）。js/inesaba.js が入れた dynmap_style.css より後ろに置くので、
-        // 同じ強さの指定ならこちらが勝つ
-        var css = document.createElement('link');
-        css.rel = 'stylesheet';
-        css.href = self.replace(/custom-search\.js(\?.*)?$/, 'ui-refresh.css?_=' + new Date().getTime());
-        document.head.appendChild(css);
+        // 追加の見た目（ui-refresh.css）と、スマホを Google マップのアプリの形にする見た目（mobile-app.css）。
+        // js/inesaba.js が入れた dynmap_style.css より後ろに置くので、同じ強さの指定ならこちらが勝つ
+        ['ui-refresh.css', 'mobile-app.css'].forEach(function (name) {
+            var css = document.createElement('link');
+            css.rel = 'stylesheet';
+            css.href = self.replace(/custom-search\.js(\?.*)?$/, name + '?_=' + new Date().getTime());
+            document.head.appendChild(css);
+        });
     })();
 
     var selectedMarker = null;
@@ -441,9 +443,11 @@
 
         // スマホではチップを検索カードのすぐ下に置くので、カードの下端の位置を CSS に渡す
         // （「領域保護を含める」の行が出るとカードが伸びるため、固定値にはしない）
+        // 検索窓の上端も渡す（スマホで詳細を上まで広げると、シートは検索窓の上端まで来る。Google マップと同じ）
         function updateSearchBottom() {
-            var bottom = Math.round(sidebar.getBoundingClientRect().bottom);
-            document.documentElement.style.setProperty('--inesaba-search-bottom', bottom + 'px');
+            var box = sidebar.getBoundingClientRect();
+            document.documentElement.style.setProperty('--inesaba-search-bottom', Math.round(box.bottom) + 'px');
+            document.documentElement.style.setProperty('--inesaba-search-top', Math.round(box.top) + 'px');
         }
         if (window.ResizeObserver) {
             new ResizeObserver(updateSearchBottom).observe(sidebar);
@@ -474,6 +478,9 @@
 
         // スマホ用: 詳細のシートを指で上下に動かす（3 段階の高さ）
         setupSheetGestures();
+        // スマホ用: 検索結果も下からのシート。詳細は下へスクロールするとボタンが画面の下に並ぶ
+        setupResultsSheet();
+        setupDetailDock();
 
         if (window.innerWidth <= 768) {
             // 左サイドズームエリアを作成
@@ -574,6 +581,7 @@
         });
         searchInput.addEventListener('compositionupdate', function (e) {
             leaveDetailForSearch();
+            wantResultsState('full');
             // 変換中のひらがなでも検索を実行
             var fakeEvent = { target: { value: e.data || e.target.value } };
             performHybridSearch(fakeEvent);
@@ -595,6 +603,9 @@
                 searchOptions.style.display = 'none';
             }
 
+            // スマホ：打っている間は、一覧のシートを検索窓のすぐ下まで広げる（下はキーボードに隠れるので）
+            if (e.target.value.length > 0) wantResultsState('full');
+
             // IME変換中でなければ検索実行
             if (!isComposing) {
                 performHybridSearch(e);
@@ -604,6 +615,7 @@
             // Enterキーでキーボードを閉じる
             if (e.key === 'Enter' || e.keyCode === 13) {
                 searchInput.blur();
+                wantResultsState('mid');   // スマホ：キーボードを閉じたら、地図と一覧の両方が見える高さに
             }
         });
         // 「付近を検索」で変えた案内の文字は、何も入力せずに離れたら元に戻す
@@ -632,6 +644,7 @@
 
         // 検索窓の ✕ と、詳細の ✕（スマホで名前の右）は、どちらも検索窓を空にして詳細も閉じる
         function clearSearchAndCloseDetail() {
+            resultsKeepState = false;
             searchInput.value = '';
             searchInput.placeholder = 'ここで検索...';
             setActiveCategory(null);
@@ -1446,6 +1459,8 @@
     // カテゴリを選ぶ（null で解除）。詳細パネルを開いていたら閉じて、一覧に切り替える
     function chooseCategory(key) {
         document.body.classList.remove('wm-panel-collapsed');   // たたんだパネルを広げる（webmap.js）
+        resultsKeepState = false;
+        wantResultsState('mid');   // スマホ：一覧のシートは中の高さから（地図に結果が見えるように）
         setActiveCategory(key);
         if (document.body.classList.contains('detail-active')) {
             closeDetailPanel();
@@ -1458,6 +1473,7 @@
             closeBtn.classList.remove('visible');
         }
         performHybridSearch({ target: input });
+        syncResultsSheet();   // タブの上に乗る一覧かどうかが変わる（「保存済み」→「プレイヤー」など）
         // カテゴリだけで探したときは、近い結果が地図に収まるように寄せる（Google マップと同じ）
         if (activeCategory && input.value.length < 1) fitMapToResults(lastSearchHits);
     }
@@ -2559,7 +2575,9 @@
             };
         }
 
-        // 検索結果と「領域保護を含める」は隠す（絵の位置が決まるように、絵を描く前に）
+        // 検索結果と「領域保護を含める」は隠す（絵の位置が決まるように、絵を描く前に）。
+        // スマホで一覧のシートから開いたときは、詳細を閉じて一覧に戻ったら、前の高さのまま
+        if (resultsOpen) resultsKeepState = true;
         document.getElementById('search-results').classList.remove('active');
         var searchOptions = document.getElementById('search-options');
         if (searchOptions) searchOptions.style.display = 'none';
@@ -2615,6 +2633,7 @@
         // 全のときは、ズームボタンなどは中の高さのまま（シートの下に隠れる）
         setSheetVisible(state === 'min' ? hs.min : hs.peek);
         updateOverviewCard();
+        updateDetailDock();
     }
 
     // 中と最小の高さを測って CSS に渡す。
@@ -2651,6 +2670,29 @@
     function setupSheetGestures() {
         var panel = document.getElementById('detail-panel');
         if (!panel) return;
+        makeSheetDraggable(panel, {
+            enabled: function () { return panel.classList.contains('active'); },
+            state: function () { return sheetState; },
+            offsets: function () {
+                var H = panel.offsetHeight;
+                var hs = sheetHeights();
+                return { full: 0, mid: Math.max(0, H - hs.peek), min: Math.max(0, H - hs.min) };
+            },
+            set: setSheetState,
+            // ズームボタン・コンパス・左下の窓も、シートについてくる（中の高さより上へは行かない）
+            move: function (off) {
+                setSheetVisible(Math.max(0, Math.min(sheetHeights().peek, panel.offsetHeight - off)));
+            }
+        });
+    }
+
+    // シートを指で動かす仕組み（詳細のシートと、検索結果のシートで共通）。
+    //   ctl.enabled() … いま動かせるか（開いているか）
+    //   ctl.state()   … 今の高さ（'full'・'mid'・'min'）
+    //   ctl.offsets() … 高さごとのシートの位置（translateY の px）{ full, mid, min }
+    //   ctl.set(s)    … 指を離したあと、その高さに止める
+    //   ctl.move(off) … 動かしている間（シートについてくるボタンの位置を直す）
+    function makeSheetDraggable(panel, ctl) {
         var drag = null;
 
         // 今のシートの位置（translateY の px）。動いている途中でも、見えている位置を返す
@@ -2661,25 +2703,18 @@
             return parseFloat(m[1] ? v[13] : v[5]) || 0;
         }
 
-        // 高さごとのシートの位置（translateY の px）
-        function stateOffsets() {
-            var H = panel.offsetHeight;
-            var hs = sheetHeights();
-            return { full: 0, mid: Math.max(0, H - hs.peek), min: Math.max(0, H - hs.min) };
-        }
-
         function beginSheetDrag(y, offset) {
             drag.mode = 'sheet';
             drag.baseY = y;
             drag.baseOffset = offset;
-            drag.offsets = stateOffsets();
+            drag.offsets = ctl.offsets();
             panel.style.transition = 'none';
             document.body.classList.add('sheet-dragging');
         }
 
         panel.addEventListener('touchstart', function (e) {
             drag = null;
-            if (!isMobileSheet() || !panel.classList.contains('active') || e.touches.length !== 1) return;
+            if (!isMobileSheet() || !ctl.enabled() || e.touches.length !== 1) return;
             var t = e.touches[0];
             drag = {
                 mode: null,         // null（まだ決めていない）・'sheet'（シートを動かす）・'scroll'（中身のスクロール）・'none'
@@ -2703,7 +2738,7 @@
                     drag.mode = 'none';   // 横になぞった（ボタンの列のスクロールなど）
                     return;
                 }
-                if (sheetState !== 'full' || (panel.scrollTop <= 0 && dy > 0)) {
+                if (ctl.state() !== 'full' || (panel.scrollTop <= 0 && dy > 0)) {
                     beginSheetDrag(y, currentOffset());
                 } else {
                     drag.mode = 'scroll';
@@ -2732,8 +2767,7 @@
             if (panel.scrollTop !== 0) panel.scrollTop = 0;
             panel.style.transform = 'translateY(' + off + 'px)';
             drag.offset = off;
-            // ズームボタン・コンパス・左下の窓も、シートについてくる（中の高さより上へは行かない）
-            setSheetVisible(Math.max(0, Math.min(sheetHeights().peek, panel.offsetHeight - off)));
+            if (ctl.move) ctl.move(off);
         }, { passive: false });
 
         function endDrag() {
@@ -2762,11 +2796,151 @@
                 }
             });
             panel.style.transform = '';
-            setSheetState(best);
+            ctl.set(best);
         }
 
         panel.addEventListener('touchend', endDrag);
         panel.addEventListener('touchcancel', endDrag);
+    }
+
+    // ---- スマホ：検索結果は下からのシート（Google マップのアプリと同じ）----
+    //   最小 'min'  … つまみと、1 件目の頭まで
+    //   中   'mid'  … 画面の半分ほど（開いたときの高さ。上半分に地図とピンが見える）
+    //   全   'full' … 検索窓のすぐ下まで。一覧をスクロールできる（文字を打っている間もこれ）
+    // 動かし方は詳細のシートと同じ（makeSheetDraggable）。
+    // CSS には、シートの下端（下のタブの上に乗るときはタブの高さ。--results-bottom）、全の高さ（--results-full）、
+    // 今の見えている高さ（--results-visible）、現在地のボタンを置く高さ（--results-anchor。全のときは中の高さ）を渡す
+    var RESULTS_MID_RATIO = 0.45;
+    var RESULTS_MIN_PX = 132;
+    var RESULTS_TOP_GAP = 8;        // 検索窓（「領域保護を含める」が出ていればその下）とのすき間
+    var resultsState = 'mid';
+    var resultsOpen = false;        // 最後に見たときに、一覧が出ていたか
+    var resultsWanted = null;       // 次に一覧が出たとき（もう出ていれば今）の高さ
+    var resultsKeepState = false;   // 詳細を開いて一覧が隠れた。閉じて一覧に戻ったら、前の高さのまま
+
+    // 下のタブ（webmap.js）の上に乗せる一覧か（「保存済み」「プレイヤー」のようにタブから開くもの）
+    function resultsOnTabs() {
+        var cat = activeCategory && getCategory(activeCategory);
+        return !!(cat && cat.tab && !document.getElementById('search-input').value);
+    }
+
+    function resultsGeometry() {
+        var tabbar = document.getElementById('wm-tabbar');
+        var bottom = 0;
+        if (resultsOnTabs()) bottom = (tabbar && tabbar.offsetHeight) || 64;
+        var top = document.getElementById('custom-sidebar').getBoundingClientRect().bottom;
+        var opts = document.getElementById('search-options');
+        if (opts && opts.offsetHeight) top = Math.max(top, opts.getBoundingClientRect().bottom);
+        var full = Math.max(160, Math.round(window.innerHeight - bottom - top - RESULTS_TOP_GAP));
+        var mid = Math.min(full, Math.round(window.innerHeight * RESULTS_MID_RATIO));
+        return { bottom: bottom, full: full, mid: mid, min: Math.min(mid, RESULTS_MIN_PX) };
+    }
+
+    function syncResultsSheet() {
+        var el = document.getElementById('search-results');
+        var open = el.classList.contains('active') && isMobileSheet();
+        if (open && !resultsOpen) {
+            // 一覧が出た：打ち始めなら全、詳細から戻ったなら前の高さ、それ以外は中から
+            if (resultsWanted) resultsState = resultsWanted;
+            else if (!resultsKeepState) resultsState = 'mid';
+            el.scrollTop = 0;
+        }
+        if (open) {
+            resultsWanted = null;
+            resultsKeepState = false;
+        }
+        resultsOpen = open;
+        el.classList.toggle('sheet-full', open && resultsState === 'full');
+        document.body.classList.toggle('results-on-tabs', open && resultsOnTabs());
+        if (!open) return;
+        var g = resultsGeometry();
+        var root = document.documentElement.style;
+        root.setProperty('--results-bottom', g.bottom + 'px');
+        root.setProperty('--results-full', g.full + 'px');
+        root.setProperty('--results-visible', g[resultsState] + 'px');
+        root.setProperty('--results-anchor', Math.min(g[resultsState], g.mid) + 'px');
+    }
+
+    function setResultsState(state) {
+        resultsState = state;
+        var el = document.getElementById('search-results');
+        if (state !== 'full') el.scrollTop = 0;
+        syncResultsSheet();
+    }
+
+    function wantResultsState(state) {
+        if (!isMobileSheet()) return;
+        if (resultsOpen && document.getElementById('search-results').classList.contains('active')) setResultsState(state);
+        else resultsWanted = state;
+    }
+
+    function setupResultsSheet() {
+        var el = document.getElementById('search-results');
+        if (!el) return;
+        if (window.MutationObserver) {
+            new MutationObserver(syncResultsSheet).observe(el, { attributes: true, attributeFilter: ['class'] });
+        }
+        window.addEventListener('resize', syncResultsSheet);
+        makeSheetDraggable(el, {
+            enabled: function () { return el.classList.contains('active'); },
+            state: function () { return resultsState; },
+            offsets: function () {
+                var g = resultsGeometry();
+                return { full: 0, mid: g.full - g.mid, min: g.full - g.min };
+            },
+            set: setResultsState,
+            move: function (off) {
+                var g = resultsGeometry();
+                document.documentElement.style.setProperty('--results-anchor', Math.max(0, Math.min(g.mid, g.full - off)) + 'px');
+            }
+        });
+        // マウス（狭くした PC の画面など）：つまみのところを押すと中⇔全、ホイールで下を見ようとしたら全へ
+        el.addEventListener('click', function (e) {
+            if (!isMobileSheet() || e.clientY - el.getBoundingClientRect().top > 20) return;
+            setResultsState(resultsState === 'full' ? 'mid' : 'full');
+        });
+        el.addEventListener('wheel', function (e) {
+            if (!isMobileSheet() || !el.classList.contains('active')) return;
+            if (resultsState !== 'full' && e.deltaY > 0) setResultsState('full');
+            else if (resultsState === 'full' && el.scrollTop <= 0 && e.deltaY < -20) setResultsState('mid');
+        }, { passive: true });
+    }
+
+    // ---- スマホ：詳細を上まで広げて下へスクロールすると、名前の下のボタンは画面の下に並ぶ（Google マップのアプリと同じ）----
+    // 名前の行は上に貼り付いて 1 行に縮む（CSS の body.detail-docked）。
+    // 下の列のボタンは、名前の下のボタンの写し。押すと、元のボタンを押したことにする
+    function setupDetailDock() {
+        var panel = document.getElementById('detail-panel');
+        var src = panel && panel.querySelector('.detail-buttons');
+        if (!src) return;
+        var dock = document.createElement('div');
+        dock.id = 'detail-dock';
+        document.body.appendChild(dock);
+        function copy() { dock.innerHTML = src.innerHTML; }
+        if (window.MutationObserver) {
+            new MutationObserver(copy).observe(src, { childList: true, subtree: true, attributes: true, characterData: true });
+        }
+        copy();
+        dock.addEventListener('click', function (e) {
+            var b = e.target.closest('.detail-action');
+            if (!b) return;
+            e.stopPropagation();
+            var orig = src.querySelector('.detail-action[data-action="' + b.getAttribute('data-action') + '"]');
+            if (orig) orig.click();
+        });
+        panel.addEventListener('scroll', updateDetailDock, { passive: true });
+    }
+
+    // 名前の下のボタンが、上に貼り付いた名前の行の下に隠れたら、下の列を出す
+    function updateDetailDock() {
+        var panel = document.getElementById('detail-panel');
+        var on = false;
+        if (panel && isMobileSheet() && sheetState === 'full' && document.body.classList.contains('detail-active')) {
+            var h = panel.querySelector('.detail-header').getBoundingClientRect();
+            var b = panel.querySelector('.detail-buttons').getBoundingClientRect();
+            on = b.height > 0 && b.bottom < h.bottom + 2;
+        }
+        document.body.classList.toggle('detail-docked', on);
     }
 
     // 地図の見えている部分（スマホは検索窓とチップより下、詳細のシートより上。PC は左のパネルより右）
@@ -2780,6 +2954,12 @@
             if (sidebar) r.top = Math.max(r.top, sidebar.getBoundingClientRect().bottom);
             var chips = document.getElementById('category-chips');
             if (chips && chips.offsetParent && chips.offsetHeight) r.top = Math.max(r.top, chips.getBoundingClientRect().bottom);
+            var results = document.getElementById('search-results');
+            if (!detailOpen && results && results.classList.contains('active')) {
+                // 検索結果のシートより上（全のときは中の高さとみなす）
+                var g = resultsGeometry();
+                r.bottom = Math.min(r.bottom, size.y - g.bottom - Math.min(g[resultsState], g.mid));
+            }
             if (detailOpen) {
                 // 今のシートの高さ（最小・中。全のときは中）より上
                 var css = getComputedStyle(document.documentElement);
@@ -2822,9 +3002,15 @@
         });
         if (lls.length < 2) return;
         var box = document.getElementById('custom-sidebar').getBoundingClientRect();
+        var sheet = 70;
+        if (mobile) {
+            // 下からの一覧のシート（開いたときの高さ）と、その下のタブの上に収める
+            var g = resultsGeometry();
+            sheet = g.bottom + Math.min(g.mid, g[resultsOpen ? resultsState : (resultsWanted || 'mid')]) + 24;
+        }
         d.map.fitBounds(L.latLngBounds(lls), {
             paddingTopLeft: mobile ? [24, box.bottom + 24] : [box.right + 56, 90],
-            paddingBottomRight: mobile ? [100, 70] : [190, 60],
+            paddingBottomRight: mobile ? [60, sheet] : [190, 60],
             maxZoom: 4
         });
     }
@@ -3043,7 +3229,7 @@
         panel.classList.remove('active', 'expanded', 'sheet-min');
         panel.style.transform = '';
         sheetState = 'mid';
-        document.body.classList.remove('detail-active', 'sheet-dragging');
+        document.body.classList.remove('detail-active', 'sheet-dragging', 'detail-docked');
         selectedMarker = null;
         heroState = null;
         heroImage = null;
