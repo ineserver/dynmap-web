@@ -20,10 +20,57 @@
 	map.options.wheelPxPerZoomLevel = 80;
 	map.options.wheelDebounceTime = 40;
 
+	// ---- 最初に開いたときの位置 ----
+	// URL で場所を指定していないときは、世界全体（いちばん引いた状態）ではなく、
+	// 白椿市のあたりを 1 段寄せて見せる（いちばん引いた状態だと、まわりの黒い未描画の部分ばかりが目に入るため）
+	var START_VIEW = { world: 'world', x: -100, y: 64, z: 150, zoomSteps: 1 };
+	(function () {
+		if (/[?&](x|z|zoom|place|worldname|mapname)=/.test(location.search)) return;
+		function go() {
+			if (!me.world || me.world.name !== START_VIEW.world || !me.getProjection) return false;
+			map.setView(me.getProjection().fromLocationToLatLng({ x: START_VIEW.x, y: START_VIEW.y, z: START_VIEW.z }),
+				map.getMinZoom() + START_VIEW.zoomSteps, { animate: false });
+			return true;
+		}
+		if (!go()) $(me).one('mapchanged', go);   // まだ地図の準備ができていないときは、最初の表示を待つ
+	})();
+
+	// ---- 地図の色の濃さ（ズームに合わせて変える）----
+	// 遠目のときは Google マップの航空写真くらいの落ち着いた色（彩度 45%）にして、ピンや文字を目立たせる。
+	// 寄るほど建物の差し色（屋根のオレンジなど）が見えるよう、いちばん寄ったときに 75% まで戻す。
+	// 色はズームのアニメーション（0.25 秒）と同時に、同じ長さで変える。拡大が終わってから色だけ
+	// 「パッ」と変わると違和感が出るため。ピンチやホイールの途中は、細かく届く倍率に合わせて少しずつ変わる。
+	var SAT_FAR = 0.45;        // 遠目（最小ズーム + SAT_FAR_STEPS まで）
+	var SAT_NEAR = 0.75;       // いちばん寄ったとき
+	var SAT_FAR_STEPS = 3;     // 最小ズームから何段目までを遠目とするか
+	var tilePane = map.getPanes ? map.getPanes().tilePane : document.querySelector('.leaflet-tile-pane');
+
+	function saturationFor(zoom) {
+		var from = map.getMinZoom() + SAT_FAR_STEPS;
+		var to = map.getMaxZoom();
+		var t = to > from ? (zoom - from) / (to - from) : 1;
+		t = Math.max(0, Math.min(1, t));
+		return SAT_FAR + (SAT_NEAR - SAT_FAR) * t;
+	}
+
+	function applySaturation(zoom) {
+		if (!tilePane || typeof zoom !== 'number' || isNaN(zoom)) return;
+		tilePane.style.filter = 'saturate(' + saturationFor(zoom).toFixed(3) + ')';
+	}
+
+	if (tilePane) {
+		tilePane.style.transition = 'filter 0.25s ease-out';
+		map.on('zoomanim', function (e) { applySaturation(e.zoom); });            // ボタン・ダブルクリックのズーム（始まった瞬間に行き先の色へ）
+		map.on('zoom zoomlevelschange', function () { applySaturation(map.getZoom()); }); // ピンチ・ホイール、マップの切り替え
+		applySaturation(map.getZoom());
+	}
+
 	// ---- 縮尺バー（左下）----
+	// z-index は左のパネル（#custom-sidebar：9999）より 1 つ下にする。同じ値だと、読み込み順しだいで
+	// スマホで詳細シートを上まで広げたときに、縮尺バーがシートの上に出てしまう
 	var scaleDiv = document.createElement('div');
 	scaleDiv.id = 'scale-bar';
-	scaleDiv.style.cssText = 'position: fixed; bottom: 10px; left: 10px; padding: 4px 8px; font-size: 11px; z-index: 9999; font-family: Arial, sans-serif; color: #fff; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;';
+	scaleDiv.style.cssText = 'position: fixed; bottom: 10px; left: 10px; padding: 4px 8px; font-size: 11px; z-index: 9998; font-family: Arial, sans-serif; color: #fff; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;';
 
 	var scaleText = document.createElement('div');
 	scaleText.style.cssText = 'text-align: center; margin-bottom: 2px;';
@@ -53,11 +100,8 @@
 		}
 
 		scaleBar.style.width = (niceDistance / blocksPerPixel) + 'px';
-		if (niceDistance >= 1000) {
-			scaleText.textContent = (niceDistance / 1000) + ' km';
-		} else {
-			scaleText.textContent = niceDistance + ' ブロック';
-		}
+		// 距離の単位は、一覧・詳細と同じ「ブロック」にそろえる（km は使わない）
+		scaleText.textContent = String(niceDistance).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' ブロック';
 	}
 
 	updateScale();
