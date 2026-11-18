@@ -481,36 +481,75 @@
             leftZoomArea.id = 'left-zoom-area';
             document.body.appendChild(leftZoomArea);
 
-            var zoomStartY = 0;
-            var zoomStartLevel = 0;
-            var isZooming = false;
+            // 左の端を上下になぞると拡大・縮小する（片手で使えるように。上へなぞると拡大、50px で 1 段）。
+            // 2 本指のピンチと同じ動かし方（Leaflet の TouchZoom と同じく、1 コマに 1 回だけ倍率を変え、
+            // 指を離したらピンチの終わりと同じ片付けをする）。
+            // 以前は指が動くたびに setZoom を呼んでいたが、setZoom は毎回 0.25 秒のアニメーションを始め、
+            // そのアニメーション中の呼び出しは捨てられるので、倍率が 0.25 秒ごとにしか変わらずカクカクし、
+            // 指を離した位置とも合わなかった
+            var EDGE_PX_PER_LEVEL = 50;
+            var edge = null;   // なぞっている間だけ { startY, startZoom, center, zoom, moved, raf }
+
+            function edgeMap() {
+                return window.dynmap && window.dynmap.map;
+            }
+
+            // Leaflet の内部の関数が使えないとき（Leaflet が大きく変わったとき）は、アニメーションなしの setView にする
+            function edgeCanPinch(map) {
+                return typeof map._move === 'function' && typeof map._moveStart === 'function' &&
+                    typeof map._animateZoom === 'function' && typeof map._limitZoom === 'function';
+            }
 
             leftZoomArea.addEventListener('touchstart', function (e) {
-                if (!window.dynmap || !window.dynmap.map) return;
-                isZooming = true;
-                zoomStartY = e.touches[0].clientY;
-                zoomStartLevel = window.dynmap.map.getZoom();
+                var map = edgeMap();
+                if (!map || e.touches.length !== 1 || map._animatingZoom) return;
+                edge = {
+                    startY: e.touches[0].clientY, startZoom: map.getZoom(),
+                    center: map.getCenter(), zoom: map.getZoom(), moved: false, raf: 0
+                };
                 e.preventDefault();
             }, { passive: false });
 
             leftZoomArea.addEventListener('touchmove', function (e) {
-                if (!isZooming || !window.dynmap || !window.dynmap.map) return;
-                var deltaY = zoomStartY - e.touches[0].clientY;
-                var zoomDelta = deltaY / 50; // 50ピクセルで1ズームレベル
-                var newZoom = zoomStartLevel + zoomDelta;
-
-                // ズーム範囲を制限
-                var minZoom = window.dynmap.map.getMinZoom();
-                var maxZoom = window.dynmap.map.getMaxZoom();
-                newZoom = Math.max(minZoom, Math.min(maxZoom, newZoom));
-
-                window.dynmap.map.setZoom(newZoom);
+                var map = edgeMap();
+                var g = edge;
+                if (!g || !map) return;
                 e.preventDefault();
+                var z = g.startZoom + (g.startY - e.touches[0].clientY) / EDGE_PX_PER_LEVEL;
+                z = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), z));
+                if (z === g.zoom) return;
+                g.zoom = z;
+                if (!edgeCanPinch(map)) {
+                    cancelAnimationFrame(g.raf);
+                    g.raf = requestAnimationFrame(function () { map.setView(g.center, g.zoom, { animate: false }); });
+                    return;
+                }
+                if (!g.moved) {
+                    map._moveStart(true);
+                    g.moved = true;
+                }
+                cancelAnimationFrame(g.raf);
+                g.raf = requestAnimationFrame(function () {
+                    map._move(g.center, g.zoom, { pinch: true, round: false });
+                });
             }, { passive: false });
 
-            leftZoomArea.addEventListener('touchend', function () {
-                isZooming = false;
-            });
+            function endEdgeZoom() {
+                var map = edgeMap();
+                var g = edge;
+                edge = null;
+                if (!g || !map) return;
+                cancelAnimationFrame(g.raf);
+                if (!g.moved) return;
+                // ピンチの終わりと同じ：新しい倍率で地図の画像を読み直し、zoomend・moveend を出す
+                if (map.options.zoomAnimation) {
+                    map._animateZoom(g.center, map._limitZoom(g.zoom), true, map.options.zoomSnap);
+                } else {
+                    map._resetView(g.center, map._limitZoom(g.zoom));
+                }
+            }
+            leftZoomArea.addEventListener('touchend', endEdgeZoom);
+            leftZoomArea.addEventListener('touchcancel', endEdgeZoom);
         }
 
         // 検索イベント - keyupとinput両方で対応（スマホの確定問題を修正）
