@@ -221,7 +221,7 @@
 }
 
 .wm-react-title {
-    margin-bottom: 12px;
+    margin-bottom: 10px;        /* 大きさ・下のすき間は、付近のスポット・この場所の情報の見出しとそろえる */
     font-size: 16px;
     font-weight: 600;
     color: #202124;
