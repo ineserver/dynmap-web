@@ -111,14 +111,6 @@
     color: #24452d;
 }
 
-@media (max-width: 768px) {
-    /* 一覧は決まった高さで切れるので、下をぼかして続きがあることを示す */
-    #search-results.active {
-        -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
-        mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
-    }
-}
-
 /* =====================================================================
    3. 詳細パネルの情報の行（アイコン＋値。項目の名前は title）
    ===================================================================== */
