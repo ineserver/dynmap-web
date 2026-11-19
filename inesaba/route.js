@@ -997,7 +997,7 @@
         } else if (st.type === 'walk') {
             var dir = relativeDir(vis, st.target);
             icon = dir ? arrowSvg(dir.deg) : WALK_SVG;
-            title = st.name + ' まで歩く';
+            title = esc(st.name) + ' まで歩く';   // 目的地はプレイヤーが書いた場所の名前のことがある
             sub = esc((dir ? dir.text + ' · ' : '') + blocks(dist(vis, st.target)));
         } else if (st.type === 'ride') {
             var ride = st.ride;
