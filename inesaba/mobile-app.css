@@ -265,6 +265,18 @@
         white-space: nowrap;
     }
 
+    /* 1 行に縮んだ名前と、右の丸いボタン（共有・閉じる）は上下の真ん中でそろえる。
+       ボタンの方が背が高いので、下にもすき間をとり、下に流れてくる中身との間に線を引く */
+    body.detail-docked #detail-panel .detail-header {
+        align-items: center;
+        padding-bottom: 10px;
+        box-shadow: 0 1px 0 #e8eaed, 0 2px 6px rgba(60, 64, 67, 0.08);
+    }
+
+    body.detail-docked #detail-panel .detail-header-tools {
+        margin-top: 0;
+    }
+
     /* 画面の下に並ぶボタン（名前の下のボタンの写し。custom-search.js の setupDetailDock） */
     body.detail-docked #detail-dock {
         position: fixed;

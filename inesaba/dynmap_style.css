@@ -1772,18 +1772,15 @@ polyline.detail-hero-shape-line {
     margin-top: 6px;
 }
 
+/* 行どうしの間に線は引かない（頭のアイコンで行がわかる。Google マップの PC 版と同じ）。
+   線は、かたまり（リアクション・付近のスポット・この場所の情報）の間だけ */
 .detail-row {
     display: flex;
     align-items: flex-start;
     gap: 16px;
     padding: 10px 16px;
-    border-bottom: 1px solid #f1f3f4;
     font-size: 14px;
     line-height: 1.45;
-}
-
-.detail-row:last-child {
-    border-bottom: none;
 }
 
 .detail-row > .detail-icon {
@@ -1839,8 +1836,8 @@ polyline.detail-hero-shape-line {
 }
 
 .detail-nearby-title {
-    margin-bottom: 8px;
-    font-size: 15px;
+    margin-bottom: 10px;
+    font-size: 16px;            /* かたまりの見出し（リアクション・この場所の情報）とそろえる */
     font-weight: 600;
 }
 
@@ -4105,8 +4102,8 @@ body.inesaba-category-filtering .dynmap .mapMarker.has-pin.is-top:not(.filter-hi
 }
 
 .wm-place-info-title {
-    margin-bottom: 8px;
-    font-size: 15px;
+    margin-bottom: 10px;
+    font-size: 16px;            /* かたまりの見出し（リアクション・付近のスポット）とそろえる */
     font-weight: 600;
 }
 
