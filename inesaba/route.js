@@ -1,21 +1,22 @@
 /*
- * いねさばマップ：経路検索（電車の乗り換え案内）
+ * いねさばマップ：経路（電車の乗り換え案内）。Google マップの経路の画面と同じ形の、別の画面
  *
- * 場所の詳細の「経路」から使う（経済ワールドだけ）。押した場所を到着地にして、詳細のいちばん上に
- * 出発地の入力と結果を出す（⇅ で出発地と到着地を入れかえる）。出発地は 駅・場所・現在地（ゲームに入っているとき）。
- *   ・結果 … 歩く → 乗る路線（種別・方面・何駅）→ 乗り換え → … → 歩く。歩く部分はブロック数だけ（時間は出さない）
- *   ・地図 … 乗る区間を路線の色で太く、歩く区間を点線で引く。ほかの路線は薄くする
+ * 開き方：左の縦の列・スマホの下のタブの「経路」（webmap.js）、場所の詳細の「経路」（その場所が目的地に入る）
+ *   PC    … 検索・詳細のパネルの代わりに、経路のパネルを出す（上に 電車／徒歩、出発地・目的地の入力。下にルートの候補）
+ *   スマホ … 上に入力、地図の下にルートの候補のシート。候補を押すと、詳細（乗る路線・乗り換え・歩く距離）
+ *   閉じると、開く前の画面（場所の詳細など）に戻る
+ * 地図には、選んでいるルートを路線の色で太く、ほかの候補を灰色で引く（灰色を押すとそのルートを選ぶ）。ほかの路線は薄くする。
+ * 歩く部分はブロック数だけ（時間は出さない）。徒歩は、まっすぐ歩いたときの距離。
  *
- * いちばんよい経路は、「歩く距離」「乗る距離」「乗る回数・乗り換えの回数」に重みを付けた合計が
- * いちばん小さいもの（下の *_COST。画面には出さない）。電車より歩いた方が近いときは、歩くだけを出す。
+ * ルートの選び方は、「歩く距離」「乗る距離」「乗る回数・乗り換えの回数」に重みを付けた合計が小さい順（下の *_COST。
+ * 画面には出さない）。いちばんよいものに加えて、乗り換えの少ないもの・使う路線を変えたものを候補に出す。
  * 同じ名前の路線どうしの乗り継ぎは、直通として乗り換えに数えない。
  *
- * railway.js が読み込む。railway.js の窓口（window.inesabaRail）と custom-search.js の窓口（window.inesabaSearch）を使い、
- * 次の差し込み口で詳細に出す。
- *   window.inesabaRouteButton(item)      … 詳細の「経路」ボタン
- *   window.inesabaRouteOpen(item, point) … 「経路」を押したとき
- *   window.inesabaRouteHtml(item, point) … 詳細のいちばん上の経路の欄（HTML）
- *   window.inesabaRouteBind(panel)       … 経路の欄のボタン・入力を動かす（railway.js の inesabaRailBind から呼ぶ）
+ * railway.js が読み込む。railway.js の窓口（window.inesabaRail）と custom-search.js の窓口（window.inesabaSearch）を使う。
+ *   window.inesabaRouteButton(item)      … 場所の詳細の「経路」ボタン（custom-search.js）
+ *   window.inesabaRouteOpen(item, point) … その「経路」を押したとき
+ *   window.inesabaRouteHtml(item)        … 詳細を開いたことの知らせ（経路を出している間に別の場所を開いたら、経路を閉じる）
+ *   window.inesabaRouteToggle() / inesabaRouteClose() / inesabaRouteActive() / inesabaRouteAvailable() … 列・タブ（webmap.js）
  * 場所の名前（プレイヤーが書いた文字）・駅名などは、innerHTML に入れる前に必ず esc() を通す。
  */
 (function () {
@@ -24,40 +25,54 @@
     if (window.inesabaRouteLoaded) return;
     window.inesabaRouteLoaded = true;
 
-    // 経路の良し悪しの重み（歩く 1 ブロック = 1）
+    // ルートの良し悪しの重み（歩く 1 ブロック = 1）
     var WALK_COST = 1;          // 歩く 1 ブロック
     var RIDE_COST = 0.2;        // 乗る 1 ブロック（歩くより 5 倍速いつもり）
     var BOARD_COST = 60;        // 乗るたび（駅で待つ・乗り降り）
     var TRANSFER_COST = 150;    // 別の路線への乗り換え
     var HOP_DEFAULT = 300;      // 地図に場所がない駅との間の距離（わからないので、このくらいとみなす）
-    var NEAR_STATIONS = 4;      // 出発地・到着地から近い駅を、いくつ乗り降りの候補にするか
+    var NEAR_STATIONS = 4;      // 出発地・目的地から近い駅を、いくつ乗り降りの候補にするか
     var NEAR_RADIUS = 300;      // これより近い駅は、数に関係なく候補にする
-    var SUGGEST_LIMIT = 8;      // 出発地の候補をいくつ出すか
+    var MAX_OPTIONS = 3;        // ルートの候補をいくつまで出すか
+    var OPTION_SLACK = 2.2;     // いちばんよいものの重みの何倍までを候補にするか
+    var SUGGEST_LIMIT = 8;      // 入力の候補をいくつ出すか
 
-    var ROUTE_ICON = '<path d="M12 2.8l9.2 9.2-9.2 9.2L2.8 12z"/><path d="M9 15v-2.8A1.7 1.7 0 0 1 10.7 10.5H15"/><path d="M13 8.3l2.2 2.2-2.2 2.2"/>';
-    var CLOSE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-    var SWAP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v15M4.5 7.5L8 4l3.5 3.5"/><path d="M16 20V5M12.5 16.5L16 20l3.5-3.5"/></svg>';
-    var WALK_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="M10.2 8.6l-2.7 1.6-1 4 1.8.5.8-3.1 1.4-.8-1.4 6.2-2.4 4.1 1.7 1 2.6-4.5.7-2.9 2 2v5.2h2v-6l-2.3-2.4.6-2.7.8 1.4c.5.9 1.4 1.4 2.5 1.4H18v-2h-1.5c-.4 0-.7-.2-.9-.5l-1.6-2.8c-.5-.8-1.3-1.2-2.2-1.2-.6 0-1.1.2-1.6.5z"/></svg>';
+    var GL = {
+        route: '<path d="M12 2.8l9.2 9.2-9.2 9.2L2.8 12z"/><path d="M9 15v-2.8A1.7 1.7 0 0 1 10.7 10.5H15"/><path d="M13 8.3l2.2 2.2-2.2 2.2"/>',
+        train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14"/><path d="M8.5 13.5h.01M15.5 13.5h.01"/><path d="M8 21l2-4M16 21l-2-4"/>',
+        close: '<path d="M6 6l12 12M18 6L6 18"/>',
+        back: '<path d="M20 12H5M11 5l-7 7 7 7"/>',
+        swap: '<path d="M8 4v15M4.5 7.5L8 4l3.5 3.5"/><path d="M16 20V5M12.5 16.5L16 20l3.5-3.5"/>'
+    };
+    var WALK_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="M10.2 8.6l-2.7 1.6-1 4 1.8.5.8-3.1 1.4-.8-1.4 6.2-2.4 4.1 1.7 1 2.6-4.5.7-2.9 2 2v5.2h2v-6l-2.3-2.4.6-2.7.8 1.4c.5.9 1.4 1.4 2.5 1.4H18v-2h-1.5c-.4 0-.7-.2-.9-.5l-1.6-2.8c-.5-.8-1.3-1.2-2.2-1.2-.6 0-1.1.2-1.6.5z"/></svg>';
+
+    function svg(name) {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + GL[name] + '</svg>';
+    }
 
     function R() { return window.inesabaRail; }
     function S() { return window.inesabaSearch; }
     function esc(s) { return R().esc(s); }
     function blocks(d) { return S().formatNumber(Math.round(d)) + ' ブロック'; }
-
     function dist(a, b) {
         var dx = a.x - b.x, dz = a.z - b.z;
         return Math.sqrt(dx * dx + dz * dz);
     }
-
-    function isMobile() { return S().isMobileSheet && S().isMobileSheet(); }
+    function isMobile() { return !!(S().isMobileSheet && S().isMobileSheet()); }
 
     // ---------------- 状態 ----------------
-    // route = {
-    //   target: 「経路」を押した場所（端点）, other: 入力で選んだ端点（まだなら null）,
-    //   thisIsOrigin: true なら押した場所が出発地, result: findRoute の結果
-    // }
     // 端点 = { label, x, y, z, key（交通の場所なら照合用の駅名）, kind: 'place' | 'current', obj }
-    var route = null;
+    var rs = {
+        active: false,
+        mode: 'transit',      // 'transit'（電車）| 'walk'（徒歩）
+        from: null,
+        to: null,
+        options: [],          // ルートの候補（findRoute の結果）
+        selected: 0,
+        view: 'list',         // 'list' | 'detail'
+        openedFrom: null,     // 開いたときの詳細の場所（別の場所を開いたら閉じる）
+        sheetFull: false      // スマホのシートを上まで広げているか
+    };
 
     function endpointFromItem(item, point) {
         var place = item.obj && item.obj.place;
@@ -69,21 +84,20 @@
         };
     }
 
-    function matches(item) {
-        if (!route || !item) return false;
-        if (route.target.obj && route.target.obj === item.obj) return true;
-        var p = S().objectPoint(item.obj, item.type);
-        return !!p && R().plain(item.label) === route.target.label && dist(p, route.target) < 1;
+    function currentEndpoint() {
+        var cur = window.inesabaCurrentLocation && window.inesabaCurrentLocation();
+        return cur ? { label: '現在地', x: cur.x, y: cur.y, z: cur.z, key: null, kind: 'current' } : null;
     }
 
-    function ends() {
-        return route.thisIsOrigin ? { from: route.target, to: route.other } : { from: route.other, to: route.target };
-    }
-
-    // ---------------- 経路を探す ----------------
+    // ---------------- ルートを探す ----------------
     // 駅（路線の 1 つの停車）を点に、乗る・乗り換える・歩く を線にして、重みの合計がいちばん小さい道を探す
-    function findRoute(from, to) {
+    //   opt.transfer … 乗り換えの重み（乗り換えの少ないルートを探すときに大きくする）
+    //   opt.ban      … 使わない路線の番号
+    //   opt.noWalk   … 歩くだけのルートを考えない
+    function findRoute(from, to, opt) {
+        opt = opt || {};
         var rail = R(), data = rail.data(), idx = rail.transportIndex();
+        var transferCost = opt.transfer == null ? TRANSFER_COST : opt.transfer;
         var nodes = [], at = {};
         data.lines.forEach(function (l, li) {
             l.stops.forEach(function (s, si) {
@@ -99,6 +113,7 @@
 
         // 乗る（隣の駅へ。どちら向きにも）
         data.lines.forEach(function (l, li) {
+            if (li === opt.ban) return;
             var n = l.stops.length;
             for (var k = 0; k < (l.loop ? n : n - 1); k++) {
                 var a = at[li + ':' + k], b = at[li + ':' + ((k + 1) % n)];
@@ -110,18 +125,18 @@
         // 乗り換え（同じ駅で別の路線へ。同じ名前の路線は直通）
         nodes.forEach(function (a) {
             nodes.forEach(function (b) {
-                if (a.li === b.li || a.key !== b.key) return;
-                edge(a.id, b.id, data.lines[a.li].name === data.lines[b.li].name ? 0 : TRANSFER_COST, 'transfer');
+                if (a.li === b.li || a.key !== b.key || a.li === opt.ban || b.li === opt.ban) return;
+                edge(a.id, b.id, data.lines[a.li].name === data.lines[b.li].name ? 0 : transferCost, 'transfer');
             });
         });
         // 歩いて乗る・降りて歩く・歩くだけ
         candidates(from, idx).forEach(function (c) {
-            nodes.forEach(function (n) { if (n.key === c.key) edge(START, n.id, c.dist * WALK_COST + BOARD_COST, 'walk'); });
+            nodes.forEach(function (n) { if (n.key === c.key && n.li !== opt.ban) edge(START, n.id, c.dist * WALK_COST + BOARD_COST, 'walk'); });
         });
         candidates(to, idx).forEach(function (c) {
-            nodes.forEach(function (n) { if (n.key === c.key) edge(n.id, END, c.dist * WALK_COST, 'walk'); });
+            nodes.forEach(function (n) { if (n.key === c.key && n.li !== opt.ban) edge(n.id, END, c.dist * WALK_COST, 'walk'); });
         });
-        edge(START, END, dist(from, to) * WALK_COST, 'walk');
+        if (!opt.noWalk) edge(START, END, dist(from, to) * WALK_COST, 'walk');
 
         // ダイクストラ法（点は数十なので、素直に一番小さいものを探す）
         var best = [], prev = [], done = [];
@@ -143,8 +158,12 @@
 
         var path = [];
         for (var v = END; v !== START; v = prev[v].from) path.unshift({ node: v, kind: prev[v].kind });
-        if (path.length === 1) return { walkOnly: true, walk: dist(from, to), from: from, to: to };
-        return buildLegs(path, nodes, from, to, data);
+        if (path.length === 1) return { walkOnly: true, walk: dist(from, to), from: from, to: to, cost: dist(from, to) * WALK_COST, sig: 'walk' };
+        var r = buildLegs(path, nodes, from, to, data);
+        // 重みは、乗り換えの重みを変えて探したときも同じ物差しで比べられるよう、ふつうの重みで数え直す
+        r.cost = r.walk * WALK_COST + r.rides.length * BOARD_COST + r.transfers * TRANSFER_COST +
+            r.rides.reduce(function (sum, ride) { return sum + ride.length * RIDE_COST; }, 0);
+        return r;
     }
 
     // 隣の駅との間の長さ（経由点を含む）。地図に場所がない駅との間は HOP_DEFAULT
@@ -179,13 +198,13 @@
         for (var i = 1; i < path.length; i++) {
             var step = path[i];
             if (step.kind === 'ride') {
-                var n = nodes[step.node];
+                var n = nodes[step.node], p = nodes[path[i - 1].node];
                 if (!ride) {
-                    var p = nodes[path[i - 1].node];
-                    ride = { type: 'ride', li: n.li, line: data.lines[n.li], sis: [p.si] };
+                    ride = { type: 'ride', li: n.li, line: data.lines[n.li], sis: [p.si], length: 0 };
                     legs.push(ride);
                 }
                 ride.sis.push(n.si);
+                ride.length += hopLength(p, n);
             } else if (step.kind === 'transfer') {
                 var a = nodes[path[i - 1].node], b = nodes[step.node];
                 var through = data.lines[a.li].name === data.lines[b.li].name;
@@ -201,7 +220,11 @@
         rides.forEach(describeRide);
         var walk = 0;
         legs.forEach(function (l) { if (l.type === 'walk') walk += l.dist; });
-        return { walkOnly: false, legs: legs, rides: rides, transfers: transfers, walk: walk, from: from, to: to };
+        return {
+            walkOnly: false, legs: legs, rides: rides, transfers: transfers, walk: walk, from: from, to: to,
+            stations: rides.reduce(function (sum, r) { return sum + r.count; }, 0),
+            sig: rides.map(function (r) { return r.li + ':' + r.board.key + '>' + r.alight.key; }).join('|')
+        };
     }
 
     // 乗る区間の、方面・種別・何駅・途中の駅
@@ -218,8 +241,7 @@
         var options = l.services.filter(function (sv) {
             return (sv.all || sv.keys[r.board.key]) && (sv.all || sv.keys[r.alight.key]);
         }).map(function (sv) {
-            var stops = passed.filter(function (s) { return sv.all || sv.keys[s.key]; });
-            return { service: sv, stops: stops };
+            return { service: sv, stops: passed.filter(function (s) { return sv.all || sv.keys[s.key]; }) };
         });
         options.sort(function (x, y) { return x.stops.length - y.stops.length; });
         r.option = options[0] || null;
@@ -229,87 +251,218 @@
         r.between = stops.slice(0, -1);
     }
 
-    function compute() {
-        route.result = null;
-        if (!route.other || !R() || !R().data()) return;
-        var e = ends();
-        route.result = findRoute(e.from, e.to);
+    // ルートの候補：いちばんよいもの・乗り換えの少ないもの・使う路線を変えたもの（同じものは 1 つに）
+    function computeOptions() {
+        rs.options = [];
+        rs.selected = 0;
+        if (!rs.from || !rs.to || !R().data() || rs.mode !== 'transit' || dist(rs.from, rs.to) < 1) return;
+        var list = [];
+        function add(r) {
+            if (!r) return;
+            for (var i = 0; i < list.length; i++) if (list[i].sig === r.sig) return;
+            list.push(r);
+        }
+        var best = findRoute(rs.from, rs.to);
+        add(best);
+        if (!best) return;
+        if (best.walkOnly) {
+            add(findRoute(rs.from, rs.to, { noWalk: true }));   // 歩いた方が近くても、電車での行き方も出す
+        } else {
+            add(findRoute(rs.from, rs.to, { transfer: TRANSFER_COST * 4 }));
+            best.rides.forEach(function (r) { add(findRoute(rs.from, rs.to, { ban: r.li })); });
+        }
+        list = list.filter(function (r) { return best.walkOnly || r === best || r.cost <= best.cost * OPTION_SLACK; });
+        list.sort(function (a, b) { return a.cost - b.cost; });
+        rs.options = list.slice(0, MAX_OPTIONS);
     }
 
-    // ---------------- 画面 ----------------
-    function inputRowHtml(role, ep) {
-        return '<div class="route-input-wrap">' +
-            '<input type="text" class="route-input" autocomplete="off" enterkeyhint="search"' +
-            ' placeholder="' + (role === 'from' ? '出発地' : '到着地') + '（駅・場所）を検索"' +
-            ' aria-label="' + (role === 'from' ? '出発地' : '到着地') + '" value="' + esc(ep ? ep.label : '') + '">' +
-            '<div class="route-suggest" role="listbox" hidden></div></div>';
-    }
+    // ---------------- 画面（パネル）----------------
+    var panel = null;
 
-    function fixedRowHtml(ep) {
-        return '<div class="route-fixed"><span class="route-fixed-name">' + esc(ep.label) + '</span>' +
-            '<span class="route-fixed-note">この場所</span></div>';
-    }
-
-    function boxHtml() {
-        var fromRow = route.thisIsOrigin ? fixedRowHtml(route.target) : inputRowHtml('from', route.other);
-        var toRow = route.thisIsOrigin ? inputRowHtml('to', route.other) : fixedRowHtml(route.target);
-        return '<div class="route-box">' +
-            '<div class="route-head"><span class="route-title">経路</span>' +
-                '<button type="button" class="route-close" title="経路を閉じる" aria-label="経路を閉じる">' + CLOSE_ICON + '</button></div>' +
-            '<div class="route-fields">' +
-                '<div class="route-points">' +
-                    '<div class="route-point"><span class="route-point-dot from" aria-hidden="true"></span>' + fromRow + '</div>' +
-                    '<div class="route-point"><span class="route-point-dot to" aria-hidden="true"></span>' + toRow + '</div>' +
+    function buildPanel() {
+        panel = document.createElement('div');
+        panel.id = 'route-panel';
+        panel.setAttribute('role', 'region');
+        panel.setAttribute('aria-label', '経路');
+        panel.hidden = true;
+        panel.innerHTML =
+            '<div class="rp-head">' +
+                '<button type="button" class="rp-icon-btn rp-back" title="経路を閉じる" aria-label="経路を閉じる">' + svg('back') + '</button>' +
+                '<div class="rp-modes" role="tablist" aria-label="移動の手段">' +
+                    '<button type="button" class="rp-mode" data-mode="transit" role="tab"><span class="rp-mode-pill">' + svg('train') + '</span><span class="rp-mode-label">電車</span></button>' +
+                    '<button type="button" class="rp-mode" data-mode="walk" role="tab"><span class="rp-mode-pill">' + WALK_SVG + '</span><span class="rp-mode-label">徒歩</span></button>' +
                 '</div>' +
-                '<button type="button" class="route-swap" title="出発地と到着地を入れかえる" aria-label="出発地と到着地を入れかえる">' + SWAP_ICON + '</button>' +
+                '<button type="button" class="rp-icon-btn rp-close" title="経路を閉じる" aria-label="経路を閉じる">' + svg('close') + '</button>' +
+                '<div class="rp-fields">' +
+                    '<div class="rp-points">' + pointHtml('from') + pointHtml('to') + '</div>' +
+                    '<button type="button" class="rp-icon-btn rp-swap" title="出発地と目的地を入れかえる" aria-label="出発地と目的地を入れかえる">' + svg('swap') + '</button>' +
+                '</div>' +
             '</div>' +
-            '<div class="route-result">' + resultHtml() + '</div>' +
+            '<div class="rp-body">' +
+                '<button type="button" class="rp-handle" aria-label="ルートの一覧を広げる"><span></span></button>' +
+                '<div class="rp-content"></div>' +
+            '</div>';
+        document.body.appendChild(panel);
+
+        panel.querySelector('.rp-back').onclick = function (e) { e.stopPropagation(); close(); };
+        panel.querySelector('.rp-close').onclick = function (e) { e.stopPropagation(); close(); };
+        panel.querySelector('.rp-swap').onclick = function (e) {
+            e.stopPropagation();
+            var t = rs.from; rs.from = rs.to; rs.to = t;
+            rs.view = 'list';
+            update(true);
+        };
+        panel.querySelectorAll('.rp-mode').forEach(function (b) {
+            b.onclick = function (e) {
+                e.stopPropagation();
+                rs.mode = this.getAttribute('data-mode');
+                rs.view = 'list';
+                update(true);
+            };
+        });
+        panel.querySelector('.rp-handle').onclick = function (e) {
+            e.stopPropagation();
+            setSheetFull(!rs.sheetFull);
+        };
+        panel.querySelectorAll('.rp-input').forEach(function (input) { bindInput(input); });
+        // パネルの中のクリック・キーを、地図や検索（「外を押したら閉じる」・キー操作）に渡さない
+        panel.addEventListener('click', function (e) { e.stopPropagation(); });
+        panel.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    }
+
+    function pointHtml(end) {
+        var label = end === 'from' ? '出発地' : '目的地';
+        return '<div class="rp-point">' +
+            '<span class="rp-dot ' + end + '" aria-hidden="true"></span>' +
+            '<div class="rp-input-wrap">' +
+                '<input type="text" class="rp-input" data-end="' + end + '" autocomplete="off" enterkeyhint="search"' +
+                ' placeholder="' + label + 'を選択（駅・場所）" aria-label="' + label + '">' +
+                '<div class="rp-suggest" role="listbox" hidden></div>' +
+            '</div></div>';
+    }
+
+    function setSheetFull(on) {
+        rs.sheetFull = !!on;
+        if (panel) panel.classList.toggle('sheet-full', rs.sheetFull);
+        syncMapInsets();
+    }
+
+    // 入力・切りかえ・候補・地図をまとめて描き直す
+    function update(fit) {
+        if (!panel) return;
+        computeOptions();
+        panel.querySelectorAll('.rp-mode').forEach(function (b) {
+            var on = b.getAttribute('data-mode') === rs.mode;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        panel.querySelectorAll('.rp-input').forEach(function (input) {
+            var ep = rs[input.getAttribute('data-end')];
+            if (document.activeElement !== input) input.value = ep ? ep.label : '';
+        });
+        renderContent();
+        drawRoute(fit);
+    }
+
+    function renderContent() {
+        var box = panel.querySelector('.rp-content');
+        if (!(rs.view === 'detail' && rs.options[rs.selected])) rs.view = 'list';
+        panel.classList.toggle('view-detail', rs.view === 'detail');
+        box.innerHTML = rs.view === 'detail' ? detailHtml(rs.options[rs.selected]) : listHtml();
+        bindContent(box);
+    }
+
+    function hint(text) { return '<div class="rp-hint">' + esc(text) + '</div>'; }
+
+    function listHtml() {
+        if (!rs.from || !rs.to) return hint('出発地と目的地を選ぶと、ルートを出します');
+        if (dist(rs.from, rs.to) < 1) return hint('出発地と目的地が同じ場所です');
+        if (rs.mode === 'walk') {
+            return '<div class="rp-options"><div class="rp-option selected">' +
+                '<span class="rp-option-icon">' + WALK_SVG + '</span>' +
+                '<span class="rp-option-main"><span class="rp-option-title">歩く</span>' +
+                '<span class="rp-option-sub">まっすぐ歩いたときの距離</span></span>' +
+                '<span class="rp-option-right">' + blocks(dist(rs.from, rs.to)) + '</span></div></div>';
+        }
+        if (!R().data()) return hint('路線を読み込んでいます…');
+        if (!rs.options.length) return hint('電車での行き方が見つかりませんでした');
+        return '<div class="rp-options">' + rs.options.map(optionHtml).join('') + '</div>';
+    }
+
+    // 路線の名前のチップ（路線の色。記号があれば頭に）
+    function chipHtml(ride) {
+        var s = rideStop(ride, 'board');
+        var sym = s.numbers.length ? s.numbers[0].sym : '';
+        return '<span class="rp-chip" style="--c:' + ride.line.color + '">' +
+            (sym ? '<span class="rp-chip-sym">' + esc(sym) + '</span>' : '') +
+            '<span class="rp-chip-name">' + esc(ride.line.name) + '</span></span>';
+    }
+
+    function chipsHtml(r) {
+        if (r.walkOnly) return '<span class="rp-chip-walk">' + WALK_SVG + '歩く</span>';
+        var parts = [];
+        r.legs.forEach(function (leg, i) {
+            if (leg.type === 'ride') parts.push(chipHtml(leg));
+            else if (leg.dist >= 1 && i > 0 && i < r.legs.length - 1) parts.push('<span class="rp-chip-walk">' + WALK_SVG + '</span>');
+        });
+        return parts.join('<span class="rp-chip-sep">›</span>');
+    }
+
+    function optionSub(r) {
+        if (r.walkOnly) return '電車に乗るより近い道のり';
+        var bits = [r.rides[0].board.name + ' 駅から'];
+        bits.push(r.transfers ? '乗り換え ' + r.transfers + ' 回' : '乗り換えなし');
+        if (r.walk >= 1) bits.push('歩く ' + blocks(r.walk));
+        return bits.join(' · ');
+    }
+
+    function optionHtml(r, i) {
+        return '<div class="rp-option' + (i === rs.selected ? ' selected' : '') + '" data-i="' + i + '" role="button" tabindex="0">' +
+            '<span class="rp-option-icon">' + (r.walkOnly ? WALK_SVG : svg('train')) + '</span>' +
+            '<span class="rp-option-main">' +
+                '<span class="rp-option-lines">' + chipsHtml(r) + '</span>' +
+                '<span class="rp-option-sub">' + esc(optionSub(r)) + '</span>' +
+                (r.walkOnly ? '' : '<button type="button" class="rp-option-detail" data-i="' + i + '">詳細</button>') +
+            '</span>' +
+            '<span class="rp-option-right">' + (r.walkOnly ? blocks(r.walk) : r.stations + ' 駅') + '</span>' +
         '</div>';
     }
 
-    function resultHtml() {
-        if (!route.other) {
-            return '<div class="route-hint">' + (route.thisIsOrigin ? '到着地' : '出発地') + 'を選ぶと、乗る路線と乗り換えを出します</div>';
-        }
-        if (!R().data()) return '<div class="route-hint">路線を読み込んでいます…</div>';
-        var r = route.result;
-        if (!r) return '<div class="route-hint">電車での行き方が見つかりませんでした</div>';
-        if (r.walkOnly) {
-            return '<div class="route-summary"><span class="route-walk-badge">' + WALK_ICON + '</span>' +
-                '<span class="route-summary-text">歩いて ' + blocks(r.walk) + '</span></div>' +
-                '<div class="route-hint">電車に乗るより、歩いた方が近い道のりです</div>';
-        }
+    // ---- 詳細（乗る路線・乗り換え・歩く距離の縦の並び）----
+    function detailHtml(r) {
         var rail = R();
-        var summary = '<div class="route-summary"><span class="route-summary-lines">' +
-            r.rides.map(function (ride) { return rail.stopBadges(ride.line, rideStop(ride, 'board'), true); }).join('<span class="route-summary-sep">›</span>') +
-            '</span><span class="route-summary-text">' +
-            (r.transfers ? '乗り換え ' + r.transfers + ' 回' : '乗り換えなし') +
-            (r.walk >= 1 ? ' · 歩く ' + blocks(r.walk) : '') + '</span></div>';
-
+        var head = '<div class="rp-detail-head">' +
+            '<button type="button" class="rp-icon-btn rp-detail-back" title="ルートの一覧に戻る" aria-label="ルートの一覧に戻る">' + svg('back') + '</button>' +
+            '<div class="rp-detail-ends"><div><span>出発地:</span> ' + esc(r.from.label) + '</div><div><span>目的地:</span> ' + esc(r.to.label) + '</div></div></div>';
+        var summary = '<div class="rp-detail-summary"><div class="rp-option-lines">' + chipsHtml(r) + '</div>' +
+            '<div class="rp-option-sub">' + esc(r.walkOnly ? '歩いて ' + blocks(r.walk) : optionSub(r) + ' · 全 ' + r.stations + ' 駅') + '</div></div>';
+        if (r.walkOnly) {
+            return head + summary + '<ol class="route-legs">' + nodeHtml('start', r.from.label) +
+                '<li class="route-walk"><span class="route-rail" aria-hidden="true"></span><span class="route-walk-text">' + WALK_SVG + '歩く · ' + blocks(r.walk) + '</span></li>' +
+                nodeHtml('end', r.to.label) + '</ol>';
+        }
         var items = [];
-        // 出発地・到着地が駅そのもののとき（歩く距離が 0）は、駅の行が出発・到着を兼ねる
         var firstWalk = r.legs[0], lastWalk = r.legs[r.legs.length - 1];
-        if (firstWalk.dist >= 1) items.push(nodeHtml('start', r.from.label, null, null));
+        if (firstWalk.dist >= 1) items.push(nodeHtml('start', r.from.label));
         r.legs.forEach(function (leg, i) {
             if (leg.type === 'walk') {
                 if (leg.dist >= 1) items.push('<li class="route-walk"><span class="route-rail" aria-hidden="true"></span>' +
-                    '<span class="route-walk-text">' + WALK_ICON + '歩く · ' + blocks(leg.dist) + '</span></li>');
+                    '<span class="route-walk-text">' + WALK_SVG + '歩く · ' + blocks(leg.dist) + '</span></li>');
                 return;
             }
-            // 乗る駅（最初の乗車か、乗り換え・直通の駅）
-            var prevRide = null;
-            for (var k = i - 1; k >= 0; k--) if (r.legs[k].type === 'ride') { prevRide = r.legs[k]; break; }
+            var prevRide = null, nextRide = null, k;
+            for (k = i - 1; k >= 0; k--) if (r.legs[k].type === 'ride') { prevRide = r.legs[k]; break; }
+            for (k = i + 1; k < r.legs.length; k++) if (r.legs[k].type === 'ride') { nextRide = r.legs[k]; break; }
             var label = prevRide ? (prevRide.next === 'through' ? '直通' : '乗り換え') : (firstWalk.dist < 1 ? '出発' : '');
             items.push(nodeHtml(prevRide ? 'transfer' : 'board', leg.board.name, leg.board.key, label,
                 (prevRide ? rail.stopBadges(prevRide.line, rideStop(prevRide, 'alight'), true) : '') + rail.stopBadges(leg.line, rideStop(leg, 'board'), true),
                 leg.line.color));
-            items.push(rideHtml(leg, i));
-            var nextRide = null;
-            for (var m = i + 1; m < r.legs.length; m++) if (r.legs[m].type === 'ride') { nextRide = r.legs[m]; break; }
-            if (!nextRide) items.push(nodeHtml('alight', leg.alight.name, leg.alight.key, lastWalk.dist < 1 ? '到着' : '', rail.stopBadges(leg.line, rideStop(leg, 'alight'), true), leg.line.color));
+            items.push(rideHtml(leg));
+            if (!nextRide) items.push(nodeHtml('alight', leg.alight.name, leg.alight.key, lastWalk.dist < 1 ? '到着' : '',
+                rail.stopBadges(leg.line, rideStop(leg, 'alight'), true), leg.line.color));
         });
-        if (lastWalk.type === 'walk' && lastWalk.dist >= 1) items.push(nodeHtml('end', r.to.label, null, null));
-        return summary + '<ol class="route-legs">' + items.join('') + '</ol>';
+        if (lastWalk.type === 'walk' && lastWalk.dist >= 1) items.push(nodeHtml('end', r.to.label));
+        return head + summary + '<ol class="route-legs">' + items.join('') + '</ol>';
     }
 
     // 乗る区間で使う駅番号だけ（白椿の CW01・CE01 のうち、西へ乗るなら CW01）。隣の駅と同じ記号の番号を選ぶ
@@ -323,89 +476,57 @@
         return nums.length ? { name: s.name, key: s.key, numbers: nums } : s;
     }
 
-    // 駅・出発地・到着地の行
+    // 駅・出発地・目的地の行
     function nodeHtml(kind, name, key, label, badges, color) {
-        var btn = key ? '<button type="button" class="route-node-name" data-station="' + esc(key) + '" title="地図でこの駅を見る">' + esc(name) + '</button>'
-            : '<span class="route-node-name">' + (kind === 'start' ? '出発 ' : kind === 'end' ? '到着 ' : '') + esc(name) + '</span>';
+        var nameHtml = key ? '<button type="button" class="route-node-name" data-station="' + esc(key) + '" title="地図でこの駅を見る">' + esc(name) + '</button>'
+            : '<span class="route-node-name">' + esc(name) + '</span>';
         return '<li class="route-node route-node-' + kind + '"' + (color ? ' style="--rail-color:' + color + '"' : '') + '>' +
-            '<span class="route-rail" aria-hidden="true"></span>' +
-            btn + (badges ? '<span class="route-node-badges">' + badges + '</span>' : '') +
+            '<span class="route-rail" aria-hidden="true"></span>' + nameHtml +
+            (badges ? '<span class="route-node-badges">' + badges + '</span>' : '') +
             (label ? '<span class="route-node-label">' + esc(label) + '</span>' : '') + '</li>';
     }
 
     // 乗る区間：路線名・種別・方面・何駅（ほかの種別なら何駅）・途中の駅
-    function rideHtml(r, i) {
-        var rail = R();
-        var chips = r.option ? rail.serviceChips([r.option.service]) : '';
+    function rideHtml(r) {
+        var chips = r.option ? R().serviceChips([r.option.service]) : '';
         var others = r.others.map(function (o) { return o.service.name + 'なら ' + o.stops.length + ' 駅'; });
         var between = r.between.length
-            ? '<button type="button" class="route-between-toggle" aria-expanded="false">途中の駅 ' + r.between.length + '</button>' +
+            ? '<button type="button" class="route-between-toggle" aria-expanded="false">' + r.count + ' 駅乗車（途中の駅 ' + r.between.length + '）</button>' +
               '<ol class="route-between" hidden>' + r.between.map(function (s) {
                   return '<li><button type="button" class="route-between-name" data-station="' + esc(s.key) + '">' + esc(s.name) + '</button></li>';
               }).join('') + '</ol>'
-            : '';
-        return '<li class="route-ride" style="--rail-color:' + r.line.color + '" data-leg="' + i + '">' +
+            : '<div class="route-ride-count">' + r.count + ' 駅乗車</div>';
+        return '<li class="route-ride" style="--rail-color:' + r.line.color + '">' +
             '<span class="route-rail" aria-hidden="true"></span>' +
             '<div class="route-ride-body">' +
-                '<div class="route-ride-head"><span class="route-ride-name">' + esc(r.line.name) + '</span>' + chips + '</div>' +
-                '<div class="route-ride-sub">' + esc(r.direction) + ' · ' + r.count + ' 駅' +
-                    (others.length ? '<span class="route-ride-others">（' + esc(others.join('・')) + '）</span>' : '') + '</div>' +
+                '<div class="route-ride-head">' + chipHtml(r) + chips + '<span class="route-ride-dir">' + esc(r.direction) + '</span></div>' +
+                (others.length ? '<div class="route-ride-sub">' + esc(others.join('・')) + '</div>' : '') +
                 between +
             '</div></li>';
     }
 
-    // ---- 差し込み口 ----
-    window.inesabaRouteButton = function (item) {
-        if (!R() || !R().inRailWorld() || !item || item.setKey === 'player') return null;
-        if (!S().objectPoint(item.obj, item.type)) return null;
-        return { id: 'route', label: '経路', svg: ROUTE_ICON, active: matches(item) };
-    };
-
-    window.inesabaRouteHtml = function (item) {
-        if (!route) return '';
-        if (!matches(item) || !R().inRailWorld()) {
-            clearRoute(false);
-            return '';
-        }
-        return boxHtml();
-    };
-
-    window.inesabaRouteOpen = function (item, point) {
-        if (matches(item)) {
-            clearRoute(true);   // もう一度押したら閉じる
-            return;
-        }
-        route = { target: endpointFromItem(item, point), other: null, thisIsOrigin: false, result: null };
-        var cur = window.inesabaCurrentLocation && window.inesabaCurrentLocation();
-        if (cur && dist(cur, route.target) > 2) route.other = { label: '現在地', x: cur.x, y: cur.y, z: cur.z, key: null, kind: 'current' };
-        compute();
-        S().refreshDetail();
-        if (isMobile() && S().setSheetState) S().setSheetState('full');
-        var panel = document.getElementById('detail-panel');
-        var box = panel && panel.querySelector('.route-box');
-        if (box) {
-            panel.scrollTop = Math.max(0, box.offsetTop - (isMobile() ? 72 : 88));
-            if (!route.other) {
-                var input = box.querySelector('.route-input');
-                if (input) input.focus({ preventScroll: true });
-            }
-        }
-        drawRoute(true);
-    };
-
-    window.inesabaRouteBind = function (panel) {
-        var box = panel.querySelector('.route-box');
-        if (!box || !route) return;
-        box.querySelector('.route-close').onclick = function (e) {
+    function bindContent(box) {
+        box.querySelectorAll('.rp-option[data-i]').forEach(function (el) {
+            el.onclick = function (e) {
+                e.stopPropagation();
+                var i = parseInt(this.getAttribute('data-i'), 10);
+                // スマホは押したら詳細へ（Google マップと同じ）。PC は選ぶだけで、選んでいるものをもう一度押すか「詳細」で詳細へ
+                if (isMobile() || i === rs.selected) openDetail(i);
+                else select(i);
+            };
+        });
+        box.querySelectorAll('.rp-option-detail').forEach(function (b) {
+            b.onclick = function (e) {
+                e.stopPropagation();
+                openDetail(parseInt(this.getAttribute('data-i'), 10));
+            };
+        });
+        var back = box.querySelector('.rp-detail-back');
+        if (back) back.onclick = function (e) {
             e.stopPropagation();
-            clearRoute(true);
-        };
-        box.querySelector('.route-swap').onclick = function (e) {
-            e.stopPropagation();
-            route.thisIsOrigin = !route.thisIsOrigin;
-            compute();
-            rerender();
-            drawRoute(true);
+            rs.view = 'list';
+            setSheetFull(false);
+            renderContent();
         };
         box.querySelectorAll('.route-between-toggle').forEach(function (btn) {
             btn.onclick = function (e) {
@@ -422,43 +543,46 @@
                 panTo(R().transportIndex()[this.getAttribute('data-station')]);
             };
         });
-        var input = box.querySelector('.route-input');
-        if (input) bindInput(input, box.querySelector('.route-suggest'));
-    };
-
-    function rerender() {
-        var panel = document.getElementById('detail-panel');
-        var box = panel && panel.querySelector('.route-box');
-        if (!box) return;
-        var tmp = document.createElement('div');
-        tmp.innerHTML = boxHtml();
-        box.parentNode.replaceChild(tmp.firstChild, box);
-        window.inesabaRouteBind(panel);
     }
 
-    function clearRoute(refresh) {
-        if (!route) return;
-        route = null;
+    function select(i) {
+        if (!rs.options[i]) return;
+        rs.selected = i;
+        renderContent();
         drawRoute(false);
-        if (refresh) S().refreshDetail();
     }
 
+    function openDetail(i) {
+        if (rs.mode !== 'transit' || !rs.options[i] || rs.options[i].walkOnly) {
+            if (rs.options[i]) select(i);
+            return;
+        }
+        rs.selected = i;
+        rs.view = 'detail';
+        if (isMobile()) setSheetFull(true);
+        renderContent();
+        drawRoute(false);
+        panel.querySelector('.rp-content').scrollTop = 0;
+    }
+
+    // 見えている部分の真ん中へ
     function panTo(st) {
         var d = window.dynmap;
         if (!st || !d || !d.map) return;
+        var zoom = Math.max(d.map.getZoom(), 4);
         var ll = d.getProjection().fromLocationToLatLng({ x: st.x, y: st.y, z: st.z });
-        S().setViewInVisibleArea(ll, Math.max(d.map.getZoom(), 4));
+        var ins = mapInsets(), size = d.map.getSize();
+        var shift = L.point((ins.left - (size.x - ins.right)) / 2, (ins.top - (size.y - ins.bottom)) / 2);
+        d.map.setView(d.map.unproject(d.map.project(ll, zoom).subtract(shift), zoom), zoom);
     }
 
-    // ---- 出発地（到着地）の入力と候補 ----
-    function suggestions(q) {
+    // ---- 出発地・目的地の入力と候補 ----
+    function suggestions(q, exclude) {
         var rail = R();
         var nq = rail.norm(q);
         var out = [], seen = {};
-        var cur = window.inesabaCurrentLocation && window.inesabaCurrentLocation();
-        if (cur && (!nq || rail.norm('現在地').indexOf(nq) === 0)) {
-            out.push({ label: '現在地', sub: 'ゲームの中のあなたの位置', x: cur.x, y: cur.y, z: cur.z, key: null, kind: 'current' });
-        }
+        var cur = currentEndpoint();
+        if (cur && (!nq || rail.norm('現在地').indexOf(nq) === 0)) out.push($.extend({ sub: 'ゲームの中のあなたの位置' }, cur));
         var d = window.dynmap;
         var center = d.getProjection().fromLatLngToLocation(d.map.getCenter(), 64);   // 何も打っていないときは、地図の真ん中から近い駅
         var list = [];
@@ -469,7 +593,7 @@
             if (!set || !set.markers) return;
             Object.keys(set.markers).forEach(function (id) {
                 var m = set.markers[id];
-                if (typeof m.x !== 'number' || m === route.target.obj) return;
+                if (typeof m.x !== 'number' || (exclude && m === exclude.obj)) return;
                 var label = rail.plain(m.label);
                 if (!label) return;
                 var transport = m.place ? m.place.category === 'transport' : setKey === 'station';
@@ -490,30 +614,50 @@
         return out.concat(list).slice(0, SUGGEST_LIMIT);
     }
 
-    function bindInput(input, box) {
+    function bindInput(input) {
+        var box = input.parentNode.querySelector('.rp-suggest');
+        var end = input.getAttribute('data-end');
         var items = [];
         function show() {
-            var q = input.value;
-            if (route.other && q === route.other.label) q = '';   // 選んだままなら、候補は全部から
-            items = suggestions(q);
+            var ep = rs[end];
+            var q = ep && input.value === ep.label ? '' : input.value;   // 選んだままなら、候補は全部から
+            items = suggestions(q, rs[end === 'from' ? 'to' : 'from']);
             box.innerHTML = items.length ? items.map(function (s, i) {
-                return '<button type="button" class="route-suggest-item" data-i="' + i + '" role="option">' +
-                    '<span class="route-suggest-name">' + esc(s.label) + '</span>' +
-                    '<span class="route-suggest-sub">' + esc(s.sub) + '</span></button>';
-            }).join('') : '<div class="route-suggest-empty">見つかりませんでした</div>';
+                return '<button type="button" class="rp-suggest-item" data-i="' + i + '" role="option">' +
+                    '<span class="rp-suggest-name">' + esc(s.label) + '</span>' +
+                    '<span class="rp-suggest-sub">' + esc(s.sub) + '</span></button>';
+            }).join('') : '<div class="rp-suggest-empty">見つかりませんでした</div>';
             box.hidden = false;
         }
         function hide() { box.hidden = true; }
         function choose(s) {
             if (!s) return;
-            route.other = s;
-            compute();
-            rerender();
-            drawRoute(true);
+            rs[end] = s;
+            rs.view = 'list';
+            hide();
+            input.blur();
+            update(true);
+            // もう一方がまだなら、そちらを入力
+            var other = end === 'from' ? 'to' : 'from';
+            if (!rs[other]) {
+                var oi = panel.querySelector('.rp-input[data-end="' + other + '"]');
+                if (oi) oi.focus();
+            }
         }
-        input.addEventListener('focus', show);
+        input.addEventListener('focus', function () {
+            document.body.classList.add('route-typing');
+            input.select();
+            show();
+        });
         input.addEventListener('input', show);
-        input.addEventListener('blur', function () { setTimeout(hide, 150); });
+        input.addEventListener('blur', function () {
+            setTimeout(function () {
+                hide();
+                document.body.classList.remove('route-typing');
+                var ep = rs[end];
+                if (document.activeElement !== input) input.value = ep ? ep.label : '';
+            }, 150);
+        });
         input.addEventListener('keydown', function (e) {
             if (e.key === 'Enter' && !e.isComposing) {
                 e.preventDefault();
@@ -522,19 +666,77 @@
                 hide();
                 input.blur();
             }
-            e.stopPropagation();   // 地図のキー操作（custom-search.js）に渡さない
         });
         // 押した瞬間に選ぶ（blur で候補が消える前に）
         box.addEventListener('mousedown', function (e) {
-            var b = e.target.closest('.route-suggest-item');
+            var b = e.target.closest('.rp-suggest-item');
             if (!b) return;
             e.preventDefault();
             choose(items[parseInt(b.getAttribute('data-i'), 10)]);
         });
-        box.addEventListener('click', function (e) { e.stopPropagation(); });
     }
 
-    // ---------------- 地図に経路を引く ----------------
+    // ---------------- 開く・閉じる ----------------
+    function available() { return !!(R() && R().inRailWorld()); }
+
+    function open(to, from) {
+        if (!available()) return;
+        if (!panel) buildPanel();
+        rs.active = true;
+        rs.to = to || null;
+        rs.from = from || currentEndpoint();
+        if (rs.from && rs.to && dist(rs.from, rs.to) < 2) rs.from = null;
+        rs.view = 'list';
+        rs.mode = 'transit';
+        rs.openedFrom = document.body.classList.contains('detail-active') && S().selectedItem ? S().selectedItem() : null;
+        panel.hidden = false;
+        document.body.classList.add('route-active');
+        setSheetFull(false);
+        update(true);
+        // まだ選んでいない方を入力（Google マップと同じく、目的地から）
+        var first = !rs.to ? 'to' : !rs.from ? 'from' : null;
+        if (first) {
+            var input = panel.querySelector('.rp-input[data-end="' + first + '"]');
+            if (input) setTimeout(function () { input.focus(); }, 50);
+        }
+    }
+
+    function close() {
+        if (!rs.active) return;
+        rs.active = false;
+        rs.options = [];
+        if (panel) panel.hidden = true;
+        document.body.classList.remove('route-active', 'route-typing');
+        restoreMapInsets();
+        drawRoute(false);
+    }
+
+    window.inesabaRouteAvailable = available;
+    window.inesabaRouteActive = function () { return rs.active; };
+    window.inesabaRouteClose = close;
+    window.inesabaRouteToggle = function () {
+        if (rs.active) close();
+        else open(null, null);
+    };
+
+    window.inesabaRouteButton = function (item) {
+        if (!available() || !item || item.setKey === 'player') return null;
+        if (!S().objectPoint(item.obj, item.type)) return null;
+        return { id: 'route', label: '経路', svg: GL.route };
+    };
+
+    window.inesabaRouteOpen = function (item, point) {
+        open(endpointFromItem(item, point), null);
+    };
+
+    // 経路を出している間に、別の場所の詳細を開いたら（地図のピンを押したなど）、経路を閉じてその詳細を見せる
+    window.inesabaRouteHtml = function (item) {
+        var o = rs.openedFrom;
+        if (rs.active && item && !(o && (o === item || o.obj === item.obj))) setTimeout(close, 0);
+        return '';
+    };
+
+    // ---------------- 地図に引く ----------------
     var layer = null;
 
     function toLatLng(p) {
@@ -556,6 +758,21 @@
         return pts;
     }
 
+    // ルート 1 本の線（[{ lls, kind: 'ride'|'walk', line }]）
+    function routeShapes(r) {
+        if (r.walkOnly) return [{ kind: 'walk', lls: [toLatLng(r.from), toLatLng(r.to)] }];
+        var out = [];
+        r.legs.forEach(function (leg) {
+            if (leg.type === 'walk') {
+                if (leg.from && leg.to && leg.dist >= 1) out.push({ kind: 'walk', lls: [toLatLng(leg.from), toLatLng(leg.to)] });
+            } else {
+                var lls = ridePoints(leg).map(toLatLng);
+                if (lls.length > 1) out.push({ kind: 'ride', lls: lls, line: leg.line });
+            }
+        });
+        return out;
+    }
+
     function drawRoute(fit) {
         var d = window.dynmap;
         if (!d || !d.map || !window.L) return;
@@ -568,60 +785,108 @@
             map.removeLayer(layer);
             layer = null;
         }
-        var r = route && route.result;
-        var show = !!(r && R() && R().inRailWorld());
-        if (R()) R().setDim(show && !r.walkOnly);
+        var show = !!(rs.active && rs.from && rs.to && available() && dist(rs.from, rs.to) >= 1);
+        var routes = !show ? [] : rs.mode === 'walk' ? [{ walkOnly: true, from: rs.from, to: rs.to }] : rs.options;
+        if (R()) R().setDim(show && rs.mode === 'transit' && routes.length > 0);
         if (!show) return;
         layer = L.layerGroup();
-        var all = [];
+        var all = [toLatLng(rs.from), toLatLng(rs.to)];
         var rail = R();
-        function walkLine(a, b) {
-            if (!a || !b || dist(a, b) < 1) return;
-            var lls = [toLatLng(a), toLatLng(b)];
-            all = all.concat(lls);
-            L.polyline(lls, { pane: 'inesabaRoute', color: '#5f6368', weight: 4, opacity: 0.9, dashArray: '1 8', lineCap: 'round', interactive: false }).addTo(layer);
-        }
-        if (r.walkOnly) {
-            walkLine(r.from, r.to);
-        } else {
-            r.legs.forEach(function (leg) {
-                if (leg.type === 'walk') { walkLine(leg.from, leg.to); return; }
-                var lls = ridePoints(leg).map(toLatLng);
-                if (lls.length < 2) return;
-                all = all.concat(lls);
-                var w = rail.lineWidth(leg.line) + 3;
-                L.polyline(lls, { pane: 'inesabaRoute', color: '#ffffff', weight: w + 4, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(layer);
-                L.polyline(lls, { pane: 'inesabaRoute', color: leg.line.color, weight: w, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(layer);
+
+        // ほかの候補：灰色（押すとそのルートを選ぶ）
+        routes.forEach(function (r, i) {
+            if (i === rs.selected) return;
+            routeShapes(r).forEach(function (s) {
+                all = all.concat(s.lls);
+                if (s.kind === 'walk') {
+                    L.polyline(s.lls, { pane: 'inesabaRoute', color: '#9aa0a6', weight: 4, opacity: 0.9, dashArray: '1 8', lineCap: 'round', interactive: false }).addTo(layer);
+                    return;
+                }
+                L.polyline(s.lls, { pane: 'inesabaRoute', color: '#ffffff', weight: 9, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(layer);
+                L.polyline(s.lls, { pane: 'inesabaRoute', color: '#9aa0a6', weight: 6, opacity: 1, lineCap: 'round', lineJoin: 'round' })
+                    .on('click', function () { select(i); })
+                    .addTo(layer);
             });
-            // 乗る駅・降りる駅・乗り換えの駅
-            var idx = rail.transportIndex();
-            r.rides.forEach(function (leg) {
-                [leg.board, leg.alight].forEach(function (s) {
-                    var st = idx[s.key];
-                    if (st) L.circleMarker(toLatLng(st), { pane: 'inesabaRoute', radius: 5, color: '#202124', weight: 2, fillColor: '#ffffff', fillOpacity: 1, interactive: false }).addTo(layer);
+        });
+
+        // 選んでいるルート：乗る区間は路線の色で太く、歩く区間は点線
+        var sel = routes[rs.selected];
+        if (sel) {
+            routeShapes(sel).forEach(function (s) {
+                all = all.concat(s.lls);
+                if (s.kind === 'walk') {
+                    L.polyline(s.lls, { pane: 'inesabaRoute', color: '#5f6368', weight: 4, opacity: 1, dashArray: '1 8', lineCap: 'round', interactive: false }).addTo(layer);
+                    return;
+                }
+                var w = rail.lineWidth(s.line) + 3;
+                L.polyline(s.lls, { pane: 'inesabaRoute', color: '#ffffff', weight: w + 4, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(layer);
+                L.polyline(s.lls, { pane: 'inesabaRoute', color: s.line.color, weight: w, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(layer);
+            });
+            if (!sel.walkOnly) {
+                var idx = rail.transportIndex();
+                sel.rides.forEach(function (leg) {
+                    [leg.board, leg.alight].forEach(function (s) {
+                        var st = idx[s.key];
+                        if (st) L.circleMarker(toLatLng(st), { pane: 'inesabaRoute', radius: 5, color: '#202124', weight: 2, fillColor: '#ffffff', fillOpacity: 1, interactive: false }).addTo(layer);
+                    });
                 });
-            });
+            }
         }
-        // 出発地（白い丸）と到着地（赤い丸）
-        L.circleMarker(toLatLng(r.from), { pane: 'inesabaRoute', radius: 7, color: '#202124', weight: 3, fillColor: '#ffffff', fillOpacity: 1, interactive: false }).addTo(layer);
-        L.circleMarker(toLatLng(r.to), { pane: 'inesabaRoute', radius: 7, color: '#ffffff', weight: 2.5, fillColor: '#ea4335', fillOpacity: 1, interactive: false }).addTo(layer);
-        all.push(toLatLng(r.from), toLatLng(r.to));
+        // 出発地（白い丸）と目的地（赤い丸）
+        L.circleMarker(toLatLng(rs.from), { pane: 'inesabaRoute', radius: 7, color: '#202124', weight: 3, fillColor: '#ffffff', fillOpacity: 1, interactive: false }).addTo(layer);
+        L.circleMarker(toLatLng(rs.to), { pane: 'inesabaRoute', radius: 7, color: '#ffffff', weight: 2.5, fillColor: '#ea4335', fillOpacity: 1, interactive: false }).addTo(layer);
         layer.addTo(map);
         if (fit) fitTo(all);
     }
 
-    // 経路全体が、パネル（PC）・シート（スマホ）に隠れない部分に収まるように
+    // 地図のうち、経路のパネル（PC）・上の入力とシート（スマホ）に隠れていない部分（地図の左上からの px）
+    function mapInsets() {
+        var map = window.dynmap.map;
+        var size = map.getSize();
+        var r = { left: 0, top: 0, right: size.x, bottom: size.y };
+        if (!panel || panel.hidden) return r;
+        if (isMobile()) {
+            r.top = panel.querySelector('.rp-head').getBoundingClientRect().bottom;
+            r.bottom = panel.querySelector('.rp-body').getBoundingClientRect().top;
+        } else {
+            r.left = panel.getBoundingClientRect().right;
+        }
+        if (r.right - r.left < 80 || r.bottom - r.top < 80) return { left: 0, top: 0, right: size.x, bottom: size.y };
+        return r;
+    }
+
     function fitTo(lls) {
         var map = window.dynmap.map;
         if (!lls.length) return;
         var size = map.getSize();
-        var v = S().visibleMapRect ? S().visibleMapRect() : { left: 0, top: 0, right: size.x, bottom: size.y };
-        var pad = 48;
+        var v = mapInsets();
+        var pad = 40;
         map.fitBounds(L.latLngBounds(lls), {
             paddingTopLeft: [v.left + pad, v.top + pad],
             paddingBottomRight: [size.x - v.right + pad, size.y - v.bottom + pad],
             maxZoom: 4
         });
+    }
+
+    // スマホ：右下のボタン（現在地など）をシートの上に出す（詳細のシートと同じ --sheet-visible を使う）
+    var savedSheetVisible = null;
+    function syncMapInsets() {
+        if (!panel || panel.hidden || !isMobile()) return;
+        var root = document.documentElement;
+        if (savedSheetVisible === null) savedSheetVisible = root.style.getPropertyValue('--sheet-visible');
+        // シートの高さが決まってから測る
+        requestAnimationFrame(function () {
+            var body = panel.querySelector('.rp-body');
+            if (body && !rs.sheetFull) root.style.setProperty('--sheet-visible', Math.round(window.innerHeight - body.getBoundingClientRect().top) + 'px');
+        });
+    }
+
+    function restoreMapInsets() {
+        if (savedSheetVisible === null) return;
+        var root = document.documentElement;
+        if (savedSheetVisible) root.style.setProperty('--sheet-visible', savedSheetVisible);
+        else root.style.removeProperty('--sheet-visible');
+        savedSheetVisible = null;
     }
 
     // ---------------- はじめ ----------------
@@ -631,14 +896,23 @@
             if (tries < 200) setTimeout(function () { init(tries + 1); }, 100);
             return;
         }
-        d.map.on('zoomend', function () { if (route && route.result) drawRoute(false); });
-        $(d).bind('mapchanged', function () { if (route && route.result) drawRoute(false); });
-        $(d).bind('worldchanged', function () { clearRoute(false); });
-        // 詳細を閉じたら、経路もやめる
-        if (window.MutationObserver) {
-            new MutationObserver(function () {
-                if (route && !document.body.classList.contains('detail-active')) clearRoute(false);
-            }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+        d.map.on('zoomend', function () { if (rs.active) drawRoute(false); });
+        $(d).bind('mapchanged', function () { if (rs.active) drawRoute(false); });
+        // 経済ワールドでだけ「経路」を出す（列・タブは body の class が変わると描き直される）
+        function syncWorld() {
+            document.body.classList.toggle('route-available', available());
+            if (!available()) close();
         }
+        $(d).bind('worldchanged', syncWorld);
+        syncWorld();
+        // Esc で閉じる（入力の中の Esc は、候補を閉じるだけ）
+        document.addEventListener('keydown', function (e) {
+            if (!rs.active || e.key !== 'Escape') return;
+            var t = e.target;
+            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+            e.stopPropagation();
+            close();
+        }, true);
+        window.addEventListener('resize', function () { if (rs.active) syncMapInsets(); });
     })(0);
 })();

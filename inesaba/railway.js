@@ -362,7 +362,6 @@
 
     // ---- 詳細に入れた欄のボタン ----
     window.inesabaRailBind = function (panel) {
-        if (window.inesabaRouteBind) window.inesabaRouteBind(panel);   // 経路の欄（route.js）
         panel.querySelectorAll('.rail-line-head').forEach(function (btn) {
             btn.onclick = function (e) {
                 e.stopPropagation();

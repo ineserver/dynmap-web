@@ -2433,7 +2433,7 @@
 
         var content = '';
 
-        // 経路（「経路」を押した場所だけ。出発地の入力と、乗る路線・乗り換え。railway.js）
+        // 経路（route.js）に、詳細を開いたことを知らせる（経路を出している間に別の場所を開いたら、経路を閉じる）
         if (window.inesabaRouteHtml) content += window.inesabaRouteHtml(item, point) || '';
 
         // 説明（お店は PR 文と店舗説明。それ以外はマーカーの説明を、HTML ではなく文字として出す）

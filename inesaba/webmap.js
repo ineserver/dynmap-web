@@ -96,6 +96,8 @@
         help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8 1c0 1.7-2.3 2-2.3 3.5"/><path d="M12 17h.01"/>',
         heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
         armor: '<path d="M8 3.5h2.5L12 5l1.5-1.5H16l4 3-2 3.5-2-1V20H8V9l-2 1-2-3.5z"/>',
+        // 経路（Google マップの経路のしるし：ひし形に右折の矢印）。route.js のボタンと同じ絵
+        route: '<path d="M12 2.8l9.2 9.2-9.2 9.2L2.8 12z"/><path d="M9 15v-2.8A1.7 1.7 0 0 1 10.7 10.5H15"/><path d="M13 8.3l2.2 2.2-2.2 2.2"/>',
         players: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2A6.5 6.5 0 0 1 21.5 20"/>'
     };
 
@@ -309,7 +311,7 @@
 
     // ============================================================
     //  左の縦の列（PC だけ。Google マップと同じ。スマホでは CSS で隠す）
-    //  上：いねさばのアイコン（ホームページへ）・保存済み・ホーム
+    //  上：いねさばのアイコン（ホームページへ）・保存済み・ホーム・プレイヤー・経路（route.js）
     //  下：場所を追加・管理画面（運営だけ。承認待ちの件数の札つき）
     // ============================================================
     var HOME_PAGE_URL = 'https://www.1necat.net';
@@ -335,6 +337,7 @@
             railItem('saved', S.GLYPHS.bookmark, '保存済み') +
             railItem('home', S.GLYPHS.house, 'ホーム') +
             railItem('players', ICON.players, 'プレイヤー') +
+            railItem('route', ICON.route, '経路') +
             '<div class="wm-rail-spacer"></div>' +
             railItem('add', ICON.add, '場所を追加') +
             railItem('admin', ICON.shield, '管理画面') +
@@ -369,9 +372,13 @@
         window.inesabaSyncPanelLayout = updateRail;
     }
 
+    // 経路（route.js）を出しているか・出せるか（経済ワールドだけ）
+    function routeOn() { return !!(window.inesabaRouteActive && window.inesabaRouteActive()); }
+    function routeAvailable() { return !!(window.inesabaRouteAvailable && window.inesabaRouteAvailable()); }
+
     function panelOpen() {
         var results = document.getElementById('search-results');
-        return document.body.classList.contains('detail-active') || !!(results && results.classList.contains('active'));
+        return routeOn() || document.body.classList.contains('detail-active') || !!(results && results.classList.contains('active'));
     }
 
     function updateRail() {
@@ -389,9 +396,12 @@
             toggle.setAttribute('aria-label', toggle.title);
         }
         var active = S.activeCategory && S.activeCategory();
-        rail.querySelector('[data-id="saved"]').classList.toggle('active', active === 'saved');
-        rail.querySelector('[data-id="home"]').classList.toggle('active', active === 'home');
-        rail.querySelector('[data-id="players"]').classList.toggle('active', active === 'players');
+        rail.querySelector('[data-id="saved"]').classList.toggle('active', active === 'saved' && !routeOn());
+        rail.querySelector('[data-id="home"]').classList.toggle('active', active === 'home' && !routeOn());
+        rail.querySelector('[data-id="players"]').classList.toggle('active', active === 'players' && !routeOn());
+        var routeItem = rail.querySelector('[data-id="route"]');
+        routeItem.hidden = !routeAvailable();
+        routeItem.classList.toggle('active', routeOn());
         var admin = rail.querySelector('[data-id="admin"]');
         admin.hidden = !(me.linked && me.isAdmin);
         var badge = admin.querySelector('.wm-rail-badge');
@@ -402,6 +412,13 @@
     }
 
     function onRail(id) {
+        // 経路は route.js が開け閉めする。ほかのボタンを押したら、経路は閉じる
+        if (id === 'route') {
+            if (window.inesabaRouteToggle) window.inesabaRouteToggle();
+            updateRail();
+            return;
+        }
+        if (routeOn() && id !== 'help' && window.inesabaRouteClose) window.inesabaRouteClose();
         if (id === 'help') {
             if (HELP_URL) window.open(HELP_URL, '_blank', 'noopener');
         } else if (id === 'saved' || id === 'home') {
@@ -426,18 +443,19 @@
 
     // ============================================================
     //  下のタブ（スマホだけ。Google マップのアプリと同じ。PC では CSS で隠す）
-    //  探索（地図だけに戻る）・保存済み・プレイヤー・場所を追加。中身は左の縦の列と同じ（onRail）
+    //  探索（地図だけに戻る）・経路・保存済み・プレイヤー・場所を追加。中身は左の縦の列と同じ（onRail）
     //  詳細のシート・検索の一覧（タブから開いたものを除く）・文字を打っている間などは CSS で隠す
     // ============================================================
     var TABS = [
         { id: 'explore', icon: ICON.compass, label: '探索' },
+        { id: 'route', icon: ICON.route, label: '経路' },
         { id: 'saved', icon: null, label: '保存済み' },
         { id: 'players', icon: ICON.players, label: 'プレイヤー' },
         { id: 'add', icon: ICON.add, label: '場所を追加' }
     ];
 
     function setupTabBar() {
-        TABS[1].icon = S.GLYPHS.bookmark;   // S（custom-search.js）は起動のときに入る
+        TABS[2].icon = S.GLYPHS.bookmark;   // S（custom-search.js）は起動のときに入る
         var bar = document.createElement('nav');
         bar.id = 'wm-tabbar';
         bar.setAttribute('aria-label', 'メニュー');
@@ -453,7 +471,8 @@
             e.stopPropagation();
             var id = b.getAttribute('data-id');
             if (id === 'explore') {
-                // タブから開いた一覧（保存済み・プレイヤー）を閉じて、地図だけに戻る
+                // タブから開いた一覧（保存済み・プレイヤー）と経路を閉じて、地図だけに戻る
+                if (routeOn() && window.inesabaRouteClose) window.inesabaRouteClose();
                 var cat = S.activeCategory() && S.getCategory(S.activeCategory());
                 if (cat && cat.tab) S.chooseCategory(null);
                 updateRail();
@@ -475,9 +494,10 @@
         if (!bar) return;
         var active = S.activeCategory && S.activeCategory();
         var cat = active && S.getCategory(active);
-        var on = cat && cat.tab ? active : 'explore';
+        var on = routeOn() ? 'route' : cat && cat.tab ? active : 'explore';
         bar.querySelectorAll('.wm-tab').forEach(function (b) {
             var id = b.getAttribute('data-id');
+            if (id === 'route') b.hidden = !routeAvailable();
             b.classList.toggle('active', id === on);
             if (id === on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
         });
