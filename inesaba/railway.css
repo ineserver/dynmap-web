@@ -1,0 +1,1332 @@
+/*
+ * いねさばマップ：鉄道の見た目（railway.js が読み込む）
+ *   1. 駅ナンバリング（HP の路線図と同じ形）
+ *   2. 駅の詳細の「路線」の欄と、停車駅の一覧
+ *   3. 地図の路線の名前（カーソルを乗せたとき）
+ */
+
+/* =====================================================================
+   1. 駅ナンバリング：路線の色のふち・上に路線記号・下に番号
+   ===================================================================== */
+.rail-badge {
+    --rail-color: #888;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    border: 2.5px solid var(--rail-color);
+    border-radius: 5px;
+    background: #fff;
+    color: #202124;
+    font-family: Arial, 'Helvetica Neue', sans-serif;
+    font-weight: 800;
+    line-height: 1;
+    user-select: none;
+}
+
+.rail-badge-circle {
+    border-radius: 50%;
+}
+
+.rail-badge-sym {
+    font-size: 9px;
+}
+
+.rail-badge-num {
+    margin-top: 1px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 路線記号のない路線（BRT など）は、路線の色の印だけ */
+.rail-badge-plain {
+    border-width: 0;
+    background: var(--rail-color);
+    transform: scale(0.72);
+}
+
+/* 小さい形（最寄り駅の行） */
+.rail-badge-sm {
+    width: 22px;
+    height: 22px;
+    border-width: 2px;
+    border-radius: 4px;
+}
+
+.rail-badge-sm.rail-badge-circle {
+    border-radius: 50%;
+}
+
+.rail-badge-sm .rail-badge-sym {
+    font-size: 7px;
+}
+
+.rail-badge-sm .rail-badge-num {
+    margin-top: 0;
+    font-size: 9px;
+}
+
+.rail-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 3px;
+}
+
+/* =====================================================================
+   2. 駅の詳細の「路線」の欄
+   ===================================================================== */
+/* 「路線」は 1 つのかたまり。見出しの大きさ・下のすき間と、下の情報の行との間の線は、
+   ほかのかたまり（リアクション・付近のスポット・この場所の情報）とそろえる */
+.rail-section {
+    padding: 12px 16px 6px;
+    border-bottom: 1px solid #e8eaed;
+}
+
+.rail-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 3px;          /* 下の行の上のすき間（7px）と合わせて、ほかの見出しと同じ 10px */
+    font-size: 16px;
+    font-weight: 600;
+    color: #202124;
+}
+
+/* 駅コード（SRT など） */
+.rail-code {
+    padding: 0 6px;
+    border: 1px solid #dadce0;
+    border-radius: 4px;
+    font-family: Arial, 'Helvetica Neue', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    color: #5f6368;
+    letter-spacing: 0.04em;
+}
+
+/* 駅番号が 2 つある駅（白椿の CW01・CE01 など）は並べる */
+.rail-line-badges {
+    display: flex;
+    flex-shrink: 0;
+    gap: 3px;
+}
+
+.rail-line-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: calc(100% + 16px);
+    margin: 0 -8px;
+    padding: 7px 8px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    font-family: inherit;
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
+}
+
+.rail-line-head:hover {
+    background: #f1f3f4;
+}
+
+.rail-line-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.rail-line-name {
+    font-size: 14px;
+    line-height: 1.3;
+    color: #202124;
+}
+
+.rail-line-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    line-height: 16px;
+    color: #5f6368;
+}
+
+.rail-line-dir {
+    margin-left: 2px;
+}
+
+/* 種別（急行・各停など）。色は YAML の services の color */
+.rail-service {
+    --svc-color: #5f6368;
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 3px;
+    background: var(--svc-color);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
+.rail-chevron {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    color: #5f6368;
+    transition: transform 0.2s;
+}
+
+.rail-line-head.open .rail-chevron {
+    transform: rotate(180deg);
+}
+
+/* ---- 停車駅の一覧（縦の線に駅を並べる）---- */
+.rail-stops {
+    padding: 2px 0 8px;
+}
+
+.rail-stop-list {
+    --rail-color: #888;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rail-stop-btn,
+.rail-stop-note {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: calc(100% + 8px);
+    margin-right: -8px;
+    padding: 4px 8px 4px 0;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    font-family: inherit;
+    text-align: left;
+    color: inherit;
+}
+
+.rail-stop-btn {
+    cursor: pointer;
+}
+
+.rail-stop-btn:hover {
+    background: #f1f3f4;
+}
+
+.rail-stop.current .rail-stop-btn {
+    cursor: default;
+    background: none;
+}
+
+/* 線と駅の丸（ナンバリングの幅に合わせて、線は真ん中） */
+.rail-stop-dot {
+    position: relative;
+    flex-shrink: 0;
+    align-self: stretch;
+    width: 30px;
+    min-height: 22px;
+    margin: -4px 0;
+}
+
+.rail-stop-dot::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 4px;
+    margin-left: -2px;
+    background: var(--rail-color);
+}
+
+.rail-stop:first-child .rail-stop-dot::before {
+    top: 50%;
+}
+
+.rail-stop:last-child .rail-stop-dot::before {
+    bottom: 50%;
+}
+
+.rail-stop-dot::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    box-sizing: border-box;
+    width: 11px;
+    height: 11px;
+    border: 2.5px solid var(--rail-color);
+    border-radius: 50%;
+    background: #fff;
+    transform: translate(-50%, -50%);
+}
+
+.rail-stop.current .rail-stop-dot::after {
+    width: 15px;
+    height: 15px;
+    border: 3px solid #fff;
+    background: var(--rail-color);
+    box-shadow: 0 0 0 2px var(--rail-color);
+}
+
+.rail-stop-name {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #202124;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rail-stop.current .rail-stop-name {
+    font-weight: 700;
+}
+
+.rail-stop-num {
+    flex-shrink: 0;
+    margin-left: auto;
+    font-size: 11px;
+    color: #80868b;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 地図にまだ場所がない駅（押せない） */
+.rail-stop.missing .rail-stop-btn {
+    cursor: default;
+}
+
+.rail-stop.missing .rail-stop-btn:hover {
+    background: none;
+}
+
+.rail-stop.missing .rail-stop-name {
+    color: #9aa0a6;
+}
+
+.rail-stop.missing .rail-stop-dot::after {
+    border-style: dashed;
+}
+
+/* 環状線の「〇〇に戻ります」 */
+.rail-stop-note .rail-stop-dot::after {
+    display: none;
+}
+
+.rail-stop-note .rail-stop-name {
+    font-size: 12px;
+    color: #5f6368;
+}
+
+/* =====================================================================
+   3. 地図の路線の名前（カーソルを乗せたとき）
+   ===================================================================== */
+.leaflet-tooltip.rail-tooltip {
+    padding: 3px 8px;
+    border: none;
+    border-radius: 6px;
+    box-shadow: 0 1px 4px rgba(60, 64, 67, 0.3);
+    font-size: 12px;
+    font-weight: 600;
+    color: #202124;
+}
+
+/* =====================================================================
+   4. 経路（route.js）：Google マップの経路の画面と同じ形の、別の画面
+   ===================================================================== */
+#route-panel {
+    position: fixed;
+    z-index: 10002;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    background: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    color: #202124;
+}
+
+#route-panel[hidden] {
+    display: none;
+}
+
+/* 経路を出している間は、検索窓・カテゴリ・一覧・場所の詳細を隠す（閉じると元に戻る） */
+body.route-active #custom-sidebar,
+body.route-active #category-chips,
+body.route-active #search-results,
+body.route-active #detail-dock {
+    display: none !important;
+}
+
+.rp-icon-btn {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: #3c4043;
+    cursor: pointer;
+}
+
+.rp-icon-btn:hover {
+    background: #f1f3f4;
+}
+
+.rp-icon-btn svg {
+    width: 22px;
+    height: 22px;
+}
+
+/* ---- 上：見出し・閉じる・出発地と目的地 ---- */
+.rp-head {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "title close" "fields fields";
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.rp-back {
+    grid-area: back;
+}
+
+.rp-close {
+    grid-area: close;
+}
+
+.rp-title {
+    grid-area: title;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-left: 2px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #202124;
+}
+
+.rp-title svg {
+    width: 20px;
+    height: 20px;
+    color: #3c4043;
+}
+
+.rp-fields {
+    grid-area: fields;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+.rp-points {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* 2 つの丸をつなぐ点線 */
+.rp-points::before {
+    content: '';
+    position: absolute;
+    top: 26px;
+    bottom: 26px;
+    left: 6px;
+    border-left: 2px dotted #9aa0a6;
+}
+
+.rp-point {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.rp-dot {
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+}
+
+.rp-dot.from {
+    border: 3px solid #202124;
+    background: #fff;
+}
+
+.rp-dot.to {
+    border: 2.5px solid #fff;
+    background: #ea4335;
+    box-shadow: 0 0 0 1px #ea4335;
+}
+
+.rp-input-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
+.rp-input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    background: #fff;
+    font-family: inherit;
+    font-size: 14px;
+    color: #202124;
+    outline: none;
+}
+
+.rp-input:focus {
+    border-color: #5b8064;
+    box-shadow: 0 0 0 1px #5b8064;
+}
+
+/* 入力の候補（入力の下に重ねて出す） */
+.rp-suggest {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    left: 0;
+    z-index: 30;
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 4px 0;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 2px 10px rgba(60, 64, 67, 0.3);
+}
+
+.rp-suggest-item {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: 100%;
+    padding: 8px 14px;
+    border: none;
+    background: none;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.rp-suggest-item:hover {
+    background: #f1f3f4;
+}
+
+.rp-suggest-name {
+    font-size: 14px;
+    color: #202124;
+}
+
+.rp-suggest-sub,
+.rp-suggest-empty {
+    font-size: 12px;
+    color: #5f6368;
+}
+
+.rp-suggest-empty {
+    padding: 8px 14px;
+}
+
+/* ---- 下：ルートの候補・詳細 ---- */
+.rp-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.rp-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.rp-handle {
+    display: none;
+}
+
+.rp-hint {
+    padding: 18px 20px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #5f6368;
+}
+
+.rp-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px 16px 16px 13px;
+    border-bottom: 1px solid #e8eaed;
+    border-left: 3px solid transparent;
+    cursor: pointer;
+}
+
+.rp-option:hover {
+    background: #f8f9fa;
+}
+
+.rp-option.selected {
+    border-left-color: #5b8064;
+}
+
+.rp-option-icon {
+    flex-shrink: 0;
+    color: #3c4043;
+}
+
+.rp-option-icon svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+}
+
+.rp-option-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.rp-option-title {
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.rp-option-lines {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.rp-option-sub {
+    font-size: 13px;
+    line-height: 1.5;
+    color: #5f6368;
+}
+
+.rp-option-detail {
+    align-self: flex-start;
+    padding: 0;
+    border: none;
+    background: none;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: #3c7a52;
+    cursor: pointer;
+}
+
+.rp-option-detail:hover {
+    text-decoration: underline;
+}
+
+.rp-option-right {
+    flex-shrink: 0;
+    font-size: 15px;
+    font-weight: 500;
+    color: #202124;
+    white-space: nowrap;
+}
+
+/* 路線の名前のチップ（路線の色。頭に記号） */
+.rp-chip {
+    --c: #888;
+    display: inline-flex;
+    align-items: stretch;
+    height: 20px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--c);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.rp-chip-sym {
+    box-sizing: border-box;
+    padding: 0 3px;
+    border: 1.5px solid var(--c);
+    border-radius: 4px 0 0 4px;
+    background: #fff;
+    color: #202124;
+    font-family: Arial, 'Helvetica Neue', sans-serif;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 17px;
+}
+
+.rp-chip-name {
+    padding: 0 6px;
+}
+
+.rp-chip-walk {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 12px;
+    color: #5f6368;
+}
+
+.rp-chip-walk svg {
+    width: 16px;
+    height: 16px;
+}
+
+.rp-chip-sep {
+    font-size: 12px;
+    color: #9aa0a6;
+}
+
+/* 詳細：出発地・目的地（戻るボタンつき）→ まとめ → 縦の並び */
+.rp-detail-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 12px 10px 6px;
+    border-bottom: 1px solid #e8eaed;
+}
+
+.rp-detail-ends {
+    min-width: 0;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #202124;
+}
+
+.rp-detail-ends div {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rp-detail-ends span {
+    color: #5f6368;
+}
+
+.rp-detail-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 16px;
+    border-bottom: 8px solid #f1f3f4;
+}
+
+#route-panel .route-legs {
+    margin: 0;
+    padding: 14px 16px 28px;
+    list-style: none;
+}
+
+/* ---- PC：左の白い箱（検索・詳細のパネルと同じ場所・形）---- */
+@media (min-width: 769px) {
+    #route-panel {
+        top: 8px;
+        bottom: 8px;
+        left: 8px;
+        width: 380px;
+        overflow: hidden;
+        border-radius: 16px;
+        box-shadow: 0 1px 3px rgba(60, 64, 67, 0.18), 0 2px 8px rgba(60, 64, 67, 0.12);
+    }
+
+    body.wm-rail #route-panel {
+        left: 72px;
+    }
+
+    body.wm-panel-collapsed #route-panel {
+        display: none;
+    }
+
+    .rp-head {
+        padding: 12px 10px 14px 14px;
+        border-bottom: 8px solid #f1f3f4;
+    }
+
+    .rp-back {
+        display: none;
+    }
+
+    /* 詳細では、入力の代わりに「出発地・目的地」の行（Google マップと同じ） */
+    #route-panel.view-detail .rp-head {
+        display: none;
+    }
+}
+
+/* ---- スマホ：上に入力、地図の下に候補のシート ---- */
+@media (max-width: 768px) {
+    #route-panel {
+        inset: 0;
+        background: transparent;
+        pointer-events: none;
+    }
+
+    #route-panel > * {
+        pointer-events: auto;
+    }
+
+    .rp-head {
+        position: absolute;
+        top: 0;
+        right: 0;
+        left: 0;
+        grid-template-columns: auto 1fr;
+        grid-template-areas: "back fields";
+        gap: 2px;
+        padding: calc(env(safe-area-inset-top, 0px) + 8px) 6px 8px 2px;
+        background: #fff;
+        box-shadow: 0 1px 4px rgba(60, 64, 67, 0.25);
+    }
+
+    .rp-close,
+    .rp-title {
+        display: none;
+    }
+
+    .rp-back {
+        align-self: center;
+    }
+
+    .rp-input {
+        height: 38px;
+        background: #f1f3f4;
+        border-color: transparent;
+    }
+
+    .rp-input:focus {
+        background: #fff;
+    }
+
+    .rp-body {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        height: 42%;
+        border-radius: 16px 16px 0 0;
+        background: #fff;
+        box-shadow: 0 -1px 6px rgba(60, 64, 67, 0.25);
+        transition: height 0.25s ease;
+    }
+
+    #route-panel.sheet-full .rp-body {
+        height: 76%;
+    }
+
+    .rp-handle {
+        display: flex;
+        flex-shrink: 0;
+        justify-content: center;
+        width: 100%;
+        padding: 8px 0 6px;
+        border: none;
+        background: none;
+        cursor: pointer;
+    }
+
+    .rp-handle span {
+        width: 36px;
+        height: 4px;
+        border-radius: 2px;
+        background: #dadce0;
+    }
+
+    .rp-content {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    /* 文字を打っている間は、キーボードに場所をゆずる */
+    body.route-typing .rp-body {
+        display: none;
+    }
+
+    body.route-active #wm-tabbar,
+    body.route-active #unified-control {
+        display: none !important;
+    }
+}
+
+/* ---- 詳細の縦の並び：乗る区間は路線の色、歩く区間は点線。駅・出発地・目的地は丸 ---- */
+.route-legs > li {
+    position: relative;
+    padding-left: 40px;
+}
+
+.route-rail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 30px;
+}
+
+.route-ride .route-rail::before {
+    content: '';
+    position: absolute;
+    top: -15px;
+    bottom: -15px;
+    left: 50%;
+    width: 6px;
+    margin-left: -3px;
+    border-radius: 3px;
+    background: var(--rail-color, #888);
+}
+
+.route-walk .route-rail::before {
+    content: '';
+    position: absolute;
+    top: -10px;
+    bottom: -10px;
+    left: 50%;
+    margin-left: -1.5px;
+    border-left: 3px dotted #9aa0a6;
+}
+
+.route-node {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-height: 32px;
+}
+
+.route-node .route-rail::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 1;
+    box-sizing: border-box;
+    width: 15px;
+    height: 15px;
+    border: 3px solid #202124;
+    border-radius: 50%;
+    background: #fff;
+    transform: translate(-50%, -50%);
+}
+
+.route-node-end .route-rail::after {
+    border: 2.5px solid #fff;
+    background: #ea4335;
+    box-shadow: 0 0 0 1px #ea4335;
+}
+
+.route-node-name {
+    padding: 0;
+    border: none;
+    background: none;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    color: #202124;
+    text-align: left;
+}
+
+button.route-node-name {
+    cursor: pointer;
+}
+
+button.route-node-name:hover {
+    text-decoration: underline;
+}
+
+.route-node-badges {
+    display: inline-flex;
+    gap: 3px;
+}
+
+.route-node-label {
+    padding: 0 6px;
+    border-radius: 4px;
+    background: #f1f3f4;
+    font-size: 11px;
+    line-height: 18px;
+    color: #5f6368;
+}
+
+.route-ride-body {
+    padding: 10px 0 14px;
+}
+
+.route-ride-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.route-ride-dir {
+    font-size: 13px;
+    color: #3c4043;
+}
+
+.route-ride-sub,
+.route-ride-count {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #5f6368;
+}
+
+.route-between-toggle {
+    margin-top: 6px;
+    padding: 0;
+    border: none;
+    background: none;
+    font-family: inherit;
+    font-size: 12px;
+    color: #5f6368;
+    cursor: pointer;
+}
+
+.route-between-toggle::before {
+    content: '▸ ';
+}
+
+.route-between-toggle.open::before {
+    content: '▾ ';
+}
+
+.route-between {
+    margin: 4px 0 0;
+    padding: 0 0 0 14px;
+    list-style: none;
+}
+
+.route-between-name {
+    padding: 2px 0;
+    border: none;
+    background: none;
+    font-family: inherit;
+    font-size: 12px;
+    color: #3c4043;
+    cursor: pointer;
+}
+
+.route-between-name:hover {
+    text-decoration: underline;
+}
+
+.route-walk {
+    padding: 8px 0;
+}
+
+.route-walk-text {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: #5f6368;
+}
+
+.route-walk-text svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* ---- PC：場所の詳細のボタンが「経路」で 6 つに増えたときも、文字が 2 行に折れないようにする ---- */
+@media (min-width: 769px) {
+    .detail-buttons:has(.detail-action:nth-child(6)) {
+        gap: 0;
+        padding-right: 4px;
+        padding-left: 4px;
+    }
+
+    .detail-buttons:has(.detail-action:nth-child(6)) .detail-action {
+        flex: 1 1 0;
+        width: auto;
+        min-width: 0;
+    }
+
+    .detail-buttons:has(.detail-action:nth-child(6)) .detail-action-label {
+        font-size: 11px;
+        letter-spacing: -0.03em;
+        white-space: nowrap;
+    }
+}
+
+/* =====================================================================
+   5. ナビ（route.js）：上に今やること、下に残りと「終了」。経路のパネルは隠す
+   ===================================================================== */
+.rp-option-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+}
+
+.rp-option-start {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 14px 6px 11px;
+    border: none;
+    border-radius: 16px;
+    background: #5b8064;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    cursor: pointer;
+}
+
+.rp-option-start:hover {
+    background: #4a6b54;
+}
+
+.rp-option-start svg {
+    width: 14px;
+    height: 14px;
+    fill: currentColor;
+}
+
+body.route-nav #route-panel {
+    display: none !important;
+}
+
+#route-nav {
+    position: fixed;
+    inset: 0;
+    z-index: 10004;
+    font-family: 'Noto Sans JP', sans-serif;
+    pointer-events: none;
+}
+
+#route-nav[hidden] {
+    display: none;
+}
+
+.rn-card,
+.rn-bar {
+    position: absolute;
+    right: 8px;
+    left: 8px;
+    max-width: 480px;
+    margin: 0 auto;
+    pointer-events: auto;
+}
+
+.rn-card {
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    overflow: hidden;
+    border-radius: 14px;
+    background: #2f5e3d;
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.rn-card.arrived {
+    background: #1e5a8a;
+}
+
+.rn-main {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+}
+
+.rn-icon {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    height: 44px;
+}
+
+.rn-icon > svg {
+    width: 34px;
+    height: 34px;
+    color: #fff;
+}
+
+.rn-icon > svg.rn-arrow {
+    width: 42px;
+    height: 42px;
+}
+
+.rn-icon .rp-chip {
+    height: 24px;
+    font-size: 13px;
+    line-height: 24px;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
+.rn-icon .rp-chip-sym {
+    line-height: 21px;
+}
+
+.rn-text {
+    min-width: 0;
+}
+
+.rn-title {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.rn-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+    font-size: 14px;
+    line-height: 1.5;
+    opacity: 0.92;
+}
+
+.rn-next {
+    padding: 8px 16px;
+    background: rgba(0, 0, 0, 0.22);
+    font-size: 13px;
+}
+
+.rn-bar {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 10px 10px 16px;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+.rn-remain {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.rn-dest {
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 600;
+    color: #202124;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rn-left {
+    font-size: 13px;
+    color: #5f6368;
+}
+
+.rn-exit {
+    flex-shrink: 0;
+    padding: 9px 20px;
+    border: none;
+    border-radius: 20px;
+    background: #d93025;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    cursor: pointer;
+}
+
+.rn-recenter {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 16px 9px 12px;
+    border: none;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: #2f5e3d;
+    cursor: pointer;
+}
+
+.rn-recenter[hidden] {
+    display: none;
+}
+
+.rn-recenter svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+}
+
+/* PC：左の縦の列の右に寄せる */
+@media (min-width: 769px) {
+    body.wm-rail .rn-card,
+    body.wm-rail .rn-bar {
+        left: 80px;
+    }
+}
+
+/* =====================================================================
+   6. 地図の詳細のタイル（「路線」。マップの種類の並び・スマホのシート）
+   ===================================================================== */
+#map-type-row .layer-tile-list {
+    display: none;
+    gap: 2px;
+}
+
+#map-type-row.has-layer-tiles .layer-tile-list {
+    display: flex;
+}
+
+.layer-tile-thumb {
+    border: 1px solid #dadce0;
+    box-sizing: border-box;
+    background: #fff !important;
+    color: #3c4043;
+}
+
+.layer-tile-thumb svg {
+    width: 24px;
+    height: 24px;
+}
+
+#layer-sheet .layer-tile-thumb svg {
+    width: 30px;
+    height: 30px;
+}
+
+.layer-tile.selected .layer-tile-thumb {
+    border-color: #5b8064;
+    background: #e8f3ed !important;
+    color: #2f5e3d;
+}

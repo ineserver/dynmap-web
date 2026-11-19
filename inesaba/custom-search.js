@@ -8,9 +8,12 @@
         var self = document.currentScript && document.currentScript.src;
         if (!self || window.inesabaWebmapRequested) return;
         window.inesabaWebmapRequested = true;
-        var s = document.createElement('script');
-        s.src = self.replace(/custom-search\.js(\?.*)?$/, 'webmap.js?_=' + new Date().getTime());
-        document.head.appendChild(s);
+        // railway.js（駅に何線が走っているか・地図の路線）も同じように読む
+        ['webmap.js', 'railway.js'].forEach(function (name) {
+            var s = document.createElement('script');
+            s.src = self.replace(/custom-search\.js(\?.*)?$/, name + '?_=' + new Date().getTime());
+            document.head.appendChild(s);
+        });
         // 追加の見た目（ui-refresh.css）と、スマホを Google マップのアプリの形にする見た目（mobile-app.css）。
         // js/inesaba.js が入れた dynmap_style.css より後ろに置くので、同じ強さの指定ならこちらが勝つ
         ['ui-refresh.css', 'mobile-app.css'].forEach(function (name) {
@@ -1004,6 +1007,7 @@
             checkbox.checked = !checkbox.checked;
         }
 
+
         // プレイヤー表示の切り替え
         if (item.getAttribute('data-type') === 'players') {
             if (window.dynmap) {
@@ -1092,6 +1096,33 @@
         }
     }
 
+    // ---- 地図の詳細（Google マップのレイヤの「交通機関」などにあたる、オン・オフのタイル）----
+    // ほかのファイルが window.inesabaLayerTiles に足す（railway.js の「路線」）。
+    // { key, label, icon（SVG の HTML）, isOn(), setOn(on) }。PC はマップの種類の並びの右、スマホはシートの「地図の詳細」
+    function renderLayerTiles(box) {
+        var tiles = window.inesabaLayerTiles || [];
+        box.innerHTML = tiles.map(function (t) {
+            var on = t.isOn();
+            return '<button type="button" class="map-type-item layer-tile' + (on ? ' selected' : '') + '" data-layer="' + escapeHtml(t.key) + '"' +
+                ' aria-pressed="' + (on ? 'true' : 'false') + '" title="' + escapeHtml(t.label) + '">' +
+                '<span class="map-type-thumb layer-tile-thumb">' + t.icon + '</span>' +
+                '<span class="map-type-labels"><span class="map-type-kind">' + escapeHtml(t.label) + '</span></span></button>';
+        }).join('');
+        return tiles.length;
+    }
+
+    function bindLayerTiles(box) {
+        box.addEventListener('click', function (e) {
+            var btn = e.target.closest('.layer-tile');
+            if (!btn) return;
+            e.stopPropagation();
+            (window.inesabaLayerTiles || []).forEach(function (t) {
+                if (t.key === btn.getAttribute('data-layer')) t.setOn(!t.isOn());
+            });
+            renderLayerTiles(box);
+        });
+    }
+
     // ---- 組み立て ----
     // inesaba/dynmap_style.css は後から読み込まれるので、それまでの間に並びやシートが素のまま
     // 見えてしまわないよう hidden を付けておく。CSS 側でそれぞれ display を指定しているので、
@@ -1110,6 +1141,7 @@
             '<div id="map-type-row" role="group" aria-label="マップの種類" hidden>' +
                 '<div class="map-type-list"></div>' +
                 '<span class="map-type-sep"></span>' +
+                '<div class="layer-tile-list"></div>' +
                 '<button type="button" class="map-type-item map-type-more" title="オーバーレイ・ツール" aria-expanded="false">' +
                     '<span class="map-type-thumb">' + MORE_ICON + '</span>' +
                     '<span class="map-type-labels"><span class="map-type-kind">その他</span></span>' +
@@ -1142,6 +1174,10 @@
             '<div class="layer-sheet-body">' +
                 '<div class="layer-sheet-section-title">マップの種類</div>' +
                 '<div class="map-type-list map-type-grid"></div>' +
+                '<div class="layer-sheet-details" hidden>' +
+                    '<div class="layer-sheet-section-title">地図の詳細</div>' +
+                    '<div class="map-type-grid layer-tile-list"></div>' +
+                '</div>' +
                 '<div class="layer-sheet-section-title">オーバーレイ</div>' +
                 '<div class="layer-sheet-overlays"></div>' +
                 '<div class="layer-sheet-section-title">ツール</div>' +
@@ -1158,9 +1194,13 @@
         var sheetBtn = control.querySelector('#unified-control-btn');
         var panel = control.querySelector('#unified-control-panel');
         var sheetList = sheet.querySelector('.map-type-list');
+        var rowTiles = row.querySelector('.layer-tile-list');
+        var sheetTiles = sheet.querySelector('.layer-sheet-details .layer-tile-list');
 
         buildMapTypeItems(rowList);
         buildMapTypeItems(sheetList);
+        bindLayerTiles(rowTiles);
+        bindLayerTiles(sheetTiles);
 
         // ---- 開け閉め ----
         function isRowOpen() { return control.classList.contains('row-open'); }
@@ -1171,7 +1211,11 @@
             if (open && isSheetMode()) open = false;
             if (open === isRowOpen()) return;
             control.classList.toggle('row-open', open);
-            if (open) refreshMapTypeItems(rowList);
+            if (open) {
+                refreshMapTypeItems(rowList);
+                // 地図の詳細のタイル（なければ区切りごと出さない）
+                row.classList.toggle('has-layer-tiles', renderLayerTiles(rowTiles) > 0);
+            }
         }
 
         // PC の「その他」（オーバーレイ・ツールの一覧）
@@ -1189,6 +1233,7 @@
         function setSheetOpen(open) {
             if (open === isSheetOpen()) return;
             if (open) {
+                sheet.querySelector('.layer-sheet-details').hidden = renderLayerTiles(sheetTiles) === 0;
                 sheet.querySelector('.layer-sheet-overlays').innerHTML = overlayItemsHtml();
                 sheet.querySelector('.layer-sheet-tools').innerHTML = toolItemsHtml();
                 bindOverlayAndToolItems(sheet, function () { setSheetOpen(false); });
@@ -2287,6 +2332,11 @@
         }
         var target = findToggleTarget();
         var buttons = [{ id: 'nearby', icon: 'nearby', label: '付近を検索', primary: true }];
+        // 「経路」（railway.js。経済ワールドの場所だけ）
+        if (window.inesabaRouteButton) {
+            var routeBtn = window.inesabaRouteButton(item);
+            if (routeBtn) buttons.push(routeBtn);
+        }
         // 「保存」など webmap.js のボタン（{ id, label, svg（24×24 の線画）, active }）
         if (window.inesabaDetailButtons) {
             window.inesabaDetailButtons(item).forEach(function (b) { buttons.push(b); });
@@ -2319,6 +2369,8 @@
             searchNearby(location);
         } else if (action === 'switch' && target) {
             d.selectMapAndPan(target, location);
+        } else if (action === 'route' && window.inesabaRouteOpen) {
+            window.inesabaRouteOpen(item, point);
         } else if (action === 'measure') {
             if (window.inesabaStartMeasure) window.inesabaStartMeasure({ x: point.x, z: point.z });
         } else if (action === 'share') {
@@ -2406,6 +2458,9 @@
 
         var content = '';
 
+        // 経路（route.js）に、詳細を開いたことを知らせる（経路を出している間に別の場所を開いたら、経路を閉じる）
+        if (window.inesabaRouteHtml) content += window.inesabaRouteHtml(item, point) || '';
+
         // 説明（お店は PR 文と店舗説明。それ以外はマーカーの説明を、HTML ではなく文字として出す）
         var descHtml = '';
         if (place) {
@@ -2418,6 +2473,16 @@
             if (plain) descHtml = '<div>' + escapeHtml(plain).replace(/\n/g, '<br>') + '</div>';
         }
         if (descHtml) content += '<div class="detail-desc">' + descHtml + '</div>';
+
+        // 駅か（駅には「路線」の欄を出し、最寄り駅の行は出さない）
+        var isStation = key === 'station' || key === 'seiti' || String(item.setName || '').indexOf('駅') >= 0 ||
+            !!(place && place.category === 'transport' && place.sub === 'station');
+
+        // 路線（その駅・バス停などに走っている路線・駅番号・停車駅。railway.js）
+        var isTransport = isStation || !!(place && place.category === 'transport');
+        if (isTransport && window.inesabaRailStationHtml) content += window.inesabaRailStationHtml(item, point) || '';
+        // 地図には、その駅を通る路線だけを出す（駅でなければ元に戻す。railway.js）
+        if (window.inesabaRailFocus) window.inesabaRailFocus(isTransport ? item : null);
 
         // アイコン付きの項目（Google マップと同じく、何の項目かはアイコンで示し、文字は値だけ。
         // 項目の名前（「最寄り駅」「土地」など）は、マウスを乗せたときに出る title に回す）
@@ -2440,14 +2505,14 @@
             if (window.inesabaDetailRows) window.inesabaDetailRows(item, point, row);
 
             // 最寄り駅（駅そのものには出さない）
-            var isStation = key === 'station' || key === 'seiti' || String(item.setName || '').indexOf('駅') >= 0 ||
-                !!(place && place.category === 'transport' && place.sub === 'station');
             if (!isStation) {
                 var st = findNearestStation(point.x, point.z);
                 if (st) {
-                    // 駅名と、駅から見たその場所の向き・距離（「約」や徒歩の時間は出さない。座標から出した正確な直線距離）
+                    // 駅名と、駅から見たその場所の向き・距離（「約」や徒歩の時間は出さない。座標から出した正確な直線距離）。
+                    // 下に、その駅の路線の駅ナンバリング（railway.js）
                     row('train', labelHtml(st.label) + '<span class="detail-meta">' + dirArrowHtml(point.x - st.x, point.z - st.z) +
-                        formatNumber(st.distance) + ' ブロック</span>', '', '', '最寄り駅');
+                        formatNumber(st.distance) + ' ブロック</span>',
+                        window.inesabaRailBadgesHtml ? window.inesabaRailBadgesHtml(st.label) : '', '', '最寄り駅');
                 }
             }
 
@@ -2528,6 +2593,7 @@
 
         panel.querySelector('.detail-content').innerHTML = content;
         if (window.inesabaDetailBind) window.inesabaDetailBind(panel, item, point);
+        if (window.inesabaRailBind) window.inesabaRailBind(panel);   // 路線の欄（railway.js）
         if (window.inesabaFillListReactions) window.inesabaFillListReactions(panel);   // 付近のスポットのリアクション（webmap.js）
         panel.querySelectorAll('.detail-more-btn').forEach(function (btn) {
             btn.onclick = function (e) {
@@ -3161,7 +3227,10 @@
         },
         chooseCategory: chooseCategory,
         activeCategory: function () { return activeCategory; },
-        openPlaceFromUrl: openPlaceFromUrl
+        openPlaceFromUrl: openPlaceFromUrl,
+        // スマホの詳細のシートの高さ（'min' / 'mid' / 'full'）と、地図の見えている部分（railway.js の経路で使う）
+        setSheetState: setSheetState,
+        visibleMapRect: visibleMapRect
     };
 
     // ■ 場所ごとのリンク
@@ -3239,6 +3308,7 @@
 
         // 赤いピンを削除
         removeHighlightMarker();
+        if (window.inesabaRailFocus) window.inesabaRailFocus(null);   // 駅の路線だけを出していたら元に戻す（railway.js）
 
         // 検索ボックスに値があれば、検索結果と検索オプションを再表示
         if (searchInput && searchInput.value.length > 0) {

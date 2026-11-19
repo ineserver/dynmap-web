@@ -408,6 +408,23 @@ window.InesabaMarkers = function (dynmap, configuration) {
 	var TOP_PRIORITY_SET = 'residential';  // 最重要のマーカーセット（何よりも先に置き、隠さない）
 	var SELECTED_PIN = { w: 28, h: 37 };  // 選んだ場所の赤いピンの大きさ（custom-search.js と同じ）
 
+	// 路線を出している間の、空港 1・駅 2・バス停 3（それ以外・路線を出していないときは 0）。railway.js が決める
+	function pinRank(set, marker) {
+		return window.inesabaPinRank ? (window.inesabaPinRank(set.id, marker) || 0) : 0;
+	}
+
+	// 路線の表示を切りかえたとき（railway.js から）：出す・出さない、重なり順、置き場所をやり直す
+	window.inesabaRefreshPinRanks = function () {
+		if (!dynmap.map) return;
+		var zoom = dynmap.map.getZoom();
+		$.each(dynmapmarkersets, function (setname, set) {
+			$.each(set.markers || {}, function (mname, marker) {
+				updateMarker(set, marker, zoom, true);
+			});
+		});
+		scheduleRelayout();
+	};
+
 	function overlaps(a, list) {
 		for (var i = 0; i < list.length; i++) {
 			var b = list[i];
@@ -456,13 +473,15 @@ window.InesabaMarkers = function (dynmap, configuration) {
 				el.classList.remove('label-left', 'label-hidden', 'declutter-hidden', 'layout-pending');
 				var isSelected = marker === selected;
 				var isHit = isFilterHit(set.id, marker);
-				var isTop = set.id === TOP_PRIORITY_SET || marker.top === true;   // Web マップの住宅街も最重要
+				var rank = pinRank(set, marker);
+				var isTop = !!rank || set.id === TOP_PRIORITY_SET || marker.top === true;   // Web マップの住宅街も最重要
 				var prio = SET_PRIORITY[set.id] || 9;
-				if (isTop) prio = 0;
+				if (rank) prio = rank - 10;   // 路線を出している間は、空港 → 駅 → バス停 を住宅街より先に置く
+				else if (isTop) prio = 0;
 				else if (isSelected) prio = 1;
 				else if (isHit) prio = 2;
 				else if (marker._belowMin) prio += 10;
-				items.push({ el: el, pt: pt, prio: prio, order: order, isSelected: isSelected, isHit: isHit, isTop: isTop, belowMin: prio > 10 });
+				items.push({ el: el, pt: pt, prio: prio, order: order, isSelected: isSelected, isHit: isHit, isTop: isTop, isRank: !!rank, belowMin: prio > 10 });
 			});
 		});
 
@@ -519,6 +538,10 @@ window.InesabaMarkers = function (dynmap, configuration) {
 			} else if (!overlaps(left, placed)) {
 				it.el.classList.add('label-left');
 				placed.push(pin, left);
+			} else if (it.isRank) {
+				// 路線を出している間の空港・駅・バス停は、ピンは必ず出す。名前は左右どちらもふさがっていたら隠す（駅名どうしが重ならないように）
+				it.el.classList.add('label-hidden');
+				placed.push(pin);
 			} else if (it.isTop) {
 				// 最重要のマーカーは、左右どちらもふさがっていても名前を隠さない（右に出す）
 				placed.push(pin, right);
@@ -729,6 +752,11 @@ window.InesabaMarkers = function (dynmap, configuration) {
 			var minzoom = (marker.minzoom >= 0) ? marker.minzoom : set.minzoom;
 			var maxzoom = (marker.maxzoom >= 0) ? marker.maxzoom : set.maxzoom;
 			if (maxzoom < 0) maxzoom = 100;
+			// 路線を出している間の空港・駅・バス停（railway.js の inesabaPinRank が 1・2・3 を返す）は、
+			// 引いていても出し、ほかのピンより上に重ねる（空港 → 駅 → バス停。選んだ場所の赤いピン・現在地・プレイヤーよりは下）
+			var rank = isPoint ? pinRank(set, marker) : 0;
+			if (rank) { minzoom = -1; maxzoom = 100; }
+			if (isPoint && marker.our_layer.setZIndexOffset) marker.our_layer.setZIndexOffset(rank ? 13000 - rank * 1000 : 0);
 			// 点のマーカーは、最小ズームより MARKER_EXTRA_ZOOM 段階引いていても地図には載せておく。
 			// 実際に出すかどうかは relayoutMarkers が「周りが空いていて、名前まで出せるか」で決める
 			var lowest = minzoom;
