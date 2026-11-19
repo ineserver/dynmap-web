@@ -2,11 +2,12 @@
  * いねさばマップ：経路（電車の乗り換え案内）。Google マップの経路の画面と同じ形の、別の画面
  *
  * 開き方：左の縦の列・スマホの下のタブの「経路」（webmap.js）、場所の詳細の「経路」（その場所が目的地に入る）
- *   PC    … 検索・詳細のパネルの代わりに、経路のパネルを出す（上に 電車／徒歩、出発地・目的地の入力。下にルートの候補）
+ *   PC    … 検索・詳細のパネルの代わりに、経路のパネルを出す（上に出発地・目的地の入力。下にルートの候補）
  *   スマホ … 上に入力、地図の下にルートの候補のシート。候補を押すと、詳細（乗る路線・乗り換え・歩く距離）
  *   閉じると、開く前の画面（場所の詳細など）に戻る
  * 地図には、選んでいるルートを路線の色で太く、ほかの候補を灰色で引く（灰色を押すとそのルートを選ぶ）。ほかの路線は薄くする。
- * 歩く部分はブロック数だけ（時間は出さない）。徒歩は、まっすぐ歩いたときの距離。
+ * 歩く部分はブロック数だけ（時間は出さない）。電車より歩いた方が近いときは、歩くだけのルートを候補の先頭に出す。
+ * 手段は電車だけ（道路のデータがないので、徒歩・車は出さない）。
  *
  * ルートの選び方は、「歩く距離」「乗る距離」「乗る回数・乗り換えの回数」に重みを付けた合計が小さい順（下の *_COST。
  * 画面には出さない）。いちばんよいものに加えて、乗り換えの少ないもの・使う路線を変えたものを候補に出す。
@@ -64,7 +65,6 @@
     // 端点 = { label, x, y, z, key（交通の場所なら照合用の駅名）, kind: 'place' | 'current', obj }
     var rs = {
         active: false,
-        mode: 'transit',      // 'transit'（電車）| 'walk'（徒歩）
         from: null,
         to: null,
         options: [],          // ルートの候補（findRoute の結果）
@@ -106,7 +106,10 @@
                 at[li + ':' + si] = n;
             });
         });
-        var START = nodes.length, END = START + 1, N = END + 1;
+        // 点は 2 組：乗ったあとの点（0 〜 M-1）と、乗った直後でまだ動いていない点（M 〜 2M-1。歩いてきて乗るときだけ通る）。
+        // 降りて歩く線は乗ったあとの点からしか出ないので、「駅まで歩いて、乗らずにそのまま歩く」道はできない
+        var M = nodes.length;
+        var START = 2 * M, END = START + 1, N = END + 1;
         var adj = [];
         for (var i = 0; i < N; i++) adj.push([]);
         function edge(a, b, cost, kind) { adj[a].push({ to: b, cost: cost, kind: kind }); }
@@ -120,6 +123,8 @@
                 var c = hopLength(a, b) * RIDE_COST;
                 edge(a.id, b.id, c, 'ride');
                 edge(b.id, a.id, c, 'ride');
+                edge(M + a.id, b.id, c, 'ride');
+                edge(M + b.id, a.id, c, 'ride');
             }
         });
         // 乗り換え（同じ駅で別の路線へ。同じ名前の路線は直通）
@@ -131,7 +136,7 @@
         });
         // 歩いて乗る・降りて歩く・歩くだけ
         candidates(from, idx).forEach(function (c) {
-            nodes.forEach(function (n) { if (n.key === c.key && n.li !== opt.ban) edge(START, n.id, c.dist * WALK_COST + BOARD_COST, 'walk'); });
+            nodes.forEach(function (n) { if (n.key === c.key && n.li !== opt.ban) edge(START, M + n.id, c.dist * WALK_COST + BOARD_COST, 'walk'); });
         });
         candidates(to, idx).forEach(function (c) {
             nodes.forEach(function (n) { if (n.key === c.key && n.li !== opt.ban) edge(n.id, END, c.dist * WALK_COST, 'walk'); });
@@ -157,9 +162,11 @@
         if (best[END] === Infinity) return null;
 
         var path = [];
-        for (var v = END; v !== START; v = prev[v].from) path.unshift({ node: v, kind: prev[v].kind });
+        for (var v = END; v !== START; v = prev[v].from) path.unshift({ node: v >= M && v < 2 * M ? v - M : v, kind: prev[v].kind });
         if (path.length === 1) return { walkOnly: true, walk: dist(from, to), from: from, to: to, cost: dist(from, to) * WALK_COST, sig: 'walk' };
         var r = buildLegs(path, nodes, from, to, data);
+        // 駅まで歩いて、乗らずにそのまま歩くだけの道（歩くだけを考えないときに出てくる）は、ルートにしない
+        if (!r.rides.length) return opt.noWalk ? null : { walkOnly: true, walk: dist(from, to), from: from, to: to, cost: dist(from, to) * WALK_COST, sig: 'walk' };
         // 重みは、乗り換えの重みを変えて探したときも同じ物差しで比べられるよう、ふつうの重みで数え直す
         r.cost = r.walk * WALK_COST + r.rides.length * BOARD_COST + r.transfers * TRANSFER_COST +
             r.rides.reduce(function (sum, ride) { return sum + ride.length * RIDE_COST; }, 0);
@@ -255,7 +262,7 @@
     function computeOptions() {
         rs.options = [];
         rs.selected = 0;
-        if (!rs.from || !rs.to || !R().data() || rs.mode !== 'transit' || dist(rs.from, rs.to) < 1) return;
+        if (!rs.from || !rs.to || !R().data() || dist(rs.from, rs.to) < 1) return;
         var list = [];
         function add(r) {
             if (!r) return;
@@ -288,10 +295,7 @@
         panel.innerHTML =
             '<div class="rp-head">' +
                 '<button type="button" class="rp-icon-btn rp-back" title="経路を閉じる" aria-label="経路を閉じる">' + svg('back') + '</button>' +
-                '<div class="rp-modes" role="tablist" aria-label="移動の手段">' +
-                    '<button type="button" class="rp-mode" data-mode="transit" role="tab"><span class="rp-mode-pill">' + svg('train') + '</span><span class="rp-mode-label">電車</span></button>' +
-                    '<button type="button" class="rp-mode" data-mode="walk" role="tab"><span class="rp-mode-pill">' + WALK_SVG + '</span><span class="rp-mode-label">徒歩</span></button>' +
-                '</div>' +
+                '<div class="rp-title">' + svg('train') + '経路</div>' +
                 '<button type="button" class="rp-icon-btn rp-close" title="経路を閉じる" aria-label="経路を閉じる">' + svg('close') + '</button>' +
                 '<div class="rp-fields">' +
                     '<div class="rp-points">' + pointHtml('from') + pointHtml('to') + '</div>' +
@@ -312,14 +316,6 @@
             rs.view = 'list';
             update(true);
         };
-        panel.querySelectorAll('.rp-mode').forEach(function (b) {
-            b.onclick = function (e) {
-                e.stopPropagation();
-                rs.mode = this.getAttribute('data-mode');
-                rs.view = 'list';
-                update(true);
-            };
-        });
         panel.querySelector('.rp-handle').onclick = function (e) {
             e.stopPropagation();
             setSheetFull(!rs.sheetFull);
@@ -351,11 +347,6 @@
     function update(fit) {
         if (!panel) return;
         computeOptions();
-        panel.querySelectorAll('.rp-mode').forEach(function (b) {
-            var on = b.getAttribute('data-mode') === rs.mode;
-            b.classList.toggle('active', on);
-            b.setAttribute('aria-selected', on ? 'true' : 'false');
-        });
         panel.querySelectorAll('.rp-input').forEach(function (input) {
             var ep = rs[input.getAttribute('data-end')];
             if (document.activeElement !== input) input.value = ep ? ep.label : '';
@@ -377,13 +368,6 @@
     function listHtml() {
         if (!rs.from || !rs.to) return hint('出発地と目的地を選ぶと、ルートを出します');
         if (dist(rs.from, rs.to) < 1) return hint('出発地と目的地が同じ場所です');
-        if (rs.mode === 'walk') {
-            return '<div class="rp-options"><div class="rp-option selected">' +
-                '<span class="rp-option-icon">' + WALK_SVG + '</span>' +
-                '<span class="rp-option-main"><span class="rp-option-title">歩く</span>' +
-                '<span class="rp-option-sub">まっすぐ歩いたときの距離</span></span>' +
-                '<span class="rp-option-right">' + blocks(dist(rs.from, rs.to)) + '</span></div></div>';
-        }
         if (!R().data()) return hint('路線を読み込んでいます…');
         if (!rs.options.length) return hint('電車での行き方が見つかりませんでした');
         return '<div class="rp-options">' + rs.options.map(optionHtml).join('') + '</div>';
@@ -553,7 +537,7 @@
     }
 
     function openDetail(i) {
-        if (rs.mode !== 'transit' || !rs.options[i] || rs.options[i].walkOnly) {
+        if (!rs.options[i] || rs.options[i].walkOnly) {
             if (rs.options[i]) select(i);
             return;
         }
@@ -687,7 +671,6 @@
         rs.from = from || currentEndpoint();
         if (rs.from && rs.to && dist(rs.from, rs.to) < 2) rs.from = null;
         rs.view = 'list';
-        rs.mode = 'transit';
         rs.openedFrom = document.body.classList.contains('detail-active') && S().selectedItem ? S().selectedItem() : null;
         panel.hidden = false;
         document.body.classList.add('route-active');
@@ -786,8 +769,8 @@
             layer = null;
         }
         var show = !!(rs.active && rs.from && rs.to && available() && dist(rs.from, rs.to) >= 1);
-        var routes = !show ? [] : rs.mode === 'walk' ? [{ walkOnly: true, from: rs.from, to: rs.to }] : rs.options;
-        if (R()) R().setDim(show && rs.mode === 'transit' && routes.length > 0);
+        var routes = show ? rs.options : [];
+        if (R()) R().setDim(show && routes.length > 0);
         if (!show) return;
         layer = L.layerGroup();
         var all = [toLatLng(rs.from), toLatLng(rs.to)];

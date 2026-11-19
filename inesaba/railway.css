@@ -395,11 +395,11 @@ body.route-active #detail-dock {
     height: 22px;
 }
 
-/* ---- 上：電車／徒歩・閉じる・出発地と目的地 ---- */
+/* ---- 上：見出し・閉じる・出発地と目的地 ---- */
 .rp-head {
     display: grid;
     grid-template-columns: 1fr auto;
-    grid-template-areas: "modes close" "fields fields";
+    grid-template-areas: "title close" "fields fields";
     align-items: center;
     gap: 8px;
     flex-shrink: 0;
@@ -413,55 +413,21 @@ body.route-active #detail-dock {
     grid-area: close;
 }
 
-.rp-modes {
-    grid-area: modes;
-    display: flex;
-    gap: 4px;
-}
-
-.rp-mode {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    padding: 0;
-    border: none;
-    background: none;
-    font-family: inherit;
-    color: #3c4043;
-    cursor: pointer;
-}
-
-.rp-mode-pill {
+.rp-title {
+    grid-area: title;
     display: flex;
     align-items: center;
-    justify-content: center;
-    width: 52px;
-    height: 32px;
-    border-radius: 16px;
-}
-
-.rp-mode-pill svg {
-    width: 22px;
-    height: 22px;
-}
-
-.rp-mode:hover .rp-mode-pill {
-    background: #f1f3f4;
-}
-
-.rp-mode.active .rp-mode-pill {
-    background: #d6e8dc;
-    color: #24452d;
-}
-
-.rp-mode-label {
-    font-size: 12px;
-}
-
-.rp-mode.active .rp-mode-label {
+    gap: 8px;
+    padding-left: 2px;
+    font-size: 16px;
     font-weight: 600;
-    color: #24452d;
+    color: #202124;
+}
+
+.rp-title svg {
+    width: 20px;
+    height: 20px;
+    color: #3c4043;
 }
 
 .rp-fields {
@@ -836,53 +802,20 @@ body.route-active #detail-dock {
         right: 0;
         left: 0;
         grid-template-columns: auto 1fr;
-        grid-template-areas: "back fields" "modes modes";
-        gap: 6px 2px;
+        grid-template-areas: "back fields";
+        gap: 2px;
         padding: calc(env(safe-area-inset-top, 0px) + 8px) 6px 8px 2px;
         background: #fff;
         box-shadow: 0 1px 4px rgba(60, 64, 67, 0.25);
     }
 
-    .rp-close {
+    .rp-close,
+    .rp-title {
         display: none;
     }
 
     .rp-back {
-        align-self: start;
-        margin-top: 4px;
-    }
-
-    .rp-modes {
-        gap: 8px;
-        padding-left: 8px;
-    }
-
-    .rp-mode {
-        flex-direction: row;
-    }
-
-    .rp-mode-pill {
-        width: auto;
-        height: 32px;
-        padding: 0 12px;
-        gap: 6px;
-    }
-
-    .rp-mode-label {
-        display: none;
-    }
-
-    .rp-mode-pill::after {
-        font-size: 13px;
-        font-weight: 600;
-    }
-
-    .rp-mode[data-mode="transit"] .rp-mode-pill::after {
-        content: '電車';
-    }
-
-    .rp-mode[data-mode="walk"] .rp-mode-pill::after {
-        content: '徒歩';
+        align-self: center;
     }
 
     .rp-input {
