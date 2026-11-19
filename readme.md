@@ -20,7 +20,7 @@ Dynmap は `configuration.txt` の `components` に書かれた `type` ごとに
 | `inesaba/standalone.css`<br>`inesaba/dynmap_style.css` | 見た目。標準の `css/standalone.css` / `css/dynmap_style.css` の代わりに使う |
 | `inesaba/webmap.js` | ゲームとの連携・保存・現在地・場所の登録・リアクション、PC の左の縦の列とスマホの下のタブ（「経路」を含む。`custom-search.js` が読み込む） |
 | `inesaba/ui-refresh.css`<br>`inesaba/mobile-app.css` | 追加の見た目（`custom-search.js` が `dynmap_style.css` の後ろに読み込む）。`mobile-app.css` はスマホを Google マップのアプリの形にする（下のタブ・下からの一覧・詳細のシート） |
-| `inesaba/railway.js`<br>`inesaba/railway.css`<br>`inesaba/railway.yaml` | 鉄道。`railway.yaml` が路線の定義。駅の詳細の「路線」（駅番号・停まる種別・方面・停車駅）、最寄り駅の駅番号、オーバーレイ「鉄道路線」（`custom-search.js` が読み込む。下の「鉄道（路線）」） |
+| `inesaba/railway.js`<br>`inesaba/railway.css`<br>`inesaba/railway.yaml` | 鉄道。`railway.yaml` が路線の定義。駅の詳細の「路線」（駅番号・停まる種別・方面・停車駅）、最寄り駅の駅番号、地図の詳細「路線」（`custom-search.js` が読み込む。下の「鉄道（路線）」） |
 | `inesaba/route.js` | 経路（Google マップの経路の画面と同じ形の別の画面）。左の列・下のタブ・場所の詳細の「経路」から開く（`railway.js` が読み込む。見た目は `railway.css`） |
 
 `js/inesaba.js` と `js/inesaba-markers.js` は小さな読み込み口なので、ほぼ触る必要はありません。普段の修正は `inesaba/` の中だけで済みます（毎回最新版が読み込まれるようにしてあります）。
@@ -114,7 +114,7 @@ showlayercontrol: false
 
 - **駅の詳細**（駅・バス停・空港・港）：その駅を通る路線を、駅番号・停まる種別・方面と一緒に出す。押すと停車駅の一覧が開き、駅を押すとその駅の詳細へ。駅コードがあれば「路線」の横に出す
 - **最寄り駅の行**：駅名の下に、その駅の駅番号
-- **地図**：オーバーレイ「鉄道路線」（初めは表示。切り替えはブラウザに覚えさせる）。同じ線路を走る路線は横に並べる。近づくと地図の線路そのものが見えるので薄くする。経済ワールドだけ
+- **地図**：地図の詳細「路線」（Google マップのレイヤの「交通機関」にあたるタイル。PC はマップの種類の並びの右、スマホはレイヤのシートの「地図の詳細」。初めはオフで、オン・オフはブラウザに覚えさせる）。同じ線路を走る路線は横に並べる。近づくと地図の線路そのものが見えるので薄くする。経済ワールドだけ
 
 ### 経路（`inesaba/route.js`）
 

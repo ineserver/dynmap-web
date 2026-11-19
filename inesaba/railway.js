@@ -6,13 +6,14 @@
  * railway.yaml からは駅名で指す。鉄道のことを地図以外に書く必要はない。
  *   ・駅の詳細 … 「路線」の欄。駅番号・停まる種別・方面を出し、押すと停車駅の一覧が開く（駅を押すとその駅へ）
  *   ・最寄り駅の行 … 駅名の下に、その駅の駅番号
- *   ・地図 … オーバーレイ「鉄道路線」。駅と駅を路線の色の線でつなぐ（同じ線路を走る路線は横に並べる）
+ *   ・地図 … 地図の詳細「路線」（マップの種類の並び・シートのタイル。初めはオフ）。駅と駅を路線の色の線でつなぐ
+ *            （同じ線路を走る路線は横に並べる）
  *
  * custom-search.js が読み込む。custom-search.js の窓口（window.inesabaSearch）と、次の差し込み口で画面に出す。
  *   window.inesabaRailStationHtml(item, point) … 交通の場所の詳細の「路線」の欄（HTML）
  *   window.inesabaRailBadgesHtml(name)         … 最寄り駅の行の駅番号（HTML）
  *   window.inesabaRailBind(panel)              … 詳細に入れた欄のボタンを動かす
- *   window.inesabaExtraOverlays                … オーバーレイの一覧に「鉄道路線」を足す
+ *   window.inesabaLayerTiles                   … 地図の詳細に「路線」のタイルを足す（custom-search.js）
  * 経路検索は route.js（このファイルが読み込む）。路線のデータや部品は window.inesabaRail で渡す。
  * railway.yaml の文字（駅名・路線名など）も、innerHTML に入れる前に必ず esc() を通す。
  */
@@ -390,23 +391,23 @@
         api.navigateToMarker(hit.item);
     }
 
-    // ---------------- 地図の路線（オーバーレイ「鉄道路線」）----------------
+    // ---------------- 地図の路線（地図の詳細「路線」。初めはオフ。オン・オフはブラウザに覚えさせる）----------------
     var visible = (function () {
-        try {
-            var v = localStorage.getItem(STORAGE_KEY);
-            return v === null ? true : v === '1';
-        } catch (e) { return true; }
+        try { return localStorage.getItem(STORAGE_KEY) === '1'; } catch (e) { return false; }
     })();
     var layer = null;
     var drawTimer = null;
     var dimmed = false;   // 経路を出している間は、路線を薄くする（route.js）
 
-    window.inesabaExtraOverlays = window.inesabaExtraOverlays || [];
-    window.inesabaExtraOverlays.push({
+    window.inesabaLayerTiles = window.inesabaLayerTiles || [];
+    window.inesabaLayerTiles.push({
         key: 'railway',
-        label: '鉄道路線',
-        isVisible: function () { return visible; },
-        setVisible: function (on) {
+        label: '路線',
+        // 線路の上の電車（Google マップの「交通機関」にあたる）
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<rect x="6" y="3" width="12" height="13" rx="3"/><path d="M6 10h12"/><path d="M9.5 13.2h.01M14.5 13.2h.01"/><path d="M9 16l-2 3M15 16l2 3M5 21h14"/></svg>',
+        isOn: function () { return visible; },
+        setOn: function (on) {
             visible = !!on;
             try { localStorage.setItem(STORAGE_KEY, visible ? '1' : '0'); } catch (e) { /* 覚えられなくても表示は切り替える */ }
             scheduleDraw();

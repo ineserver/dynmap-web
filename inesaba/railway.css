@@ -1295,3 +1295,38 @@ body.route-nav #route-panel {
         left: 80px;
     }
 }
+
+/* =====================================================================
+   6. 地図の詳細のタイル（「路線」。マップの種類の並び・スマホのシート）
+   ===================================================================== */
+#map-type-row .layer-tile-list {
+    display: none;
+    gap: 2px;
+}
+
+#map-type-row.has-layer-tiles .layer-tile-list {
+    display: flex;
+}
+
+.layer-tile-thumb {
+    border: 1px solid #dadce0;
+    box-sizing: border-box;
+    background: #fff !important;
+    color: #3c4043;
+}
+
+.layer-tile-thumb svg {
+    width: 24px;
+    height: 24px;
+}
+
+#layer-sheet .layer-tile-thumb svg {
+    width: 30px;
+    height: 30px;
+}
+
+.layer-tile.selected .layer-tile-thumb {
+    border-color: #5b8064;
+    background: #e8f3ed !important;
+    color: #2f5e3d;
+}

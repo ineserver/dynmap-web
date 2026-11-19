@@ -965,14 +965,6 @@
         html += 'プレイヤー';
         html += '</div>';
 
-        // ほかのファイルが足すオーバーレイ（railway.js の「鉄道路線」など。{ key, label, isVisible(), setVisible(on) }）
-        (window.inesabaExtraOverlays || []).forEach(function (o) {
-            html += '<div class="control-item overlay-item" data-extra="' + escapeHtml(o.key) + '">';
-            html += '<input type="checkbox" ' + (o.isVisible() ? 'checked' : '') + '>';
-            html += escapeHtml(o.label);
-            html += '</div>';
-        });
-
         // マーカーセット
         if (window.dynmapmarkersets) {
             for (var setKey in window.dynmapmarkersets) {
@@ -1015,14 +1007,6 @@
             checkbox.checked = !checkbox.checked;
         }
 
-        // ほかのファイルが足したオーバーレイ
-        var extraKey = item.getAttribute('data-extra');
-        if (extraKey) {
-            (window.inesabaExtraOverlays || []).forEach(function (o) {
-                if (o.key === extraKey) o.setVisible(checkbox.checked);
-            });
-            return;
-        }
 
         // プレイヤー表示の切り替え
         if (item.getAttribute('data-type') === 'players') {
@@ -1112,6 +1096,33 @@
         }
     }
 
+    // ---- 地図の詳細（Google マップのレイヤの「交通機関」などにあたる、オン・オフのタイル）----
+    // ほかのファイルが window.inesabaLayerTiles に足す（railway.js の「路線」）。
+    // { key, label, icon（SVG の HTML）, isOn(), setOn(on) }。PC はマップの種類の並びの右、スマホはシートの「地図の詳細」
+    function renderLayerTiles(box) {
+        var tiles = window.inesabaLayerTiles || [];
+        box.innerHTML = tiles.map(function (t) {
+            var on = t.isOn();
+            return '<button type="button" class="map-type-item layer-tile' + (on ? ' selected' : '') + '" data-layer="' + escapeHtml(t.key) + '"' +
+                ' aria-pressed="' + (on ? 'true' : 'false') + '" title="' + escapeHtml(t.label) + '">' +
+                '<span class="map-type-thumb layer-tile-thumb">' + t.icon + '</span>' +
+                '<span class="map-type-labels"><span class="map-type-kind">' + escapeHtml(t.label) + '</span></span></button>';
+        }).join('');
+        return tiles.length;
+    }
+
+    function bindLayerTiles(box) {
+        box.addEventListener('click', function (e) {
+            var btn = e.target.closest('.layer-tile');
+            if (!btn) return;
+            e.stopPropagation();
+            (window.inesabaLayerTiles || []).forEach(function (t) {
+                if (t.key === btn.getAttribute('data-layer')) t.setOn(!t.isOn());
+            });
+            renderLayerTiles(box);
+        });
+    }
+
     // ---- 組み立て ----
     // inesaba/dynmap_style.css は後から読み込まれるので、それまでの間に並びやシートが素のまま
     // 見えてしまわないよう hidden を付けておく。CSS 側でそれぞれ display を指定しているので、
@@ -1130,6 +1141,7 @@
             '<div id="map-type-row" role="group" aria-label="マップの種類" hidden>' +
                 '<div class="map-type-list"></div>' +
                 '<span class="map-type-sep"></span>' +
+                '<div class="layer-tile-list"></div>' +
                 '<button type="button" class="map-type-item map-type-more" title="オーバーレイ・ツール" aria-expanded="false">' +
                     '<span class="map-type-thumb">' + MORE_ICON + '</span>' +
                     '<span class="map-type-labels"><span class="map-type-kind">その他</span></span>' +
@@ -1162,6 +1174,10 @@
             '<div class="layer-sheet-body">' +
                 '<div class="layer-sheet-section-title">マップの種類</div>' +
                 '<div class="map-type-list map-type-grid"></div>' +
+                '<div class="layer-sheet-details" hidden>' +
+                    '<div class="layer-sheet-section-title">地図の詳細</div>' +
+                    '<div class="map-type-grid layer-tile-list"></div>' +
+                '</div>' +
                 '<div class="layer-sheet-section-title">オーバーレイ</div>' +
                 '<div class="layer-sheet-overlays"></div>' +
                 '<div class="layer-sheet-section-title">ツール</div>' +
@@ -1178,9 +1194,13 @@
         var sheetBtn = control.querySelector('#unified-control-btn');
         var panel = control.querySelector('#unified-control-panel');
         var sheetList = sheet.querySelector('.map-type-list');
+        var rowTiles = row.querySelector('.layer-tile-list');
+        var sheetTiles = sheet.querySelector('.layer-sheet-details .layer-tile-list');
 
         buildMapTypeItems(rowList);
         buildMapTypeItems(sheetList);
+        bindLayerTiles(rowTiles);
+        bindLayerTiles(sheetTiles);
 
         // ---- 開け閉め ----
         function isRowOpen() { return control.classList.contains('row-open'); }
@@ -1191,7 +1211,11 @@
             if (open && isSheetMode()) open = false;
             if (open === isRowOpen()) return;
             control.classList.toggle('row-open', open);
-            if (open) refreshMapTypeItems(rowList);
+            if (open) {
+                refreshMapTypeItems(rowList);
+                // 地図の詳細のタイル（なければ区切りごと出さない）
+                row.classList.toggle('has-layer-tiles', renderLayerTiles(rowTiles) > 0);
+            }
         }
 
         // PC の「その他」（オーバーレイ・ツールの一覧）
@@ -1209,6 +1233,7 @@
         function setSheetOpen(open) {
             if (open === isSheetOpen()) return;
             if (open) {
+                sheet.querySelector('.layer-sheet-details').hidden = renderLayerTiles(sheetTiles) === 0;
                 sheet.querySelector('.layer-sheet-overlays').innerHTML = overlayItemsHtml();
                 sheet.querySelector('.layer-sheet-tools').innerHTML = toolItemsHtml();
                 bindOverlayAndToolItems(sheet, function () { setSheetOpen(false); });
