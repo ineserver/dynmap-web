@@ -86,10 +86,33 @@
 }
 
 .rail-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin-bottom: 4px;
     font-size: 15px;
     font-weight: 600;
     color: #202124;
+}
+
+/* 駅コード（SRT など） */
+.rail-code {
+    padding: 0 6px;
+    border: 1px solid #dadce0;
+    border-radius: 4px;
+    font-family: Arial, 'Helvetica Neue', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    color: #5f6368;
+    letter-spacing: 0.04em;
+}
+
+/* 駅番号が 2 つある駅（白椿の CW01・CE01 など）は並べる */
+.rail-line-badges {
+    display: flex;
+    flex-shrink: 0;
+    gap: 3px;
 }
 
 .rail-line-head {
@@ -278,6 +301,23 @@
     font-size: 11px;
     color: #80868b;
     font-variant-numeric: tabular-nums;
+}
+
+/* 地図にまだ場所がない駅（押せない） */
+.rail-stop.missing .rail-stop-btn {
+    cursor: default;
+}
+
+.rail-stop.missing .rail-stop-btn:hover {
+    background: none;
+}
+
+.rail-stop.missing .rail-stop-name {
+    color: #9aa0a6;
+}
+
+.rail-stop.missing .rail-stop-dot::after {
+    border-style: dashed;
 }
 
 /* 環状線の「〇〇に戻ります」 */

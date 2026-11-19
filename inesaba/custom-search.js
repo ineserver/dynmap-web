@@ -2443,8 +2443,9 @@
         var isStation = key === 'station' || key === 'seiti' || String(item.setName || '').indexOf('駅') >= 0 ||
             !!(place && place.category === 'transport' && place.sub === 'station');
 
-        // 路線（その駅に走っている路線・駅ナンバリング・停車駅。railway.js）
-        if (isStation && window.inesabaRailStationHtml) content += window.inesabaRailStationHtml(item, point) || '';
+        // 路線（その駅・バス停などに走っている路線・駅番号・停車駅。railway.js）
+        var isTransport = isStation || !!(place && place.category === 'transport');
+        if (isTransport && window.inesabaRailStationHtml) content += window.inesabaRailStationHtml(item, point) || '';
 
         // アイコン付きの項目（Google マップと同じく、何の項目かはアイコンで示し、文字は値だけ。
         // 項目の名前（「最寄り駅」「土地」など）は、マウスを乗せたときに出る title に回す）
@@ -2474,7 +2475,7 @@
                     // 下に、その駅の路線の駅ナンバリング（railway.js）
                     row('train', labelHtml(st.label) + '<span class="detail-meta">' + dirArrowHtml(point.x - st.x, point.z - st.z) +
                         formatNumber(st.distance) + ' ブロック</span>',
-                        window.inesabaRailBadgesHtml ? window.inesabaRailBadgesHtml(st.label, st.x, st.z) : '', '', '最寄り駅');
+                        window.inesabaRailBadgesHtml ? window.inesabaRailBadgesHtml(st.label) : '', '', '最寄り駅');
                 }
             }
 
