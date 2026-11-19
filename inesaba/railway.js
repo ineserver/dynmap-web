@@ -14,6 +14,7 @@
  *   window.inesabaRailBadgesHtml(name)         … 最寄り駅の行の駅番号（HTML）
  *   window.inesabaRailBind(panel)              … 詳細に入れた欄のボタンを動かす
  *   window.inesabaLayerTiles                   … 地図の詳細に「路線」のタイルを足す（custom-search.js）
+ *   window.inesabaPinRank                      … 路線を出している間、空港・駅・バス停のピンを最重要にする（markers.js）
  * 経路検索は route.js（このファイルが読み込む）。路線のデータや部品は window.inesabaRail で渡す。
  * railway.yaml の文字（駅名・路線名など）も、innerHTML に入れる前に必ず esc() を通す。
  */
@@ -411,8 +412,18 @@
             visible = !!on;
             try { localStorage.setItem(STORAGE_KEY, visible ? '1' : '0'); } catch (e) { /* 覚えられなくても表示は切り替える */ }
             scheduleDraw();
+            if (window.inesabaRefreshPinRanks) window.inesabaRefreshPinRanks();
         }
     });
+
+    // 路線を出している間は、空港・駅・バス停のピンを最重要にする（markers.js）。順番は 空港 1 → 駅 2 → バス停 3。
+    // 隠さない・名前も出す・引いても出す・ほかのピンより上に重ねる。ピンの見た目はそのまま
+    var PIN_RANK = { airport: 1, station: 2, bus: 3 };
+    window.inesabaPinRank = function (setId, marker) {
+        if (!visible || !inRailWorld() || !marker) return 0;
+        var sub = marker.place ? (marker.place.category === 'transport' ? marker.place.sub : null) : (setId === 'station' ? 'station' : null);
+        return PIN_RANK[sub] || 0;
+    };
 
     function scheduleDraw() {
         if (drawTimer) return;
@@ -634,6 +645,8 @@
         // マップの種類・ワールドが変わったとき、地図の場所（駅）が読み直されたときに引き直す
         $(d).bind('mapchanged worldchanged markersupdated', scheduleDraw);
         requestLoad();
+        // 前回「路線」をオンにしていたら、ピンの重なり順もはじめから合わせる
+        if (visible && window.inesabaRefreshPinRanks) window.inesabaRefreshPinRanks();
         // 経路検索（route.js）
         var s = document.createElement('script');
         s.src = sibling('route.js');
