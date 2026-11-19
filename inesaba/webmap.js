@@ -968,11 +968,10 @@
     }
 
     function fetchPosition() {
-        if (!me.linked) { position = null; updateDot(); return Promise.resolve(); }
+        if (!me.linked) { position = null; setDotTarget(); return Promise.resolve(); }
         return api('GET', '/position').then(function (p) {
             position = p && p.online ? p : null;
-            updateDot();
-            if (locateState === 'follow' && position) centerOnPosition(false);
+            setDotTarget();   // 「ついていく」も、ここで動かし始める点に合わせる（drawDot）
             if (!position && locateState !== 'off') setLocateState('off');
         }, function (e) {
             if (e.status === 401) setMe(null);
@@ -993,14 +992,68 @@
         return { x: position.x, y: position.y, z: position.z, yaw: position.yaw };
     };
 
-    // 青い点と、向いている方向の扇形
-    function updateDot() {
+    // 青い点と、向いている方向の扇形。
+    // 位置は 1〜5 秒おきにしか届かないので、今描いている場所から新しい場所へ、次が届くまでの時間をかけて動かす
+    // （向きも短い方へ回す）。届いた位置より 1 回分あとを追う形になるが、カクカクしない。
+    // 「ついていく」と経路のナビ（route.js）も、この動いている位置に合わせる
+    var shown = null;          // 今描いている位置 { world, x, y, z, yaw }
+    var dotAnim = null;        // { from, to, start, dur }
+    var dotRaf = 0;
+    var lastPosAt = 0;         // 前に位置が届いた時刻
+    var DOT_JUMP = 64;         // 一度にこれより遠くへ動いたら（テレポートなど）、動かさずに飛ぶ（ブロック）
+
+    function clearDot() {
+        if (dotMarker) { d.map.removeLayer(dotMarker); dotMarker = null; }
+        shown = null;
+        dotAnim = null;
+        if (dotRaf) { cancelAnimationFrame(dotRaf); dotRaf = 0; }
+    }
+
+    // 新しい位置が届いたとき
+    function setDotTarget() {
         if (!d || !d.map) return;
-        if (!position || position.world !== d.world.name) {
-            if (dotMarker) { d.map.removeLayer(dotMarker); dotMarker = null; }
+        if (!position || position.world !== d.world.name) { clearDot(); return; }
+        var now = performance.now();
+        var interval = lastPosAt ? now - lastPosAt : 0;
+        lastPosAt = now;
+        var target = { world: position.world, x: position.x, y: position.y, z: position.z, yaw: typeof position.yaw === 'number' ? position.yaw : 0 };
+        var far = shown && Math.sqrt((target.x - shown.x) * (target.x - shown.x) + (target.z - shown.z) * (target.z - shown.z)) > DOT_JUMP;
+        if (!shown || shown.world !== target.world || far || !interval || document.hidden) {
+            shown = target;
+            dotAnim = null;
+            drawDot();
             return;
         }
-        var latlng = d.getProjection().fromLocationToLatLng({ x: position.x, y: position.y, z: position.z });
+        dotAnim = { from: $.extend({}, shown), to: target, start: now, dur: Math.max(200, Math.min(interval, 3000)) };
+        if (!dotRaf) dotRaf = requestAnimationFrame(dotFrame);
+    }
+
+    function dotFrame(t) {
+        dotRaf = 0;
+        if (!dotAnim) return;
+        var k = Math.max(0, Math.min(1, (t - dotAnim.start) / dotAnim.dur));
+        var a = dotAnim.from, b = dotAnim.to;
+        var turn = ((b.yaw - a.yaw) % 360 + 540) % 360 - 180;   // 短い方へ回す
+        shown = {
+            world: b.world,
+            x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k,
+            yaw: a.yaw + turn * k
+        };
+        drawDot();
+        if (k < 1) dotRaf = requestAnimationFrame(dotFrame);
+        else dotAnim = null;
+    }
+
+    // 地図の種類・ズームが変わったときなど、今の位置のまま描き直す
+    function updateDot() {
+        if (!d || !d.map) return;
+        if (!position || position.world !== d.world.name) { clearDot(); return; }
+        if (!shown) shown = { world: position.world, x: position.x, y: position.y, z: position.z, yaw: position.yaw || 0 };
+        drawDot();
+    }
+
+    function drawDot() {
+        var latlng = d.getProjection().fromLocationToLatLng({ x: shown.x, y: shown.y, z: shown.z });
         if (!dotMarker) {
             dotMarker = L.marker(latlng, {
                 icon: L.divIcon({ className: 'wm-location', html: '<div class="wm-loc-cone"></div><div class="wm-loc-dot"></div>', iconSize: [24, 24], iconAnchor: [12, 12] }),
@@ -1010,15 +1063,30 @@
             dotMarker.setLatLng(latlng);
         }
         // マイクラの向き（yaw）：0 が南（+Z）、90 が西（-X）。地図の向きは地図の種類で違うので、画面の上で測る
-        var rad = position.yaw * Math.PI / 180;
-        var ahead = { x: position.x - Math.sin(rad) * 16, y: position.y, z: position.z + Math.cos(rad) * 16 };
+        var rad = shown.yaw * Math.PI / 180;
+        var ahead = { x: shown.x - Math.sin(rad) * 16, y: shown.y, z: shown.z + Math.cos(rad) * 16 };
         var p0 = d.map.latLngToContainerPoint(latlng);
         var p1 = d.map.latLngToContainerPoint(d.getProjection().fromLocationToLatLng(ahead));
         var deg = Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180 / Math.PI + 90;
         var el = dotMarker.getElement && dotMarker.getElement();
         var cone = el && el.querySelector('.wm-loc-cone');
         if (cone) cone.style.transform = 'rotate(' + deg.toFixed(1) + 'deg)';
+        // 「ついていく」：動いている位置を、見えている部分の真ん中に（毎回アニメーションなしで合わせる）
+        if (locateState === 'follow') {
+            var map = d.map, size = map.getSize(), zoom = map.getZoom();
+            var r = S.visibleMapRect ? S.visibleMapRect() : { left: 0, top: 0, right: size.x, bottom: size.y };
+            var pt = map.project(latlng, zoom);
+            map.setView(map.unproject(L.point(pt.x - ((r.left + r.right) / 2 - size.x / 2), pt.y - ((r.top + r.bottom) / 2 - size.y / 2)), zoom), zoom, { animate: false });
+        }
+        // 経路のナビ（route.js）に知らせる
+        document.dispatchEvent(new CustomEvent('inesaba:location', { detail: { x: shown.x, y: shown.y, z: shown.z, yaw: shown.yaw } }));
     }
+
+    // 今描いている（動かしている途中の）位置。経路のナビが、地図・矢印を滑らかに動かすのに使う
+    window.inesabaShownLocation = function () {
+        if (!shown || !d || shown.world !== d.world.name) return null;
+        return { x: shown.x, y: shown.y, z: shown.z, yaw: shown.yaw };
+    };
 
     // ============================================================
     //  ほかのプレイヤー（Dynmap が配る位置）を、Google マップの「現在地の共有」と同じ形で出す。

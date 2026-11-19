@@ -1174,7 +1174,6 @@ body.route-nav #route-panel {
 .rn-icon > svg.rn-arrow {
     width: 42px;
     height: 42px;
-    transition: transform 0.4s ease;
 }
 
 .rn-icon .rp-chip {

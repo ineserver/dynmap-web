@@ -923,9 +923,23 @@
                 var prog = rideProgress(pos, st.ride);
                 if (prog.off > OFF_ROUTE && !(board && dist(pos, board) <= BOARD_NEAR)) reroute();
             }
-            if (nav.follow) followTo(pos);
+            // 地図を合わせるのは、ふだんは webmap.js の滑らかな位置（inesaba:location）で。届いていないときだけここで
+            if (nav.follow && Date.now() - (nav.lastFrameAt || 0) > 1500) followTo(pos);
         }
         renderNav(pos);
+    }
+
+    // webmap.js が青い点を動かすたび（毎フレーム）：地図をついていかせ、歩く案内の矢印を回す
+    function navFrame(vis) {
+        if (!nav) return;
+        nav.lastFrameAt = Date.now();
+        if (nav.follow) followTo(vis);
+        var st = nav.steps[nav.step];
+        var arrow = navEl.querySelector('.rn-arrow');
+        if (st.type === 'walk' && arrow) {
+            var dir = relativeDir(vis, st.target);
+            if (dir) arrow.style.transform = 'rotate(' + dir.deg.toFixed(1) + 'deg)';
+        }
     }
 
     function reroute() {
@@ -955,7 +969,7 @@
         var rail = document.getElementById('wm-rail');
         var left = rail && rail.offsetParent !== null && !isMobile() ? rail.getBoundingClientRect().right : 0;
         var shift = L.point((left - 0) / 2, (top - (size.y - bottom)) / 2);
-        map.setView(map.unproject(map.project(ll, zoom).subtract(shift), zoom), zoom, { animate: true });
+        map.setView(map.unproject(map.project(ll, zoom).subtract(shift), zoom), zoom, { animate: false });
     }
 
     // 最後に歩く距離（降りてから目的地まで）
@@ -973,16 +987,18 @@
     function renderNav(pos) {
         var card = navEl.querySelector('.rn-card');
         var st = nav.steps[nav.step];
+        // 見せる向き・距離は、地図の青い点と同じ滑らかな位置で（案内を進める判断は、届いた位置 pos で）
+        var vis = pos ? (window.inesabaShownLocation && window.inesabaShownLocation()) || pos : null;
         var icon = '', title = '', sub = '';
         if (!pos) {
             icon = svg('nav');
             title = 'ゲームの中の現在地がわかりません';
             sub = 'ゲームに入って同じワールドにいると、続きから案内します';
         } else if (st.type === 'walk') {
-            var dir = relativeDir(pos, st.target);
+            var dir = relativeDir(vis, st.target);
             icon = dir ? arrowSvg(dir.deg) : WALK_SVG;
             title = st.name + ' まで歩く';
-            sub = esc((dir ? dir.text + ' · ' : '') + blocks(dist(pos, st.target)));
+            sub = esc((dir ? dir.text + ' · ' : '') + blocks(dist(vis, st.target)));
         } else if (st.type === 'ride') {
             var ride = st.ride;
             var board = stationPoint(ride.board.key);
@@ -1194,6 +1210,7 @@
             return;
         }
         d.map.on('zoomend', function () { if (rs.active) drawRoute(false); });
+        document.addEventListener('inesaba:location', function (e) { if (nav) navFrame(e.detail); });
         // ナビの間に地図を手で動かしたら、ついていくのをやめる（「現在地に戻る」で戻す）
         d.map.on('dragstart', function () {
             if (!nav) return;
