@@ -2481,6 +2481,8 @@
         // 路線（その駅・バス停などに走っている路線・駅番号・停車駅。railway.js）
         var isTransport = isStation || !!(place && place.category === 'transport');
         if (isTransport && window.inesabaRailStationHtml) content += window.inesabaRailStationHtml(item, point) || '';
+        // 地図には、その駅を通る路線だけを出す（駅でなければ元に戻す。railway.js）
+        if (window.inesabaRailFocus) window.inesabaRailFocus(isTransport ? item : null);
 
         // アイコン付きの項目（Google マップと同じく、何の項目かはアイコンで示し、文字は値だけ。
         // 項目の名前（「最寄り駅」「土地」など）は、マウスを乗せたときに出る title に回す）
@@ -3306,6 +3308,7 @@
 
         // 赤いピンを削除
         removeHighlightMarker();
+        if (window.inesabaRailFocus) window.inesabaRailFocus(null);   // 駅の路線だけを出していたら元に戻す（railway.js）
 
         // 検索ボックスに値があれば、検索結果と検索オプションを再表示
         if (searchInput && searchInput.value.length > 0) {

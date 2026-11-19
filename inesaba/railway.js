@@ -15,6 +15,7 @@
  *   window.inesabaRailBind(panel)              … 詳細に入れた欄のボタンを動かす
  *   window.inesabaLayerTiles                   … 地図の詳細に「路線」のタイルを足す（custom-search.js）
  *   window.inesabaPinRank                      … 路線を出している間、空港・駅・バス停のピンを最重要にする（markers.js）
+ *   window.inesabaRailFocus(item)              … 詳細を開いた駅（閉じたら null）。その駅を通る路線だけを地図に出す（custom-search.js）
  * 経路検索は route.js（このファイルが読み込む）。路線のデータや部品は window.inesabaRail で渡す。
  * railway.yaml の文字（駅名・路線名など）も、innerHTML に入れる前に必ず esc() を通す。
  */
@@ -195,6 +196,7 @@
             data = buildData(window.jsyaml.load(res[1]));
             loadState = 'ready';
             scheduleDraw();
+            if (focusKey && !visible && window.inesabaRefreshPinRanks) window.inesabaRefreshPinRanks();
             // 開いている詳細があれば、路線の欄・最寄り駅の駅番号を入れて描き直す
             var api = S();
             if (api && api.selectedItem && api.selectedItem() && api.refreshDetail) api.refreshDetail();
@@ -418,11 +420,44 @@
 
     // 路線を出している間は、空港・駅・バス停のピンを最重要にする（markers.js）。順番は 空港 1 → 駅 2 → バス停 3。
     // 隠さない・名前も出す・引いても出す・ほかのピンより上に重ねる。ピンの見た目はそのまま
+    // 「路線」がオフでも、駅を選んで（詳細を開いて）いる間は、その駅を通る路線の駅のピンを同じように最重要にする
     var PIN_RANK = { airport: 1, station: 2, bus: 3 };
     window.inesabaPinRank = function (setId, marker) {
-        if (!visible || !inRailWorld() || !marker) return 0;
+        if (!marker || !inRailWorld()) return 0;
         var sub = marker.place ? (marker.place.category === 'transport' ? marker.place.sub : null) : (setId === 'station' ? 'station' : null);
-        return PIN_RANK[sub] || 0;
+        if (!sub) return 0;
+        if (visible) return PIN_RANK[sub] || 0;
+        var f = getFocus();
+        if (!f) return 0;
+        return f.stops[norm(marker.place ? marker.place.name : plain(marker.label))] ? (PIN_RANK[sub] || 2) : 0;
+    };
+
+    // ---- 選んでいる駅（詳細を開いている駅）----
+    // その駅を通る路線だけを地図に出す。「路線」がオンのときは全部出して、ほかの路線を薄くする
+    var FOCUS_DIM = 0.35;   // 「路線」がオンのとき、選んだ駅を通らない路線の濃さ（ふだんの何倍か）
+    var focusKey = null;
+    var focusCache = null;
+    //   { lines: { 路線の番号: true }, stops: { 駅: true } }。路線の通らない駅・場所なら null
+    function getFocus() {
+        if (!focusKey || !data || !inRailWorld()) return null;
+        if (!focusCache || focusCache.key !== focusKey || focusCache.data !== data) {
+            var lines = {}, stops = {}, any = false;
+            linesAt(focusKey).forEach(function (a) {
+                any = true;
+                lines[data.lines.indexOf(a.line)] = true;
+                a.line.stops.forEach(function (st) { stops[st.key] = true; });
+            });
+            focusCache = { key: focusKey, data: data, f: any ? { lines: lines, stops: stops } : null };
+        }
+        return focusCache.f;
+    }
+    window.inesabaRailFocus = function (item) {
+        var key = item ? itemKey(item) : null;
+        if (key === focusKey) return;
+        focusKey = key;
+        scheduleDraw();
+        // 「路線」がオンのときは、ピンはもう全部最重要なので置き直さなくてよい
+        if (!visible && window.inesabaRefreshPinRanks) window.inesabaRefreshPinRanks();
     };
 
     function scheduleDraw() {
@@ -564,7 +599,9 @@
             map.removeLayer(layer);
             layer = null;
         }
-        if (!visible || !data || !inRailWorld()) return;
+        // 経路を出している間（dimmed）は、選んでいる駅のことは考えない
+        var focus = dimmed ? null : getFocus();
+        if (!data || !inRailWorld() || (!visible && !focus)) return;
 
         var proj = d.getProjection();
         var zoom = map.getZoom();
@@ -580,23 +617,27 @@
 
         var idx = transportIndex();
         var runs = buildRuns(idx);
+        // 「路線」がオフで駅を選んでいるときは、その駅を通る路線だけ（並べるのもその中だけ）
+        if (!visible) runs = runs.filter(function (r) { return focus.lines[r.li]; });
         pieceOffsets(runs);
+        function runOpacity(r) { return focus && !focus.lines[r.li] ? opacity * FOCUS_DIM : opacity; }
         runs.forEach(function (r) {
             r.latlngs = offsetPath(r.pts.map(toPx), r.offsets).map(function (pt) { return map.unproject(pt, zoom); });
         });
 
-        // 白いふち → 色の線（太い路線を先に描いて、細い地下鉄などが上に来るように）
+        // 白いふち → 色の線（薄くした路線を先に。その中では太い路線を先に描いて、細い地下鉄などが上に来るように）
         var order = runs.filter(function (r) { return r.latlngs.length > 1; });
-        order.sort(function (p, q) { return lineWidth(q.line) - lineWidth(p.line) || p.li - q.li; });
+        function inFocus(r) { return !focus || focus.lines[r.li] ? 1 : 0; }
+        order.sort(function (p, q) { return inFocus(p) - inFocus(q) || lineWidth(q.line) - lineWidth(p.line) || p.li - q.li; });
         order.forEach(function (r) {
             L.polyline(r.latlngs, {
-                pane: 'inesabaRail', color: '#ffffff', weight: lineWidth(r.line) + CASING, opacity: opacity * 0.9,
+                pane: 'inesabaRail', color: '#ffffff', weight: lineWidth(r.line) + CASING, opacity: runOpacity(r) * 0.9,
                 lineCap: 'round', lineJoin: 'round', interactive: false
             }).addTo(layer);
         });
         order.forEach(function (r) {
             L.polyline(r.latlngs, {
-                pane: 'inesabaRail', color: r.line.color, weight: lineWidth(r.line), opacity: opacity,
+                pane: 'inesabaRail', color: r.line.color, weight: lineWidth(r.line), opacity: runOpacity(r),
                 lineCap: 'round', lineJoin: 'round'
             }).bindTooltip(esc(r.line.name), { sticky: true, className: 'rail-tooltip', direction: 'top' })
                 .addTo(layer);
@@ -608,9 +649,10 @@
             r.pts.forEach(function (p) {
                 if (!p.key || done[p.key]) return;
                 done[p.key] = true;
+                var op = focus && !focus.stops[p.key] ? opacity * FOCUS_DIM : opacity;
                 L.circleMarker(proj.fromLocationToLatLng({ x: p.x, y: p.y, z: p.z }), {
-                    pane: 'inesabaRail', radius: 3.5, color: '#3c4043', weight: 1.5, opacity: opacity,
-                    fillColor: '#ffffff', fillOpacity: opacity, interactive: false
+                    pane: 'inesabaRail', radius: 3.5, color: '#3c4043', weight: 1.5, opacity: op,
+                    fillColor: '#ffffff', fillOpacity: op, interactive: false
                 }).addTo(layer);
             });
         });
