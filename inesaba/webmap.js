@@ -378,7 +378,9 @@
 
     function panelOpen() {
         var results = document.getElementById('search-results');
-        return routeOn() || document.body.classList.contains('detail-active') || !!(results && results.classList.contains('active'));
+        // ナビの間は経路のパネルを隠すので、パネルは開いていない扱い
+        var navigating = !!(window.inesabaRouteNavigating && window.inesabaRouteNavigating());
+        return (routeOn() && !navigating) || document.body.classList.contains('detail-active') || !!(results && results.classList.contains('active'));
     }
 
     function updateRail() {
@@ -977,15 +979,17 @@
     }
 
     function positionLoop() {
-        var wait = locateState !== 'off' ? POS_POLL_FAST_MS : POS_POLL_MS;
+        // 現在地ボタンを押している間と、経路のナビ（route.js）の間は、速く聞く
+        var navigating = !!(window.inesabaRouteNavigating && window.inesabaRouteNavigating());
+        var wait = locateState !== 'off' || navigating ? POS_POLL_FAST_MS : POS_POLL_MS;
         var job = (!document.hidden && me.linked) ? fetchPosition() : Promise.resolve();
         job.then(function () { setTimeout(positionLoop, wait); }, function () { setTimeout(positionLoop, wait); });
     }
 
-    // 検索の距離（custom-search.js が使う）。同じワールドにいるときだけ
+    // 検索の距離（custom-search.js）・経路とナビ（route.js）が使う。同じワールドにいるときだけ。yaw は向き（0 が南、90 が西）
     window.inesabaCurrentLocation = function () {
         if (!position || !d || position.world !== d.world.name) return null;
-        return { x: position.x, y: position.y, z: position.z };
+        return { x: position.x, y: position.y, z: position.z, yaw: position.yaw };
     };
 
     // 青い点と、向いている方向の扇形

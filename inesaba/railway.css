@@ -1074,3 +1074,225 @@ button.route-node-name:hover {
         white-space: nowrap;
     }
 }
+
+/* =====================================================================
+   5. ナビ（route.js）：上に今やること、下に残りと「終了」。経路のパネルは隠す
+   ===================================================================== */
+.rp-option-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+}
+
+.rp-option-start {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 14px 6px 11px;
+    border: none;
+    border-radius: 16px;
+    background: #5b8064;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    cursor: pointer;
+}
+
+.rp-option-start:hover {
+    background: #4a6b54;
+}
+
+.rp-option-start svg {
+    width: 14px;
+    height: 14px;
+    fill: currentColor;
+}
+
+body.route-nav #route-panel {
+    display: none !important;
+}
+
+#route-nav {
+    position: fixed;
+    inset: 0;
+    z-index: 10004;
+    font-family: 'Noto Sans JP', sans-serif;
+    pointer-events: none;
+}
+
+#route-nav[hidden] {
+    display: none;
+}
+
+.rn-card,
+.rn-bar {
+    position: absolute;
+    right: 8px;
+    left: 8px;
+    max-width: 480px;
+    margin: 0 auto;
+    pointer-events: auto;
+}
+
+.rn-card {
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    overflow: hidden;
+    border-radius: 14px;
+    background: #2f5e3d;
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.rn-card.arrived {
+    background: #1e5a8a;
+}
+
+.rn-main {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+}
+
+.rn-icon {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    height: 44px;
+}
+
+.rn-icon > svg {
+    width: 34px;
+    height: 34px;
+    color: #fff;
+}
+
+.rn-icon > svg.rn-arrow {
+    width: 42px;
+    height: 42px;
+    transition: transform 0.4s ease;
+}
+
+.rn-icon .rp-chip {
+    height: 24px;
+    font-size: 13px;
+    line-height: 24px;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
+.rn-icon .rp-chip-sym {
+    line-height: 21px;
+}
+
+.rn-text {
+    min-width: 0;
+}
+
+.rn-title {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.rn-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+    font-size: 14px;
+    line-height: 1.5;
+    opacity: 0.92;
+}
+
+.rn-next {
+    padding: 8px 16px;
+    background: rgba(0, 0, 0, 0.22);
+    font-size: 13px;
+}
+
+.rn-bar {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 10px 10px 16px;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+.rn-remain {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.rn-dest {
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 600;
+    color: #202124;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rn-left {
+    font-size: 13px;
+    color: #5f6368;
+}
+
+.rn-exit {
+    flex-shrink: 0;
+    padding: 9px 20px;
+    border: none;
+    border-radius: 20px;
+    background: #d93025;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    cursor: pointer;
+}
+
+.rn-recenter {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 16px 9px 12px;
+    border: none;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: #2f5e3d;
+    cursor: pointer;
+}
+
+.rn-recenter[hidden] {
+    display: none;
+}
+
+.rn-recenter svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+}
+
+/* PC：左の縦の列の右に寄せる */
+@media (min-width: 769px) {
+    body.wm-rail .rn-card,
+    body.wm-rail .rn-bar {
+        left: 80px;
+    }
+}

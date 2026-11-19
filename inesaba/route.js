@@ -9,6 +9,11 @@
  * 歩く部分はブロック数だけ（時間は出さない）。電車より歩いた方が近いときは、歩くだけのルートを候補の先頭に出す。
  * 手段は電車だけ（道路のデータがないので、徒歩・車は出さない）。
  *
+ * ナビ：出発地が「現在地」のときは、ルートに「開始」が出る。上に今やること（歩く向きと残りのブロック数／乗る路線・
+ * あと何駅・次の駅）、下に目的地までの残りと「終了」。ゲームの中の位置（webmap.js が 2 秒おきに聞く）で、駅や目的地に
+ * 近づいたら次の案内へ進み、ルートから大きく外れたら今いる場所から探し直す。地図はプレイヤーについていく。
+ * 向きは、プレイヤーが向いている方向から見た向き（右前・左 など）。スマホの画面は、ナビの間は消えないようにする。
+ *
  * ルートの選び方は、「歩く距離」「乗る距離」「乗る回数・乗り換えの回数」に重みを付けた合計が小さい順（下の *_COST。
  * 画面には出さない）。いちばんよいものに加えて、乗り換えの少ないもの・使う路線を変えたものを候補に出す。
  * 同じ名前の路線どうしの乗り継ぎは、直通として乗り換えに数えない。
@@ -43,7 +48,9 @@
         train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14"/><path d="M8.5 13.5h.01M15.5 13.5h.01"/><path d="M8 21l2-4M16 21l-2-4"/>',
         close: '<path d="M6 6l12 12M18 6L6 18"/>',
         back: '<path d="M20 12H5M11 5l-7 7 7 7"/>',
-        swap: '<path d="M8 4v15M4.5 7.5L8 4l3.5 3.5"/><path d="M16 20V5M12.5 16.5L16 20l3.5-3.5"/>'
+        swap: '<path d="M8 4v15M4.5 7.5L8 4l3.5 3.5"/><path d="M16 20V5M12.5 16.5L16 20l3.5-3.5"/>',
+        nav: '<path d="M12 3l7 17-7-4-7 4z"/>',
+        check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>'
     };
     var WALK_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="M10.2 8.6l-2.7 1.6-1 4 1.8.5.8-3.1 1.4-.8-1.4 6.2-2.4 4.1 1.7 1 2.6-4.5.7-2.9 2 2v5.2h2v-6l-2.3-2.4.6-2.7.8 1.4c.5.9 1.4 1.4 2.5 1.4H18v-2h-1.5c-.4 0-.7-.2-.9-.5l-1.6-2.8c-.5-.8-1.3-1.2-2.2-1.2-.6 0-1.1.2-1.6.5z"/></svg>';
 
@@ -86,7 +93,7 @@
 
     function currentEndpoint() {
         var cur = window.inesabaCurrentLocation && window.inesabaCurrentLocation();
-        return cur ? { label: '現在地', x: cur.x, y: cur.y, z: cur.z, key: null, kind: 'current' } : null;
+        return cur ? { label: '現在地', x: cur.x, y: cur.y, z: cur.z, yaw: cur.yaw, key: null, kind: 'current' } : null;
     }
 
     // ---------------- ルートを探す ----------------
@@ -406,7 +413,10 @@
             '<span class="rp-option-main">' +
                 '<span class="rp-option-lines">' + chipsHtml(r) + '</span>' +
                 '<span class="rp-option-sub">' + esc(optionSub(r)) + '</span>' +
-                (r.walkOnly ? '' : '<button type="button" class="rp-option-detail" data-i="' + i + '">詳細</button>') +
+                '<span class="rp-option-actions">' +
+                    (canNav() ? '<button type="button" class="rp-option-start" data-i="' + i + '">' + svg('nav') + '開始</button>' : '') +
+                    (r.walkOnly ? '' : '<button type="button" class="rp-option-detail" data-i="' + i + '">詳細</button>') +
+                '</span>' +
             '</span>' +
             '<span class="rp-option-right">' + (r.walkOnly ? blocks(r.walk) : r.stations + ' 駅') + '</span>' +
         '</div>';
@@ -419,7 +429,9 @@
             '<button type="button" class="rp-icon-btn rp-detail-back" title="ルートの一覧に戻る" aria-label="ルートの一覧に戻る">' + svg('back') + '</button>' +
             '<div class="rp-detail-ends"><div><span>出発地:</span> ' + esc(r.from.label) + '</div><div><span>目的地:</span> ' + esc(r.to.label) + '</div></div></div>';
         var summary = '<div class="rp-detail-summary"><div class="rp-option-lines">' + chipsHtml(r) + '</div>' +
-            '<div class="rp-option-sub">' + esc(r.walkOnly ? '歩いて ' + blocks(r.walk) : optionSub(r) + ' · 全 ' + r.stations + ' 駅') + '</div></div>';
+            '<div class="rp-option-sub">' + esc(r.walkOnly ? '歩いて ' + blocks(r.walk) : optionSub(r) + ' · 全 ' + r.stations + ' 駅') + '</div>' +
+            (canNav() ? '<div class="rp-option-actions"><button type="button" class="rp-option-start" data-i="' + rs.selected + '">' + svg('nav') + '開始</button></div>' : '') +
+            '</div>';
         if (r.walkOnly) {
             return head + summary + '<ol class="route-legs">' + nodeHtml('start', r.from.label) +
                 '<li class="route-walk"><span class="route-rail" aria-hidden="true"></span><span class="route-walk-text">' + WALK_SVG + '歩く · ' + blocks(r.walk) + '</span></li>' +
@@ -497,6 +509,12 @@
                 // スマホは押したら詳細へ（Google マップと同じ）。PC は選ぶだけで、選んでいるものをもう一度押すか「詳細」で詳細へ
                 if (isMobile() || i === rs.selected) openDetail(i);
                 else select(i);
+            };
+        });
+        box.querySelectorAll('.rp-option-start').forEach(function (b) {
+            b.onclick = function (e) {
+                e.stopPropagation();
+                startNav(parseInt(this.getAttribute('data-i'), 10));
             };
         });
         box.querySelectorAll('.rp-option-detail').forEach(function (b) {
@@ -686,6 +704,7 @@
 
     function close() {
         if (!rs.active) return;
+        stopNav(true);
         rs.active = false;
         rs.options = [];
         if (panel) panel.hidden = true;
@@ -718,6 +737,288 @@
         if (rs.active && item && !(o && (o === item || o.obj === item.obj))) setTimeout(close, 0);
         return '';
     };
+
+    // ---------------- ナビ ----------------
+    var NAV_TICK_MS = 1000;         // 位置を見に行く間隔（位置そのものは webmap.js が 2 秒おきに聞く）
+    var ARRIVE_STATION = 24;        // 駅にこれだけ近づいたら、その駅に着いたとみなす（ブロック）
+    var ARRIVE_DEST = 12;           // 目的地にこれだけ近づいたら、着いたとみなす
+    var BOARD_NEAR = 40;            // 乗る駅のこれだけ近くにいる間は「〇〇に乗る」と出す
+    var OFF_ROUTE = 150;            // ルートからこれだけ外れたら、探し直す
+    var REROUTE_GAP_MS = 15000;     // 探し直しは、これより短い間隔ではしない
+    var NAV_ZOOM = 4;               // ナビを始めたときの地図の寄り
+
+    // nav = { route, steps, step, follow, timer, rerouteAt, notice, noticeUntil, wakeLock }
+    // steps = [{ type: 'walk', target, name, final } | { type: 'ride', ride, transfer } | { type: 'arrive' }]
+    var nav = null;
+    var navEl = null;
+
+    function canNav() {
+        return !!(rs.from && rs.from.kind === 'current' && currentEndpoint());
+    }
+
+    window.inesabaRouteNavigating = function () { return !!nav; };
+
+    function navSteps(r) {
+        var steps = [];
+        if (r.walkOnly) {
+            steps.push({ type: 'walk', target: r.to, name: r.to.label, final: true });
+        } else {
+            var seenRide = false;
+            r.legs.forEach(function (leg, i) {
+                if (leg.type === 'walk') {
+                    if (leg.dist < 1) return;
+                    var final = i === r.legs.length - 1;
+                    var nextRide = null;
+                    for (var k = i + 1; k < r.legs.length; k++) if (r.legs[k].type === 'ride') { nextRide = r.legs[k]; break; }
+                    steps.push({ type: 'walk', target: final ? r.to : leg.to, name: final || !nextRide ? r.to.label : nextRide.board.name + '駅', final: final });
+                } else {
+                    steps.push({ type: 'ride', ride: leg, transfer: seenRide });
+                    seenRide = true;
+                }
+            });
+        }
+        steps.push({ type: 'arrive' });
+        return steps;
+    }
+
+    function stationPoint(key) { return R().transportIndex()[key] || null; }
+
+    // その案内を終えたとみなす地点と半径（歩く → 行き先、乗る → 降りる駅）
+    function stepAnchor(st) {
+        if (st.type === 'walk') return { p: st.target, r: st.final ? ARRIVE_DEST : ARRIVE_STATION };
+        if (st.type === 'ride') {
+            var p = stationPoint(st.ride.alight.key);
+            return p ? { p: p, r: ARRIVE_STATION } : null;
+        }
+        return null;
+    }
+
+    // 点と線分の距離
+    function segDist(p, a, b) {
+        var vx = b.x - a.x, vz = b.z - a.z, len2 = vx * vx + vz * vz;
+        var t = len2 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.z - a.z) * vz) / len2)) : 0;
+        var x = a.x + vx * t, z = a.z + vz * t;
+        return Math.sqrt((p.x - x) * (p.x - x) + (p.z - z) * (p.z - z));
+    }
+
+    // 乗っている区間のどこにいるか：k … いちばん近い駅間の、手前の駅（ride.sis の何番目）。off … 線路からの距離
+    function rideProgress(pos, ride) {
+        var rail = R(), idx = rail.transportIndex();
+        var best = { k: 0, off: Infinity };
+        for (var k = 0; k < ride.sis.length - 1; k++) {
+            var ak = ride.line.stops[ride.sis[k]].key, bk = ride.line.stops[ride.sis[k + 1]].key;
+            if (!idx[ak] || !idx[bk]) continue;
+            var pts = [idx[ak]].concat(rail.trackPoints(ak, bk)).concat([idx[bk]]);
+            for (var i = 1; i < pts.length; i++) {
+                var dd = segDist(pos, pts[i - 1], pts[i]);
+                if (dd < best.off) best = { k: k, off: dd };
+            }
+        }
+        // まだ着いていない、停まる駅（勧めた種別の停車駅）
+        var stops = ride.option ? ride.option.stops : ride.sis.slice(1).map(function (si) { return ride.line.stops[si]; });
+        var ahead = ride.sis.slice(best.k + 1).map(function (si) { return ride.line.stops[si].key; });
+        best.remaining = stops.filter(function (s) { return ahead.indexOf(s.key) >= 0; });
+        return best;
+    }
+
+    // プレイヤーの向きから見た、行き先の向き（yaw：0 が南・90 が西。右回りに増える）
+    function relativeDir(pos, target) {
+        if (typeof pos.yaw !== 'number') return null;
+        var dx = target.x - pos.x, dz = target.z - pos.z;
+        if (Math.abs(dx) < 0.5 && Math.abs(dz) < 0.5) return null;
+        var targetYaw = Math.atan2(-dx, dz) * 180 / Math.PI;
+        var rel = ((targetYaw - pos.yaw) % 360 + 540) % 360 - 180;   // -180 〜 180。正なら右
+        var a = Math.abs(rel), side = rel > 0 ? '右' : '左';
+        var text = a < 22.5 ? 'まっすぐ' : a < 67.5 ? side + '前' : a < 112.5 ? side : a < 157.5 ? side + '後ろ' : '後ろ';
+        return { deg: rel, text: text };
+    }
+
+    function startNav(i) {
+        var r = rs.options[i];
+        if (!r || !canNav()) return;
+        rs.selected = i;
+        nav = { route: r, steps: navSteps(r), step: 0, follow: true, rerouteAt: 0, notice: '', noticeUntil: 0, wakeLock: null };
+        if (!navEl) buildNav();
+        navEl.hidden = false;
+        document.body.classList.add('route-nav');
+        restoreMapInsets();
+        // スマホの画面を消さない（できるブラウザだけ）
+        try {
+            if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { if (nav) nav.wakeLock = l; else l.release(); }, function () {});
+        } catch (e) { /* 消えても、ナビは画面を戻すと続く */ }
+        drawRoute(false);
+        var d = window.dynmap;
+        if (d && d.map && d.map.getZoom() < NAV_ZOOM) d.map.setZoom(NAV_ZOOM, { animate: false });
+        navTick();
+        nav.timer = setInterval(navTick, NAV_TICK_MS);
+    }
+
+    function stopNav(silent) {
+        if (!nav) return;
+        clearInterval(nav.timer);
+        try { if (nav.wakeLock) nav.wakeLock.release(); } catch (e) { /* もう解けている */ }
+        nav = null;
+        if (navEl) navEl.hidden = true;
+        document.body.classList.remove('route-nav');
+        if (!silent && rs.active) {
+            setSheetFull(false);
+            drawRoute(true);
+        }
+    }
+
+    function buildNav() {
+        navEl = document.createElement('div');
+        navEl.id = 'route-nav';
+        navEl.hidden = true;
+        navEl.innerHTML =
+            '<div class="rn-card" role="status" aria-live="polite"></div>' +
+            '<div class="rn-bar">' +
+                '<button type="button" class="rn-recenter" hidden>' + svg('nav') + '現在地に戻る</button>' +
+                '<div class="rn-remain"></div>' +
+                '<button type="button" class="rn-exit">終了</button>' +
+            '</div>';
+        document.body.appendChild(navEl);
+        navEl.querySelector('.rn-exit').onclick = function (e) {
+            e.stopPropagation();
+            stopNav(false);
+        };
+        navEl.querySelector('.rn-recenter').onclick = function (e) {
+            e.stopPropagation();
+            if (!nav) return;
+            nav.follow = true;
+            navTick();
+        };
+        navEl.addEventListener('click', function (e) { e.stopPropagation(); });
+    }
+
+    function navTick() {
+        if (!nav) return;
+        var pos = currentEndpoint();
+        if (pos) {
+            // 先の案内の地点にもう着いていたら、そこまで進める（乗り過ごし・先回りも拾う）
+            for (var j = nav.steps.length - 2; j >= nav.step; j--) {
+                var an = stepAnchor(nav.steps[j]);
+                if (an && dist(pos, an.p) <= an.r) { nav.step = j + 1; break; }
+            }
+            var st = nav.steps[nav.step];
+            if (st.type === 'walk') {
+                // いちばん近づいたときより OFF_ROUTE 以上遠ざかったら、反対へ歩いているとみなして探し直す
+                var d0 = dist(pos, st.target);
+                st.minDist = st.minDist == null ? d0 : Math.min(st.minDist, d0);
+                if (d0 > st.minDist + OFF_ROUTE) reroute();
+            } else if (st.type === 'ride') {
+                var board = stationPoint(st.ride.board.key);
+                var prog = rideProgress(pos, st.ride);
+                if (prog.off > OFF_ROUTE && !(board && dist(pos, board) <= BOARD_NEAR)) reroute();
+            }
+            if (nav.follow) followTo(pos);
+        }
+        renderNav(pos);
+    }
+
+    function reroute() {
+        var now = Date.now();
+        if (now - nav.rerouteAt < REROUTE_GAP_MS) return;
+        nav.rerouteAt = now;
+        var from = currentEndpoint();
+        var r = from && R().data() ? findRoute(from, rs.to) : null;
+        if (!r) return;
+        nav.route = r;
+        nav.steps = navSteps(r);
+        nav.step = 0;
+        nav.notice = 'ルートを探し直しました';
+        nav.noticeUntil = now + 6000;
+        drawRoute(false);
+    }
+
+    // 地図をプレイヤーに合わせる（上の案内と下の帯に隠れない、真ん中あたりへ）
+    function followTo(pos) {
+        var d = window.dynmap, map = d.map;
+        var zoom = map.getZoom();
+        var ll = toLatLng(pos);
+        var size = map.getSize();
+        var card = navEl.querySelector('.rn-card').getBoundingClientRect();
+        var bar = navEl.querySelector('.rn-bar').getBoundingClientRect();
+        var top = Math.min(card.bottom, size.y / 2), bottom = Math.max(bar.top, size.y / 2);
+        var rail = document.getElementById('wm-rail');
+        var left = rail && rail.offsetParent !== null && !isMobile() ? rail.getBoundingClientRect().right : 0;
+        var shift = L.point((left - 0) / 2, (top - (size.y - bottom)) / 2);
+        map.setView(map.unproject(map.project(ll, zoom).subtract(shift), zoom), zoom, { animate: true });
+    }
+
+    // 最後に歩く距離（降りてから目的地まで）
+    function lastWalk(r) {
+        if (r.walkOnly) return r.walk;
+        var leg = r.legs[r.legs.length - 1];
+        return leg.type === 'walk' ? leg.dist : 0;
+    }
+
+    function arrowSvg(deg) {
+        return '<svg class="rn-arrow" viewBox="0 0 24 24" style="transform:rotate(' + Math.round(deg) + 'deg)" aria-hidden="true">' +
+            '<path d="M12 2.5l7.5 18-7.5-4.2-7.5 4.2z" fill="currentColor"/></svg>';
+    }
+
+    function renderNav(pos) {
+        var card = navEl.querySelector('.rn-card');
+        var st = nav.steps[nav.step];
+        var icon = '', title = '', sub = '';
+        if (!pos) {
+            icon = svg('nav');
+            title = 'ゲームの中の現在地がわかりません';
+            sub = 'ゲームに入って同じワールドにいると、続きから案内します';
+        } else if (st.type === 'walk') {
+            var dir = relativeDir(pos, st.target);
+            icon = dir ? arrowSvg(dir.deg) : WALK_SVG;
+            title = st.name + ' まで歩く';
+            sub = esc((dir ? dir.text + ' · ' : '') + blocks(dist(pos, st.target)));
+        } else if (st.type === 'ride') {
+            var ride = st.ride;
+            var board = stationPoint(ride.board.key);
+            var prog = rideProgress(pos, ride);
+            icon = chipHtml(ride);
+            if (prog.k === 0 && board && dist(pos, board) <= BOARD_NEAR) {
+                // 乗る駅にいる間：どの路線のどちら向きに乗るか
+                title = esc(ride.line.name + ' ' + ride.direction) + 'に' + (st.transfer ? '乗り換え' : '乗る');
+                sub = (ride.option ? R().serviceChips([ride.option.service]) : '') +
+                    '<span>' + esc(ride.alight.name + ' で降りる（' + ride.count + ' 駅）') + '</span>';
+            } else {
+                var left = prog.remaining.length;
+                title = esc(ride.alight.name) + ' で降りる';
+                sub = esc(left <= 1 ? '次の駅で降ります' : 'あと ' + left + ' 駅 · 次は ' + prog.remaining[0].name);
+            }
+        } else {
+            icon = svg('check');
+            title = '到着しました';
+            sub = esc(rs.to.label);
+        }
+        // 次の案内
+        var next = nav.steps[nav.step + 1];
+        var nextText = '';
+        if (nav.notice && Date.now() < nav.noticeUntil) nextText = nav.notice;
+        else if (pos && next && st.type !== 'arrive') {
+            nextText = next.type === 'walk' ? '次：' + next.name + ' まで歩く'
+                : next.type === 'ride' ? '次：' + next.ride.board.name + ' で ' + next.ride.line.name + 'に' + (next.transfer ? '乗り換え' : '乗る')
+                : '次：到着';
+        }
+        card.innerHTML = '<div class="rn-main"><div class="rn-icon">' + icon + '</div>' +
+            '<div class="rn-text"><div class="rn-title">' + title + '</div><div class="rn-sub">' + sub + '</div></div></div>' +
+            (nextText ? '<div class="rn-next">' + esc(nextText) + '</div>' : '');
+        card.classList.toggle('arrived', st.type === 'arrive');
+
+        // 下の帯：目的地までの残り
+        var stations = 0, finalWalk = 0;
+        for (var i = nav.step; i < nav.steps.length; i++) {
+            var s = nav.steps[i];
+            if (s.type === 'ride') stations += i === nav.step && pos ? rideProgress(pos, s.ride).remaining.length : s.ride.count;
+            if (s.type === 'walk' && s.final) finalWalk = i === nav.step && pos ? dist(pos, s.target) : lastWalk(nav.route);
+        }
+        var bits = [];
+        if (stations) bits.push('あと ' + stations + ' 駅');
+        if (finalWalk >= 1) bits.push((stations ? '降りて ' : 'あと ') + blocks(finalWalk));
+        navEl.querySelector('.rn-remain').innerHTML = '<span class="rn-dest">' + esc(rs.to.label) + '</span>' +
+            (st.type === 'arrive' ? '' : '<span class="rn-left">' + esc(bits.join(' · ')) + '</span>');
+        navEl.querySelector('.rn-recenter').hidden = nav.follow || !pos;
+    }
 
     // ---------------- 地図に引く ----------------
     var layer = null;
@@ -769,7 +1070,8 @@
             layer = null;
         }
         var show = !!(rs.active && rs.from && rs.to && available() && dist(rs.from, rs.to) >= 1);
-        var routes = show ? rs.options : [];
+        var routes = !show ? [] : nav ? [nav.route] : rs.options;
+        var selected = nav ? 0 : rs.selected;
         if (R()) R().setDim(show && routes.length > 0);
         if (!show) return;
         layer = L.layerGroup();
@@ -778,7 +1080,7 @@
 
         // ほかの候補：灰色（押すとそのルートを選ぶ）
         routes.forEach(function (r, i) {
-            if (i === rs.selected) return;
+            if (i === selected) return;
             routeShapes(r).forEach(function (s) {
                 all = all.concat(s.lls);
                 if (s.kind === 'walk') {
@@ -793,7 +1095,7 @@
         });
 
         // 選んでいるルート：乗る区間は路線の色で太く、歩く区間は点線
-        var sel = routes[rs.selected];
+        var sel = routes[selected];
         if (sel) {
             routeShapes(sel).forEach(function (s) {
                 all = all.concat(s.lls);
@@ -816,7 +1118,7 @@
             }
         }
         // 出発地（白い丸）と目的地（赤い丸）
-        L.circleMarker(toLatLng(rs.from), { pane: 'inesabaRoute', radius: 7, color: '#202124', weight: 3, fillColor: '#ffffff', fillOpacity: 1, interactive: false }).addTo(layer);
+        if (!nav) L.circleMarker(toLatLng(rs.from), { pane: 'inesabaRoute', radius: 7, color: '#202124', weight: 3, fillColor: '#ffffff', fillOpacity: 1, interactive: false }).addTo(layer);
         L.circleMarker(toLatLng(rs.to), { pane: 'inesabaRoute', radius: 7, color: '#ffffff', weight: 2.5, fillColor: '#ea4335', fillOpacity: 1, interactive: false }).addTo(layer);
         layer.addTo(map);
         if (fit) fitTo(all);
@@ -880,6 +1182,17 @@
             return;
         }
         d.map.on('zoomend', function () { if (rs.active) drawRoute(false); });
+        // ナビの間に地図を手で動かしたら、ついていくのをやめる（「現在地に戻る」で戻す）
+        d.map.on('dragstart', function () {
+            if (!nav) return;
+            nav.follow = false;
+            navEl.querySelector('.rn-recenter').hidden = false;
+        });
+        // 画面を戻したら、もう一度「画面を消さない」を頼む（裏に回ると解けるため）
+        document.addEventListener('visibilitychange', function () {
+            if (!nav || document.hidden || !navigator.wakeLock) return;
+            try { navigator.wakeLock.request('screen').then(function (l) { if (nav) nav.wakeLock = l; else l.release(); }, function () {}); } catch (e) { /* できないブラウザ */ }
+        });
         $(d).bind('mapchanged', function () { if (rs.active) drawRoute(false); });
         // 経済ワールドでだけ「経路」を出す（列・タブは body の class が変わると描き直される）
         function syncWorld() {
