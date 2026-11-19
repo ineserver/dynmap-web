@@ -1,0 +1,637 @@
+/*
+ * いねさばマップ：鉄道（駅に何線が走っているか・地図に引く路線）
+ *
+ * 路線と駅のデータは、公式 HP の路線図と同じファイル（ineserver/ineserver_hp の public/data/route_map.yaml）を読む。
+ * HP の路線図を直せば、地図も同じ内容になる（GitHub の raw は 5 分ほどキャッシュされるので、反映はそのくらい後）。
+ *   ・駅の詳細 … 「路線」の欄。駅ナンバリング・停まる種別・方面を出し、押すと停車駅の一覧が開く（駅を押すとその駅へ）
+ *   ・最寄り駅の行 … 駅名の下に、その駅の路線の駅ナンバリング
+ *   ・地図 … オーバーレイ「鉄道路線」。駅と駅を路線の色の線でつなぐ（同じ区間を走る路線は横に並べて引く）
+ *
+ * 地図の駅（Web マップの「交通 › 駅」・Dynmap の駅マーカー）と YAML の駅は、駅名で結びつける。
+ * 名前が合わないときは、YAML の gameCoords がいちばん近い駅（MATCH_RADIUS 以内）を同じ駅とみなす。
+ * 駅と駅の間はまっすぐ引く。線路どおりに曲げたいときは、YAML に mapVia（経由点）を書く（readme 参照）。
+ *
+ * custom-search.js が読み込む。custom-search.js の窓口（window.inesabaSearch）と、次の差し込み口で画面に出す。
+ *   window.inesabaRailStationHtml(item, point) … 駅の詳細の「路線」の欄（HTML）
+ *   window.inesabaRailBadgesHtml(name, x, z)   … 最寄り駅の行の駅ナンバリング（HTML）
+ *   window.inesabaRailBind(panel)              … 詳細に入れた欄のボタンを動かす
+ *   window.inesabaExtraOverlays                … オーバーレイの一覧に「鉄道路線」を足す
+ * YAML の文字（駅名・路線名など）は HP の編集で入るので、innerHTML に入れる前に必ず esc() を通す。
+ */
+(function () {
+    'use strict';
+
+    // 二重に読み込まれても、動くのは 1 回だけ
+    if (window.inesabaRailwayLoaded) return;
+    window.inesabaRailwayLoaded = true;
+
+    var DATA_URL = 'https://raw.githubusercontent.com/ineserver/ineserver_hp/master/public/data/route_map.yaml';
+    var YAML_LIB_URL = 'https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js';
+    var RAIL_WORLD = 'world';       // 路線を出すワールド（経済ワールド）
+    var MATCH_RADIUS = 48;          // 駅名が合わないとき、これ以内（ブロック）なら同じ駅とみなす
+    var LINE_SCALE = 0.75;          // YAML の strokeWidth（HP の路線図の線の太さ）に掛けて、地図の線の太さにする
+    var LINE_GAP = 1.5;             // 同じ区間を走る路線を横に並べるときの、線と線のすき間（px）
+    var CASING = 3;                 // 線のふちの白（px。線の太さに足す）
+    var STORAGE_KEY = 'inesaba.railOverlay';
+
+    // 見た目（railway.css）。このファイルと同じ場所から、毎回新しく読む
+    var self = document.currentScript && document.currentScript.src;
+    if (self) {
+        var css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = self.replace(/railway\.js(\?.*)?$/, 'railway.css?_=' + new Date().getTime());
+        document.head.appendChild(css);
+    }
+
+    // ---------------- 小さな道具 ----------------
+    function S() { return window.inesabaSearch; }
+
+    function esc(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // Dynmap・Web マップのラベル（HTML のことがある）をただの文字にする
+    function plain(s) {
+        var api = S();
+        return api && api.htmlToText ? api.htmlToText(s) : String(s == null ? '' : s);
+    }
+
+    // 駅名の照合用（全角/半角・カタカナ/ひらがな・空白・中黒・末尾の「駅」の違いを無視）
+    function norm(s) {
+        s = plain(s);
+        if (s.normalize) s = s.normalize('NFKC');
+        s = s.toLowerCase().replace(/[ァ-ヶ]/g, function (ch) {
+            return String.fromCharCode(ch.charCodeAt(0) - 0x60);
+        });
+        return s.replace(/[\s・･·]/g, '').replace(/駅$/, '');
+    }
+
+    function pad2(n) { return n < 10 ? '0' + n : String(n); }
+
+    // style 属性に入れる色（#rgb / #rrggbb / #rrggbbaa だけ通す）
+    function safeColor(c, fallback) {
+        c = String(c == null ? '' : c).trim();
+        return /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c) ? c : fallback;
+    }
+
+    function num(v) {
+        var n = Number(v);
+        return v !== null && v !== '' && isFinite(n) ? n : null;
+    }
+
+    function inRailWorld() {
+        var d = window.dynmap;
+        return !!(d && d.world && d.world.name === RAIL_WORLD);
+    }
+
+    // ---------------- データ ----------------
+    // data = {
+    //   stations: { id: { id, name, nameEn, x, z } },   x・z は gameCoords（なければ null）
+    //   byName:   { 照合用の駅名: 駅 },
+    //   lines:    [{ id, name, symbol, circle, color, width, stops: [駅ID...（wp: は除く）], loop, services }],
+    //   via:      { 'A駅ID\nB駅ID': [{ x, z }...] }       A→B の向きの経由点
+    // }
+    var data = null;
+    var loadState = 'idle';   // idle → loading → ready / error
+
+    function buildData(raw) {
+        raw = raw || {};
+        var stations = {}, byName = {};
+        (raw.stations || []).forEach(function (s) {
+            if (!s || s.id == null) return;
+            var gc = s.gameCoords || {};
+            var st = {
+                id: String(s.id),
+                name: String(s.name || s.id),
+                nameEn: s.nameEn ? String(s.nameEn) : '',
+                x: num(gc.x),
+                z: num(gc.z)
+            };
+            if (st.x === null || st.z === null) st.x = st.z = null;
+            stations[st.id] = st;
+            byName[norm(st.name)] = st;
+        });
+
+        var lines = [];
+        (raw.lines || []).forEach(function (l) {
+            if (!l || l.id == null) return;
+            var id = String(l.id);
+            // HP の路線図と同じく、wp:（路線図の上の折れ曲がり点）を除いた並びで駅ナンバリングを数える
+            var stops = (l.stations || []).map(String).filter(function (sid) { return sid.indexOf('wp:') !== 0; });
+            if (!stops.length) return;
+            var type = l.symbolType || (id.indexOf('sb_') === 0 ? 'circle' : 'square');
+            lines.push({
+                id: id,
+                name: String(l.name || id),
+                symbol: l.symbol ? String(l.symbol) : '',
+                circle: type === 'circle',
+                color: safeColor(l.color, '#888888'),
+                width: num(l.strokeWidth) || 6,
+                stops: stops,
+                loop: stops.length > 2 && stops[0] === stops[stops.length - 1],
+                services: (l.services || []).filter(Boolean).map(function (sv) {
+                    return {
+                        name: String(sv.name || ''),
+                        color: safeColor(sv.color, '#5f6368'),
+                        stations: (sv.stations || []).map(String)
+                    };
+                })
+            });
+        });
+
+        // 経由点：[[x, z], ...] か ["x,z", ...]
+        var via = {};
+        (raw.mapVia || []).forEach(function (v) {
+            var b = v && v.between;
+            if (!b || b.length !== 2 || !v.points || !v.points.length) return;
+            var pts = [];
+            v.points.forEach(function (p) {
+                var xz = typeof p === 'string' ? p.split(',') : p;
+                var x = xz ? num(xz[0]) : null, z = xz ? num(xz[1]) : null;
+                if (x !== null && z !== null) pts.push({ x: x, z: z });
+            });
+            if (pts.length) via[String(b[0]) + '\n' + String(b[1])] = pts;
+        });
+
+        return { stations: stations, byName: byName, lines: lines, via: via };
+    }
+
+    function loadScript(src) {
+        return new Promise(function (resolve, reject) {
+            var s = document.createElement('script');
+            s.src = src;
+            s.onload = resolve;
+            s.onerror = function () { reject(new Error('読み込めませんでした: ' + src)); };
+            document.head.appendChild(s);
+        });
+    }
+
+    function requestLoad() {
+        if (loadState !== 'idle') return;
+        loadState = 'loading';
+        var lib = window.jsyaml ? Promise.resolve() : loadScript(YAML_LIB_URL);
+        var text = fetch(DATA_URL).then(function (r) {
+            if (!r.ok) throw new Error('路線図データ ' + r.status);
+            return r.text();
+        });
+        Promise.all([lib, text]).then(function (res) {
+            data = buildData(window.jsyaml.load(res[1]));
+            loadState = 'ready';
+            scheduleDraw();
+            // 開いている詳細があれば、路線の欄・最寄り駅の駅ナンバリングを入れて描き直す
+            var api = S();
+            if (api && api.selectedItem && api.selectedItem() && api.refreshDetail) api.refreshDetail();
+        }).catch(function (e) {
+            loadState = 'error';
+            console.warn('[railway] 路線図のデータを読めませんでした', e);
+        });
+    }
+
+    // ---------------- 駅を探す ----------------
+    function isStationMarker(setKey, m) {
+        if (m && m.place) return m.place.category === 'transport' && m.place.sub === 'station';
+        return setKey === 'station';
+    }
+
+    // 駅名（なければ座標）から YAML の駅を探す
+    function findStation(name, x, z) {
+        if (!data) return null;
+        var st = data.byName[norm(name)];
+        if (st) return st;
+        if (typeof x !== 'number' || typeof z !== 'number') return null;
+        var best = null, bestD = MATCH_RADIUS;
+        for (var id in data.stations) {
+            var s = data.stations[id];
+            if (s.x === null) continue;
+            var d = Math.sqrt((s.x - x) * (s.x - x) + (s.z - z) * (s.z - z));
+            if (d <= bestD) { bestD = d; best = s; }
+        }
+        return best;
+    }
+
+    // YAML の駅に当たる、地図の駅（詳細を開ける形の item）
+    function mapItemForStation(st) {
+        var sets = window.dynmapmarkersets || {};
+        var key = norm(st.name);
+        var best = null, bestD = MATCH_RADIUS;
+        for (var setKey in sets) {
+            var set = sets[setKey];
+            if (!set || !set.markers) continue;
+            for (var id in set.markers) {
+                var m = set.markers[id];
+                if (!isStationMarker(setKey, m) || typeof m.x !== 'number') continue;
+                var item = {
+                    obj: m, id: id, type: 'marker', label: plain(m.label) || '名称なし', desc: '',
+                    setName: set.label || setKey, setKey: setKey, setId: setKey
+                };
+                if (norm(m.place ? m.place.name : m.label) === key) return item;
+                if (st.x !== null) {
+                    var d = Math.sqrt((m.x - st.x) * (m.x - st.x) + (m.z - st.z) * (m.z - st.z));
+                    if (d <= bestD) { bestD = d; best = item; }
+                }
+            }
+        }
+        return best;
+    }
+
+    function linesAt(st) {
+        var out = [];
+        data.lines.forEach(function (l) {
+            var idx = l.stops.indexOf(st.id);
+            if (idx >= 0) out.push({ line: l, index: idx });
+        });
+        return out;
+    }
+
+    function stationName(id) {
+        var s = data.stations[id];
+        return s ? s.name : id;
+    }
+
+    // その駅に停まる種別
+    function servicesAt(line, stationId) {
+        return line.services.filter(function (sv) { return sv.stations.indexOf(stationId) >= 0; });
+    }
+
+    // すべての駅に停まる種別か（各停など）
+    function stopsEverywhere(line, sv) {
+        return line.stops.every(function (id) { return sv.stations.indexOf(id) >= 0; });
+    }
+
+    // ---------------- 画面の部品 ----------------
+    var CHEVRON = '<svg class="rail-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+
+    // 駅ナンバリング（HP の路線図と同じ形：路線の色のふち・上に路線記号・下に番号）。
+    // 路線記号のない路線（BRT など）は、路線の色の小さな印だけ
+    function badgeHtml(line, index, small) {
+        var cls = 'rail-badge' + (line.circle ? ' rail-badge-circle' : '') + (small ? ' rail-badge-sm' : '');
+        var label = line.name + (line.symbol ? ' ' + line.symbol + (index >= 0 ? pad2(index + 1) : '') : '');
+        var style = ' style="--rail-color:' + line.color + '" title="' + esc(label) + '" aria-label="' + esc(label) + '"';
+        if (!line.symbol) return '<span class="' + cls + ' rail-badge-plain"' + style + '></span>';
+        return '<span class="' + cls + '"' + style + '>' +
+            '<span class="rail-badge-sym">' + esc(line.symbol) + '</span>' +
+            (index >= 0 ? '<span class="rail-badge-num">' + pad2(index + 1) + '</span>' : '') +
+            '</span>';
+    }
+
+    function serviceChips(list) {
+        return list.map(function (sv) {
+            return '<span class="rail-service" style="--svc-color:' + sv.color + '">' + esc(sv.name) + '</span>';
+        }).join('');
+    }
+
+    // 方面（終点の駅名）。環状線は「環状運転」
+    function directionText(line, idx) {
+        if (line.loop) return '環状運転';
+        var names = [];
+        if (idx > 0) names.push(stationName(line.stops[0]));
+        if (idx < line.stops.length - 1) names.push(stationName(line.stops[line.stops.length - 1]));
+        return names.length ? names.join('・') + ' 方面' : '';
+    }
+
+    // 停車駅の一覧（縦の線に駅を並べる。今の駅は太字。急行など一部の駅だけに停まる種別は、停まる駅に印）
+    function stopsHtml(line, currentId) {
+        var ids = line.loop ? line.stops.slice(0, -1) : line.stops;
+        var partial = line.services.length > 1 ? line.services.filter(function (sv) { return !stopsEverywhere(line, sv); }) : [];
+        var items = ids.map(function (id, i) {
+            var cur = id === currentId;
+            var chips = serviceChips(partial.filter(function (sv) { return sv.stations.indexOf(id) >= 0; }));
+            return '<li class="rail-stop' + (cur ? ' current' : '') + '">' +
+                '<button type="button" class="rail-stop-btn" data-station="' + esc(id) + '"' + (cur ? ' aria-current="true"' : '') + '>' +
+                    '<span class="rail-stop-dot" aria-hidden="true"></span>' +
+                    '<span class="rail-stop-name">' + esc(stationName(id)) + '</span>' +
+                    chips +
+                    (line.symbol ? '<span class="rail-stop-num">' + esc(line.symbol) + pad2(i + 1) + '</span>' : '') +
+                '</button></li>';
+        });
+        if (line.loop) {
+            items.push('<li class="rail-stop rail-stop-note"><span class="rail-stop-dot" aria-hidden="true"></span>' +
+                '<span class="rail-stop-name">' + esc(stationName(ids[0])) + ' に戻ります</span></li>');
+        }
+        return '<ol class="rail-stop-list" style="--rail-color:' + line.color + '">' + items.join('') + '</ol>';
+    }
+
+    // ---- 駅の詳細の「路線」の欄 ----
+    window.inesabaRailStationHtml = function (item, point) {
+        if (!inRailWorld()) return '';
+        if (!data) {
+            requestLoad();   // 読み終わったら refreshDetail で描き直す
+            return '';
+        }
+        var name = item.obj && item.obj.place ? item.obj.place.name : item.label;
+        var st = findStation(name, point && point.x, point && point.z);
+        if (!st) return '';
+        var at = linesAt(st);
+        if (!at.length) return '';
+        var html = '<div class="rail-section"><div class="rail-title">路線</div>';
+        at.forEach(function (a) {
+            var l = a.line;
+            var svs = l.services.length ? servicesAt(l, st.id) : [];
+            var dir = directionText(l, a.index);
+            html += '<div class="rail-line">' +
+                '<button type="button" class="rail-line-head" aria-expanded="false" title="停車駅を見る">' +
+                    badgeHtml(l, a.index) +
+                    '<span class="rail-line-text">' +
+                        '<span class="rail-line-name">' + esc(l.name) + '</span>' +
+                        '<span class="rail-line-sub">' + serviceChips(svs) + (dir ? '<span class="rail-line-dir">' + esc(dir) + '</span>' : '') + '</span>' +
+                    '</span>' +
+                    CHEVRON +
+                '</button>' +
+                '<div class="rail-stops" hidden>' + stopsHtml(l, st.id) + '</div>' +
+            '</div>';
+        });
+        return html + '</div>';
+    };
+
+    // ---- 最寄り駅の行の駅ナンバリング ----
+    window.inesabaRailBadgesHtml = function (name, x, z) {
+        if (!data || !inRailWorld()) {
+            if (!data) requestLoad();
+            return '';
+        }
+        var st = findStation(name, x, z);
+        if (!st) return '';
+        var at = linesAt(st);
+        if (!at.length) return '';
+        return '<span class="rail-badges">' + at.map(function (a) { return badgeHtml(a.line, a.index, true); }).join('') + '</span>';
+    };
+
+    // ---- 詳細に入れた欄のボタン ----
+    window.inesabaRailBind = function (panel) {
+        panel.querySelectorAll('.rail-line-head').forEach(function (btn) {
+            btn.onclick = function (e) {
+                e.stopPropagation();
+                var stops = this.parentNode.querySelector('.rail-stops');
+                if (!stops) return;
+                stops.hidden = !stops.hidden;
+                this.classList.toggle('open', !stops.hidden);
+                this.setAttribute('aria-expanded', stops.hidden ? 'false' : 'true');
+            };
+        });
+        panel.querySelectorAll('.rail-stop-btn[data-station]').forEach(function (btn) {
+            btn.onclick = function (e) {
+                e.stopPropagation();
+                if (this.getAttribute('aria-current')) return;
+                openStation(this.getAttribute('data-station'));
+            };
+        });
+    };
+
+    // 一覧の駅を押したとき：地図の駅があればその詳細へ。なければ YAML の座標へ地図を動かす
+    function openStation(id) {
+        var st = data && data.stations[id];
+        if (!st) return;
+        var api = S();
+        var item = mapItemForStation(st);
+        if (item && api) {
+            api.showDetailPanel(item);
+            api.navigateToMarker(item);
+            return;
+        }
+        var d = window.dynmap;
+        if (st.x !== null && d && d.map) {
+            var ll = d.getProjection().fromLocationToLatLng({ x: st.x, y: 64, z: st.z });
+            if (api && api.setViewInVisibleArea) api.setViewInVisibleArea(ll, Math.max(d.map.getZoom(), 4));
+            else d.map.setView(ll, Math.max(d.map.getZoom(), 4));
+        }
+    }
+
+    // ---------------- 地図の路線（オーバーレイ「鉄道路線」）----------------
+    var visible = (function () {
+        try {
+            var v = localStorage.getItem(STORAGE_KEY);
+            return v === null ? true : v === '1';
+        } catch (e) { return true; }
+    })();
+    var layer = null;
+    var drawTimer = null;
+
+    window.inesabaExtraOverlays = window.inesabaExtraOverlays || [];
+    window.inesabaExtraOverlays.push({
+        key: 'railway',
+        label: '鉄道路線',
+        isVisible: function () { return visible; },
+        setVisible: function (on) {
+            visible = !!on;
+            try { localStorage.setItem(STORAGE_KEY, visible ? '1' : '0'); } catch (e) { /* 覚えられなくても表示は切り替える */ }
+            scheduleDraw();
+        }
+    });
+
+    function scheduleDraw() {
+        if (drawTimer) return;
+        drawTimer = setTimeout(function () {
+            drawTimer = null;
+            draw();
+        }, 30);
+    }
+
+    // 駅の高さ（俯瞰マップでは Y で位置が変わるので、地図の駅の Y を使う。なければ 64）
+    function stationY(st) {
+        var item = mapItemForStation(st);
+        return item && typeof item.obj.y === 'number' ? item.obj.y : 64;
+    }
+
+    // 2 つの駅の間の経由点（A→B の向き。B→A で書いてあれば逆にする）
+    function viaPoints(p, q) {
+        var pts = data.via[p.id + '\n' + q.id];
+        if (pts) return pts;
+        var rev = data.via[q.id + '\n' + p.id];
+        return rev ? rev.slice().reverse() : [];
+    }
+
+    // 路線ごとの折れ線（ゲーム内座標。駅と経由点）。gameCoords のない駅のところで切れる
+    //   runs = [{ line, li（路線の番号）, pts: [{ x, y, z, st（駅のときだけ）}] }]
+    function buildRuns(ys) {
+        var runs = [];
+        data.lines.forEach(function (l, li) {
+            var pts = [];
+            function flush() {
+                if (pts.length > 1) runs.push({ line: l, li: li, pts: pts });
+                pts = [];
+            }
+            function add(pt) {
+                var last = pts[pts.length - 1];
+                if (last && Math.abs(last.x - pt.x) < 0.5 && Math.abs(last.z - pt.z) < 0.5) {
+                    if (pt.st) last.st = pt.st;
+                    return;
+                }
+                pts.push(pt);
+            }
+            for (var i = 0; i < l.stops.length; i++) {
+                var st = data.stations[l.stops[i]];
+                if (!st || st.x === null) { flush(); continue; }
+                var prev = pts.length ? pts[pts.length - 1].st : null;
+                if (prev) {
+                    var my = (ys[prev.id] + ys[st.id]) / 2;
+                    viaPoints(prev, st).forEach(function (v) { add({ x: v.x, z: v.z, y: my }); });
+                }
+                add({ x: st.x, z: st.z, y: ys[st.id], st: st });
+            }
+            flush();
+        });
+        return runs;
+    }
+
+    // 2 本の線分（ゲーム内座標）が、同じ線路の上で重なっているか
+    var OVERLAP_ANGLE = 0.05;   // これより小さい角度（ラジアン、約 3°）なら平行
+    var OVERLAP_DIST = 6;       // 平行で、これ以内（ブロック）なら同じ線路
+    var OVERLAP_MIN = 24;       // これ以上（ブロック）重なっていれば並べる（駅で接しているだけのものは並べない）
+    function piecesOverlap(a0, a1, b0, b1) {
+        var ux = a1.x - a0.x, uz = a1.z - a0.z, la = Math.sqrt(ux * ux + uz * uz);
+        var vx = b1.x - b0.x, vz = b1.z - b0.z, lb = Math.sqrt(vx * vx + vz * vz);
+        if (la < 1 || lb < 1) return false;
+        ux /= la; uz /= la;
+        if (Math.abs(ux * vz - uz * vx) / lb > OVERLAP_ANGLE) return false;
+        if (Math.abs((b0.x - a0.x) * uz - (b0.z - a0.z) * ux) > OVERLAP_DIST) return false;
+        var t0 = (b0.x - a0.x) * ux + (b0.z - a0.z) * uz, t1 = (b1.x - a0.x) * ux + (b1.z - a0.z) * uz;
+        return Math.min(la, Math.max(t0, t1)) - Math.max(0, Math.min(t0, t1)) > OVERLAP_MIN;
+    }
+
+    // 線分ごとの横のずらし（px）。同じ線路の上を走る路線は、YAML の順に左から並べる。
+    // 左右は線分の向きによらず「西→東（同じなら北→南）に見て」で決めるので、駅ごとに入れかわらない
+    function pieceOffsets(runs) {
+        var pieces = [];
+        runs.forEach(function (r) {
+            r.offsets = [];
+            for (var i = 1; i < r.pts.length; i++) pieces.push({ run: r, i: i - 1, a: r.pts[i - 1], b: r.pts[i] });
+        });
+        pieces.forEach(function (p) {
+            var lis = [p.run.li];
+            var widest = lineWidth(p.run.line);
+            pieces.forEach(function (q) {
+                if (lis.indexOf(q.run.li) >= 0 || !piecesOverlap(p.a, p.b, q.a, q.b)) return;
+                lis.push(q.run.li);
+                widest = Math.max(widest, lineWidth(q.run.line));
+            });
+            lis.sort(function (x, y) { return x - y; });
+            var canonical = p.b.x > p.a.x || (p.b.x === p.a.x && p.b.z > p.a.z);
+            var off = (lis.indexOf(p.run.li) - (lis.length - 1) / 2) * (widest + LINE_GAP);
+            p.run.offsets[p.i] = canonical ? off : -off;
+        });
+    }
+
+    // 線分ごとに横へずらした折れ線（px）。角は、ずらした 2 本の線の交わるところでつなぐ
+    function offsetPath(px, offs) {
+        var segs = [];
+        for (var i = 0; i < px.length - 1; i++) {
+            var a = px[i], b = px[i + 1];
+            var dx = b.x - a.x, dy = b.y - a.y, len = Math.sqrt(dx * dx + dy * dy);
+            if (len < 0.01) continue;
+            dx /= len; dy /= len;
+            var o = offs[i] || 0;
+            segs.push({ a: L.point(a.x - dy * o, a.y + dx * o), b: L.point(b.x - dy * o, b.y + dx * o), dx: dx, dy: dy, at: b });
+        }
+        if (!segs.length) return [];
+        var out = [segs[0].a];
+        for (var k = 1; k < segs.length; k++) {
+            var s1 = segs[k - 1], s2 = segs[k];
+            var cross = s1.dx * s2.dy - s1.dy * s2.dx;
+            var joint = null;
+            if (Math.abs(cross) > 1e-3) {
+                var t = ((s2.a.x - s1.a.x) * s2.dy - (s2.a.y - s1.a.y) * s2.dx) / cross;
+                joint = L.point(s1.a.x + s1.dx * t, s1.a.y + s1.dy * t);
+                if (joint.distanceTo(s1.at) > 24) joint = null;   // 鋭い角でとがりすぎるときは、つながずに折る
+            }
+            if (joint) {
+                out.push(joint);
+            } else {
+                out.push(s1.b);
+                if (s1.b.distanceTo(s2.a) > 0.5) out.push(s2.a);
+            }
+        }
+        out.push(segs[segs.length - 1].b);
+        return out;
+    }
+
+    function lineWidth(l) { return Math.max(2, l.width * LINE_SCALE); }
+
+    function draw() {
+        var d = window.dynmap;
+        if (!d || !d.map || !window.L) return;
+        var map = d.map;
+        if (!map.getPane('inesabaRail')) {
+            // Dynmap の領域（overlayPane = 400）より上、ピン（markerPane = 600）より下
+            var pane = map.createPane('inesabaRail');
+            pane.style.zIndex = 450;
+        }
+        if (layer) {
+            map.removeLayer(layer);
+            layer = null;
+        }
+        if (!visible || !data || !inRailWorld()) return;
+
+        var proj = d.getProjection();
+        var zoom = map.getZoom();
+        // 近づくと地図の線路そのものが見える（線は駅と駅をまっすぐ結んだだけなので、ずれが目立つ）ので、薄くする
+        var fromMax = map.getMaxZoom() - zoom;
+        var opacity = fromMax < 0.5 ? 0.3 : fromMax < 1.5 ? 0.5 : fromMax < 2.5 ? 0.75 : 0.92;
+        layer = L.layerGroup();
+
+        var ys = {};
+        for (var sid in data.stations) {
+            if (data.stations[sid].x !== null) ys[sid] = stationY(data.stations[sid]);
+        }
+        function toPx(p) {
+            return map.project(proj.fromLocationToLatLng({ x: p.x, y: p.y, z: p.z }), zoom);
+        }
+
+        var runs = buildRuns(ys);
+        pieceOffsets(runs);
+        runs.forEach(function (r) {
+            r.latlngs = offsetPath(r.pts.map(toPx), r.offsets).map(function (pt) { return map.unproject(pt, zoom); });
+        });
+
+        // 白いふち → 色の線（太い路線を先に描いて、細い地下鉄などが上に来るように）
+        var order = runs.filter(function (r) { return r.latlngs.length > 1; });
+        order.sort(function (p, q) { return lineWidth(q.line) - lineWidth(p.line) || p.li - q.li; });
+        order.forEach(function (r) {
+            L.polyline(r.latlngs, {
+                pane: 'inesabaRail', color: '#ffffff', weight: lineWidth(r.line) + CASING, opacity: opacity * 0.9,
+                lineCap: 'round', lineJoin: 'round', interactive: false
+            }).addTo(layer);
+        });
+        order.forEach(function (r) {
+            var l = r.line;
+            L.polyline(r.latlngs, {
+                pane: 'inesabaRail', color: l.color, weight: lineWidth(l), opacity: opacity,
+                lineCap: 'round', lineJoin: 'round'
+            }).bindTooltip(esc(l.name + (l.symbol ? '（' + l.symbol + '）' : '')), { sticky: true, className: 'rail-tooltip', direction: 'top' })
+                .addTo(layer);
+        });
+
+        // 駅の白い丸（線の上。ピンの下）
+        var done = {};
+        runs.forEach(function (r) {
+            r.pts.forEach(function (p) {
+                if (!p.st || done[p.st.id]) return;
+                done[p.st.id] = true;
+                L.circleMarker(proj.fromLocationToLatLng({ x: p.x, y: p.y, z: p.z }), {
+                    pane: 'inesabaRail', radius: 3.5, color: '#3c4043', weight: 1.5, opacity: opacity,
+                    fillColor: '#ffffff', fillOpacity: opacity, interactive: false
+                }).addTo(layer);
+            });
+        });
+
+        layer.addTo(map);
+    }
+
+    // ---------------- はじめ ----------------
+    function init() {
+        var d = window.dynmap;
+        d.map.on('zoomend', scheduleDraw);
+        // マップの種類・ワールドが変わったら引き直す（Dynmap のマーカーも作り直される。駅の Y もそこから取る）
+        $(d).bind('mapchanged worldchanged markersupdated', scheduleDraw);
+        requestLoad();
+    }
+
+    (function waitForDynmap(tries) {
+        if (window.dynmap && window.dynmap.map && window.L && window.$ && window.inesabaSearch) {
+            init();
+        } else if (tries < 200) {
+            setTimeout(function () { waitForDynmap(tries + 1); }, 100);
+        }
+    })(0);
+})();

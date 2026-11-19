@@ -1,0 +1,304 @@
+/*
+ * いねさばマップ：鉄道の見た目（railway.js が読み込む）
+ *   1. 駅ナンバリング（HP の路線図と同じ形）
+ *   2. 駅の詳細の「路線」の欄と、停車駅の一覧
+ *   3. 地図の路線の名前（カーソルを乗せたとき）
+ */
+
+/* =====================================================================
+   1. 駅ナンバリング：路線の色のふち・上に路線記号・下に番号
+   ===================================================================== */
+.rail-badge {
+    --rail-color: #888;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    border: 2.5px solid var(--rail-color);
+    border-radius: 5px;
+    background: #fff;
+    color: #202124;
+    font-family: Arial, 'Helvetica Neue', sans-serif;
+    font-weight: 800;
+    line-height: 1;
+    user-select: none;
+}
+
+.rail-badge-circle {
+    border-radius: 50%;
+}
+
+.rail-badge-sym {
+    font-size: 9px;
+}
+
+.rail-badge-num {
+    margin-top: 1px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 路線記号のない路線（BRT など）は、路線の色の印だけ */
+.rail-badge-plain {
+    border-width: 0;
+    background: var(--rail-color);
+    transform: scale(0.72);
+}
+
+/* 小さい形（最寄り駅の行） */
+.rail-badge-sm {
+    width: 22px;
+    height: 22px;
+    border-width: 2px;
+    border-radius: 4px;
+}
+
+.rail-badge-sm.rail-badge-circle {
+    border-radius: 50%;
+}
+
+.rail-badge-sm .rail-badge-sym {
+    font-size: 7px;
+}
+
+.rail-badge-sm .rail-badge-num {
+    margin-top: 0;
+    font-size: 9px;
+}
+
+.rail-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 3px;
+}
+
+/* =====================================================================
+   2. 駅の詳細の「路線」の欄
+   ===================================================================== */
+.rail-section {
+    padding: 12px 16px 6px;
+    border-bottom: 1px solid #f1f3f4;
+}
+
+.rail-title {
+    margin-bottom: 4px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #202124;
+}
+
+.rail-line-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: calc(100% + 16px);
+    margin: 0 -8px;
+    padding: 7px 8px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    font-family: inherit;
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
+}
+
+.rail-line-head:hover {
+    background: #f1f3f4;
+}
+
+.rail-line-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.rail-line-name {
+    font-size: 14px;
+    line-height: 1.3;
+    color: #202124;
+}
+
+.rail-line-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    line-height: 16px;
+    color: #5f6368;
+}
+
+.rail-line-dir {
+    margin-left: 2px;
+}
+
+/* 種別（急行・各停など）。色は YAML の services の color */
+.rail-service {
+    --svc-color: #5f6368;
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 3px;
+    background: var(--svc-color);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
+.rail-chevron {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    color: #5f6368;
+    transition: transform 0.2s;
+}
+
+.rail-line-head.open .rail-chevron {
+    transform: rotate(180deg);
+}
+
+/* ---- 停車駅の一覧（縦の線に駅を並べる）---- */
+.rail-stops {
+    padding: 2px 0 8px;
+}
+
+.rail-stop-list {
+    --rail-color: #888;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rail-stop-btn,
+.rail-stop-note {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: calc(100% + 8px);
+    margin-right: -8px;
+    padding: 4px 8px 4px 0;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    font-family: inherit;
+    text-align: left;
+    color: inherit;
+}
+
+.rail-stop-btn {
+    cursor: pointer;
+}
+
+.rail-stop-btn:hover {
+    background: #f1f3f4;
+}
+
+.rail-stop.current .rail-stop-btn {
+    cursor: default;
+    background: none;
+}
+
+/* 線と駅の丸（ナンバリングの幅に合わせて、線は真ん中） */
+.rail-stop-dot {
+    position: relative;
+    flex-shrink: 0;
+    align-self: stretch;
+    width: 30px;
+    min-height: 22px;
+    margin: -4px 0;
+}
+
+.rail-stop-dot::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 4px;
+    margin-left: -2px;
+    background: var(--rail-color);
+}
+
+.rail-stop:first-child .rail-stop-dot::before {
+    top: 50%;
+}
+
+.rail-stop:last-child .rail-stop-dot::before {
+    bottom: 50%;
+}
+
+.rail-stop-dot::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    box-sizing: border-box;
+    width: 11px;
+    height: 11px;
+    border: 2.5px solid var(--rail-color);
+    border-radius: 50%;
+    background: #fff;
+    transform: translate(-50%, -50%);
+}
+
+.rail-stop.current .rail-stop-dot::after {
+    width: 15px;
+    height: 15px;
+    border: 3px solid #fff;
+    background: var(--rail-color);
+    box-shadow: 0 0 0 2px var(--rail-color);
+}
+
+.rail-stop-name {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #202124;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rail-stop.current .rail-stop-name {
+    font-weight: 700;
+}
+
+.rail-stop-num {
+    flex-shrink: 0;
+    margin-left: auto;
+    font-size: 11px;
+    color: #80868b;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 環状線の「〇〇に戻ります」 */
+.rail-stop-note .rail-stop-dot::after {
+    display: none;
+}
+
+.rail-stop-note .rail-stop-name {
+    font-size: 12px;
+    color: #5f6368;
+}
+
+/* =====================================================================
+   3. 地図の路線の名前（カーソルを乗せたとき）
+   ===================================================================== */
+.leaflet-tooltip.rail-tooltip {
+    padding: 3px 8px;
+    border: none;
+    border-radius: 6px;
+    box-shadow: 0 1px 4px rgba(60, 64, 67, 0.3);
+    font-size: 12px;
+    font-weight: 600;
+    color: #202124;
+}

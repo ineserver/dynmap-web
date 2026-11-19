@@ -8,9 +8,12 @@
         var self = document.currentScript && document.currentScript.src;
         if (!self || window.inesabaWebmapRequested) return;
         window.inesabaWebmapRequested = true;
-        var s = document.createElement('script');
-        s.src = self.replace(/custom-search\.js(\?.*)?$/, 'webmap.js?_=' + new Date().getTime());
-        document.head.appendChild(s);
+        // railway.js（駅に何線が走っているか・地図の路線）も同じように読む
+        ['webmap.js', 'railway.js'].forEach(function (name) {
+            var s = document.createElement('script');
+            s.src = self.replace(/custom-search\.js(\?.*)?$/, name + '?_=' + new Date().getTime());
+            document.head.appendChild(s);
+        });
         // 追加の見た目（ui-refresh.css）と、スマホを Google マップのアプリの形にする見た目（mobile-app.css）。
         // js/inesaba.js が入れた dynmap_style.css より後ろに置くので、同じ強さの指定ならこちらが勝つ
         ['ui-refresh.css', 'mobile-app.css'].forEach(function (name) {
@@ -962,6 +965,14 @@
         html += 'プレイヤー';
         html += '</div>';
 
+        // ほかのファイルが足すオーバーレイ（railway.js の「鉄道路線」など。{ key, label, isVisible(), setVisible(on) }）
+        (window.inesabaExtraOverlays || []).forEach(function (o) {
+            html += '<div class="control-item overlay-item" data-extra="' + escapeHtml(o.key) + '">';
+            html += '<input type="checkbox" ' + (o.isVisible() ? 'checked' : '') + '>';
+            html += escapeHtml(o.label);
+            html += '</div>';
+        });
+
         // マーカーセット
         if (window.dynmapmarkersets) {
             for (var setKey in window.dynmapmarkersets) {
@@ -1002,6 +1013,15 @@
         // チェックボックスそのものを押したときは、ブラウザがもう切り替えているので反転しない
         if (!e || e.target !== checkbox) {
             checkbox.checked = !checkbox.checked;
+        }
+
+        // ほかのファイルが足したオーバーレイ
+        var extraKey = item.getAttribute('data-extra');
+        if (extraKey) {
+            (window.inesabaExtraOverlays || []).forEach(function (o) {
+                if (o.key === extraKey) o.setVisible(checkbox.checked);
+            });
+            return;
         }
 
         // プレイヤー表示の切り替え
@@ -2419,6 +2439,13 @@
         }
         if (descHtml) content += '<div class="detail-desc">' + descHtml + '</div>';
 
+        // 駅か（駅には「路線」の欄を出し、最寄り駅の行は出さない）
+        var isStation = key === 'station' || key === 'seiti' || String(item.setName || '').indexOf('駅') >= 0 ||
+            !!(place && place.category === 'transport' && place.sub === 'station');
+
+        // 路線（その駅に走っている路線・駅ナンバリング・停車駅。railway.js）
+        if (isStation && window.inesabaRailStationHtml) content += window.inesabaRailStationHtml(item, point) || '';
+
         // アイコン付きの項目（Google マップと同じく、何の項目かはアイコンで示し、文字は値だけ。
         // 項目の名前（「最寄り駅」「土地」など）は、マウスを乗せたときに出る title に回す）
         var rows = '';
@@ -2440,14 +2467,14 @@
             if (window.inesabaDetailRows) window.inesabaDetailRows(item, point, row);
 
             // 最寄り駅（駅そのものには出さない）
-            var isStation = key === 'station' || key === 'seiti' || String(item.setName || '').indexOf('駅') >= 0 ||
-                !!(place && place.category === 'transport' && place.sub === 'station');
             if (!isStation) {
                 var st = findNearestStation(point.x, point.z);
                 if (st) {
-                    // 駅名と、駅から見たその場所の向き・距離（「約」や徒歩の時間は出さない。座標から出した正確な直線距離）
+                    // 駅名と、駅から見たその場所の向き・距離（「約」や徒歩の時間は出さない。座標から出した正確な直線距離）。
+                    // 下に、その駅の路線の駅ナンバリング（railway.js）
                     row('train', labelHtml(st.label) + '<span class="detail-meta">' + dirArrowHtml(point.x - st.x, point.z - st.z) +
-                        formatNumber(st.distance) + ' ブロック</span>', '', '', '最寄り駅');
+                        formatNumber(st.distance) + ' ブロック</span>',
+                        window.inesabaRailBadgesHtml ? window.inesabaRailBadgesHtml(st.label, st.x, st.z) : '', '', '最寄り駅');
                 }
             }
 
@@ -2528,6 +2555,7 @@
 
         panel.querySelector('.detail-content').innerHTML = content;
         if (window.inesabaDetailBind) window.inesabaDetailBind(panel, item, point);
+        if (window.inesabaRailBind) window.inesabaRailBind(panel);   // 路線の欄（railway.js）
         if (window.inesabaFillListReactions) window.inesabaFillListReactions(panel);   // 付近のスポットのリアクション（webmap.js）
         panel.querySelectorAll('.detail-more-btn').forEach(function (btn) {
             btn.onclick = function (e) {
