@@ -67,6 +67,7 @@
 
     var POS_POLL_MS = 5000;        // 現在地を聞く間隔（ふだん）
     var POS_POLL_FAST_MS = 2000;   // 現在地ボタンを押している間
+    var POS_POLL_NAV_MS = 1000;    // 経路のナビ（route.js）の間
     var ME_POLL_MS = 120000;       // 保存・ホームなどを読み直す間隔
     var PLACES_POLL_MS = 60000;    // 場所を読み直す間隔
 
@@ -981,7 +982,7 @@
     function positionLoop() {
         // 現在地ボタンを押している間と、経路のナビ（route.js）の間は、速く聞く
         var navigating = !!(window.inesabaRouteNavigating && window.inesabaRouteNavigating());
-        var wait = locateState !== 'off' || navigating ? POS_POLL_FAST_MS : POS_POLL_MS;
+        var wait = navigating ? POS_POLL_NAV_MS : locateState !== 'off' ? POS_POLL_FAST_MS : POS_POLL_MS;
         var job = (!document.hidden && me.linked) ? fetchPosition() : Promise.resolve();
         job.then(function () { setTimeout(positionLoop, wait); }, function () { setTimeout(positionLoop, wait); });
     }

@@ -10,7 +10,7 @@
  * 手段は電車だけ（道路のデータがないので、徒歩・車は出さない）。
  *
  * ナビ：出発地が「現在地」のときは、ルートに「開始」が出る。上に今やること（歩く向きと残りのブロック数／乗る路線・
- * あと何駅・次の駅）、下に目的地までの残りと「終了」。ゲームの中の位置（webmap.js が 2 秒おきに聞く）で、駅や目的地に
+ * あと何駅・次の駅）、下に目的地までの残りと「終了」。ゲームの中の位置（webmap.js がナビの間は 1 秒おきに聞く）で、駅や目的地に
  * 近づいたら次の案内へ進み、ルートから大きく外れたら今いる場所から探し直す。地図はプレイヤーについていく。
  * 向きは、プレイヤーが向いている方向から見た向き（右前・左 など）。スマホの画面は、ナビの間は消えないようにする。
  *
@@ -739,10 +739,11 @@
     };
 
     // ---------------- ナビ ----------------
-    var NAV_TICK_MS = 1000;         // 位置を見に行く間隔（位置そのものは webmap.js が 2 秒おきに聞く）
+    var NAV_TICK_MS = 500;          // 位置を見に行く間隔（位置そのものは webmap.js が 1 秒おきに聞く）
     var ARRIVE_STATION = 24;        // 駅にこれだけ近づいたら、その駅に着いたとみなす（ブロック）
     var ARRIVE_DEST = 12;           // 目的地にこれだけ近づいたら、着いたとみなす
     var BOARD_NEAR = 40;            // 乗る駅のこれだけ近くにいる間は「〇〇に乗る」と出す
+    var ON_LINE = 16;               // 線路からこれだけ以内なら、その電車に乗っているとみなす（画面を裏にしていた間に乗ったときなど）
     var OFF_ROUTE = 150;            // ルートからこれだけ外れたら、探し直す
     var REROUTE_GAP_MS = 15000;     // 探し直しは、これより短い間隔ではしない
     var NAV_ZOOM = 4;               // ナビを始めたときの地図の寄り
@@ -899,6 +900,17 @@
             for (var j = nav.steps.length - 2; j >= nav.step; j--) {
                 var an = stepAnchor(nav.steps[j]);
                 if (an && dist(pos, an.p) <= an.r) { nav.step = j + 1; break; }
+            }
+            // 先の電車にもう乗っていたら（画面を裏にしていた間に乗った・歩く案内を飛ばした）、その乗る案内へ進める。
+            // 今の案内が乗る区間で、その線路の上にいるときは進めない（同じ線路を走る路線を取り違えないように）
+            var cur = nav.steps[nav.step];
+            if (!(cur.type === 'ride' && rideProgress(pos, cur.ride).off <= ON_LINE)) {
+                for (var q = nav.steps.length - 1; q > nav.step; q--) {
+                    var later = nav.steps[q];
+                    if (later.type !== 'ride') continue;
+                    var lp = rideProgress(pos, later.ride), lb = stationPoint(later.ride.board.key);
+                    if (lp.off <= ON_LINE && !(lb && dist(pos, lb) <= BOARD_NEAR)) { nav.step = q; break; }
+                }
             }
             var st = nav.steps[nav.step];
             if (st.type === 'walk') {
