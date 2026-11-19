@@ -13,6 +13,7 @@
  *   window.inesabaRailBadgesHtml(name)         … 最寄り駅の行の駅番号（HTML）
  *   window.inesabaRailBind(panel)              … 詳細に入れた欄のボタンを動かす
  *   window.inesabaExtraOverlays                … オーバーレイの一覧に「鉄道路線」を足す
+ * 経路検索は route.js（このファイルが読み込む）。路線のデータや部品は window.inesabaRail で渡す。
  * railway.yaml の文字（駅名・路線名など）も、innerHTML に入れる前に必ず esc() を通す。
  */
 (function () {
@@ -361,6 +362,7 @@
 
     // ---- 詳細に入れた欄のボタン ----
     window.inesabaRailBind = function (panel) {
+        if (window.inesabaRouteBind) window.inesabaRouteBind(panel);   // 経路の欄（route.js）
         panel.querySelectorAll('.rail-line-head').forEach(function (btn) {
             btn.onclick = function (e) {
                 e.stopPropagation();
@@ -398,6 +400,7 @@
     })();
     var layer = null;
     var drawTimer = null;
+    var dimmed = false;   // 経路を出している間は、路線を薄くする（route.js）
 
     window.inesabaExtraOverlays = window.inesabaExtraOverlays || [];
     window.inesabaExtraOverlays.push({
@@ -557,6 +560,7 @@
         // 近づくと地図の線路そのものが見える（線は駅と経由点を結んだだけなので、ずれが目立つ）ので、薄くする
         var fromMax = map.getMaxZoom() - zoom;
         var opacity = fromMax < 0.5 ? 0.3 : fromMax < 1.5 ? 0.5 : fromMax < 2.5 ? 0.75 : 0.92;
+        if (dimmed) opacity *= 0.4;
         layer = L.layerGroup();
 
         function toPx(p) {
@@ -603,6 +607,26 @@
         layer.addTo(map);
     }
 
+    // ---------------- ほかのファイル（route.js）への窓口 ----------------
+    window.inesabaRail = {
+        data: function () { return data; },          // 読み終わるまでは null
+        esc: esc,
+        plain: plain,
+        norm: norm,
+        inRailWorld: inRailWorld,
+        transportIndex: transportIndex,
+        trackPoints: function (a, b) { return data ? trackPoints(a, b) : []; },
+        stopBadges: stopBadges,
+        serviceChips: serviceChips,
+        lineWidth: lineWidth,
+        setDim: function (on) {
+            on = !!on;
+            if (on === dimmed) return;
+            dimmed = on;
+            scheduleDraw();
+        }
+    };
+
     // ---------------- はじめ ----------------
     function init() {
         var d = window.dynmap;
@@ -610,6 +634,10 @@
         // マップの種類・ワールドが変わったとき、地図の場所（駅）が読み直されたときに引き直す
         $(d).bind('mapchanged worldchanged markersupdated', scheduleDraw);
         requestLoad();
+        // 経路検索（route.js）
+        var s = document.createElement('script');
+        s.src = sibling('route.js');
+        document.head.appendChild(s);
     }
 
     (function waitForDynmap(tries) {

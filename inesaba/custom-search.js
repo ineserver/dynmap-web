@@ -2307,6 +2307,11 @@
         }
         var target = findToggleTarget();
         var buttons = [{ id: 'nearby', icon: 'nearby', label: '付近を検索', primary: true }];
+        // 「経路」（railway.js。経済ワールドの場所だけ）
+        if (window.inesabaRouteButton) {
+            var routeBtn = window.inesabaRouteButton(item);
+            if (routeBtn) buttons.push(routeBtn);
+        }
         // 「保存」など webmap.js のボタン（{ id, label, svg（24×24 の線画）, active }）
         if (window.inesabaDetailButtons) {
             window.inesabaDetailButtons(item).forEach(function (b) { buttons.push(b); });
@@ -2339,6 +2344,8 @@
             searchNearby(location);
         } else if (action === 'switch' && target) {
             d.selectMapAndPan(target, location);
+        } else if (action === 'route' && window.inesabaRouteOpen) {
+            window.inesabaRouteOpen(item, point);
         } else if (action === 'measure') {
             if (window.inesabaStartMeasure) window.inesabaStartMeasure({ x: point.x, z: point.z });
         } else if (action === 'share') {
@@ -2425,6 +2432,9 @@
         panel.querySelector('.detail-subtitle').textContent = subtitle.filter(Boolean).join(' · ');
 
         var content = '';
+
+        // 経路（「経路」を押した場所だけ。出発地の入力と、乗る路線・乗り換え。railway.js）
+        if (window.inesabaRouteHtml) content += window.inesabaRouteHtml(item, point) || '';
 
         // 説明（お店は PR 文と店舗説明。それ以外はマーカーの説明を、HTML ではなく文字として出す）
         var descHtml = '';
@@ -3190,7 +3200,10 @@
         },
         chooseCategory: chooseCategory,
         activeCategory: function () { return activeCategory; },
-        openPlaceFromUrl: openPlaceFromUrl
+        openPlaceFromUrl: openPlaceFromUrl,
+        // スマホの詳細のシートの高さ（'min' / 'mid' / 'full'）と、地図の見えている部分（railway.js の経路で使う）
+        setSheetState: setSheetState,
+        visibleMapRect: visibleMapRect
     };
 
     // ■ 場所ごとのリンク
