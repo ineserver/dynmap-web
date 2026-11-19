@@ -80,17 +80,19 @@
 /* =====================================================================
    2. 駅の詳細の「路線」の欄
    ===================================================================== */
+/* 「路線」は 1 つのかたまり。見出しの大きさ・下のすき間と、下の情報の行との間の線は、
+   ほかのかたまり（リアクション・付近のスポット・この場所の情報）とそろえる */
 .rail-section {
     padding: 12px 16px 6px;
-    border-bottom: 1px solid #f1f3f4;
+    border-bottom: 1px solid #e8eaed;
 }
 
 .rail-title {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 4px;
-    font-size: 15px;
+    margin-bottom: 3px;          /* 下の行の上のすき間（7px）と合わせて、ほかの見出しと同じ 10px */
+    font-size: 16px;
     font-weight: 600;
     color: #202124;
 }
