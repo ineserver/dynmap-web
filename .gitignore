@@ -1,6 +1,11 @@
-# Dynmap 本体のファイル（index.html・js/map.js・css/・tiles/ など）は、Dynmap が起動のときに展開するので追跡しない。
-# 追跡するのは、いねさば用のファイル（inesaba/・js/inesaba.js・js/inesaba-markers.js）と、この 2 つだけ
+# このリポジトリは Dynmap の web フォルダ（plugins/dynmap/web）にそのまま clone して使う。
+# web フォルダには Dynmap 本体のファイル（index.html, js/map.js, tiles/ など）も並ぶが、
+# それらは Dynmap が管理するので、ここでは「いねさば用に足したファイル」だけを追跡する。
+
+# いったん全部無視して…
 /*
+
+# …いねさば用のファイルだけ追跡する
 !/.gitignore
 !/readme.md
 !/inesaba/
