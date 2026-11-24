@@ -1,0 +1,5591 @@
+/* Noto Sans JP フォント読み込み */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;600&display=swap');
+
+/* TILE DEBUGGING */
+/*.leaflet-tile {
+	margin: -1;
+	border: 1px solid red;
+}*/
+
+/*******************
+ * Attribution placement
+ */
+.leaflet-control-attribution {
+    margin-right: 20px !important;
+}
+
+/*******************
+ * Page setup
+ */
+
+.dynmap .map .tile img,
+img {
+    image-rendering: -moz-crisp-edges;
+    image-rendering: pixelated;
+    -ms-interpolation-mode: nearest-neighbor;
+}
+
+
+/*******************
+ * fieldset and legend styles
+ */
+
+.dynmap fieldset {
+    border: none;
+    border-top: 1px solid rgba(196, 196, 196, 0.4);
+}
+
+.dynmap legend {
+    padding: 8px 4px;
+    font-weight: bold;
+    color: #fff;
+}
+
+.leaflet-control-layers {
+    background-color: #bbb;
+}
+
+.leaflet-control-layers:hover {
+    background-color: #bbb;
+}
+
+.leaflet-control-zoom-in {
+    background-color: #eee;
+}
+
+.leaflet-control-zoom-out {
+    background-color: #eee;
+}
+
+.leaflet-control-zoom-in:hover {
+    background-color: #fff;
+}
+
+.leaflet-control-zoom-out:hover {
+    background-color: #fff;
+}
+
+
+/*******************
+ * Map Setup
+ */
+
+.dynmap>.map {
+    width: 100%;
+    height: 100%;
+    background: #000;
+    z-index: 0;
+}
+
+/* Map Controls */
+.gmnoprint {
+    margin-top: -75px;
+    margin-left: -20px;
+}
+
+
+/*******************
+ * Alerts are pretty.
+ */
+
+.alertbox {
+    position: fixed;
+    width: 50%;
+    z-index: 999;
+
+    top: 0;
+    left: 0;
+    right: 0;
+
+    text-align: center;
+    font-size: 16px;
+    font-weight: bold;
+
+    color: #fff;
+    background: #c00;
+
+    border-color: #a00;
+
+    margin: auto;
+    padding: 8px;
+}
+
+
+/*******************
+ * shared rules
+ */
+
+.dynmap .panel ul,
+.dynmap .panel li {
+    list-style: none;
+
+    padding: 0;
+    margin: 0;
+}
+
+.maplist li a,
+.playerlist li a {
+    outline: none;
+    text-decoration: none;
+}
+
+.alertbox,
+.largeclock {
+    border-style: solid;
+    border-width: 0px 1px 1px 1px;
+
+    -moz-box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.4);
+    -webkit-box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.4);
+    -o-box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.4);
+
+    -moz-border-radius: 0 0 3px 3px;
+    -webkit-border-radius: 0 0 3px 3px;
+    -o-border-radius: 0 0 3px 3px;
+
+    box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.4);
+    border-radius: 0 0 3px 3px;
+}
+
+/*******************
+ * sidebar panels
+ */
+
+.dynmap .sidebar {
+
+    display: block;
+    position: absolute;
+    z-index: 120;
+
+    top: 0px;
+    right: 0px;
+
+    height: 100%;
+
+    background: rgb(0, 0, 0);
+    /* FU IE */
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+
+    border-left: 1px solid rgba(0, 0, 0, 0.5);
+}
+
+.dynmap .hitbar {
+
+    display: block;
+    position: absolute;
+    z-index: 110;
+
+    top: 0px;
+
+    height: 100%;
+    width: 16px;
+
+    text-align: center;
+
+    background: url(../images/sidebar_hint.png) rgb(0, 0, 0);
+    background: url(../images/sidebar_hint.png) rgba(0, 0, 0, 0.6);
+    background-repeat: no-repeat;
+    background-position: center;
+
+    border: 1px solid rgba(0, 0, 0, 0.5);
+}
+
+/* magic and metrics */
+
+/* The following only applies to desktops, not to mobile devices */
+@media screen and (min-device-width: 640px) {
+    .dynmap .sidebar {
+        -moz-transition: all 0.6s ease-in-out;
+        -webkit-transition: all 0.6s ease-in-out;
+        -o-transition: all 0.6s ease-in-out;
+        transition: all 0.6s ease-in-out;
+    }
+
+    .dynmap .hitbar {
+        -moz-transition: all 0.6s ease-in-out;
+        -webkit-transition: all 0.6s ease-in-out;
+        -o-transition: all 0.6s ease-in-out;
+        transition: all 0.6s ease-in-out;
+    }
+
+    .dynmap .sidebar:hover {
+        margin-right: 0px;
+    }
+
+    .dynmap .sidebar .hitbar:hover {
+        margin-right: 0px;
+    }
+
+    .dynmap .sidebar:hover .hitbar {
+        right: -120px;
+    }
+}
+
+.dynmap .sidebar.pinned {
+    margin-right: 0px;
+}
+
+.dynmap .sidebar.pinned .hitbar {
+    right: -120px;
+}
+
+/* pinning */
+
+.dynmap .sidebar .panel>.pin {
+    position: absolute;
+
+    right: 8px;
+    top: 7px;
+
+    width: 16px;
+    height: 16px;
+
+    background-image: url(../images/window_close.png);
+}
+
+.dynmap .sidebar .panel>.pin:hover {
+    background-image: url(../images/window_pinned_hover.png);
+}
+
+.dynmap .sidebar.pinned .panel>.pin:hover {
+    background-image: url(../images/window_close_hover.png);
+}
+
+.dynmap .sidebar.pinned .panel>.pin {
+    background-image: url(../images/window_pinned.png);
+}
+
+
+/*******************
+ * Sidebar clock style
+ */
+/*
+.dynmap .panel .clock {
+    display: inline-block;
+    height: 16px;
+    z-index:50;
+
+    font-weight: bold;
+    background-repeat: no-repeat;
+    padding-left: 20px;
+    margin-left: 8px;
+}
+*/
+.largeclock.digitalclock {
+    text-align: center;
+    font-size: 50px;
+    font-weight: bold;
+}
+
+.digitalclock {
+    text-align: center;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+.digitalclock.night {
+    /* background-image: url(../images/clock_night.png); */
+    color: #dff;
+}
+
+.digitalclock.day {
+    /* background-image: url(../images/clock_day.png); */
+    color: #fd3;
+}
+
+.digitalclock.night,
+.digitalclock.day {
+    -moz-transition: color 8s 8s linear;
+    -webkit-transition: color 8s 8s linear;
+    -o-transition: color 8s 8s linear;
+    transition: color 8s 8s linear;
+}
+
+
+/*******************
+ * Large clock style
+ */
+
+.largeclock {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    border-color: rgba(0, 0, 0, 0.5);
+    width: 150px;
+    height: 60px;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 50;
+
+    margin: auto;
+}
+
+.timeofday {
+    background-repeat: no-repeat;
+}
+
+.timeofday.sun {
+    background-image: url(../images/sun.png);
+}
+
+.timeofday.moon {
+    background-image: url(../images/moon.png);
+}
+
+.timeofday.digitalclock {
+    position: relative;
+    bottom: 25px;
+}
+
+/*******************
+ * Clock weather style
+ */
+
+.weather {
+    position: absolute;
+    top: 5px;
+    right: 0px;
+    width: 32px;
+    height: 32px;
+    display: block;
+    background-repeat: no-repeat;
+}
+
+.weather.sunny_day {
+    background-image: url(../images/weather_sunny_day.png);
+}
+
+.weather.stormy_day {
+    background-image: url(../images/weather_stormy_day.png);
+}
+
+.weather.thunder_day {
+    background-image: url(../images/weather_thunder_day.png);
+}
+
+.weather.sunny_night {
+    background-image: url(../images/weather_sunny_night.png);
+}
+
+.weather.stormy_night {
+    background-image: url(../images/weather_stormy_night.png);
+}
+
+.weather.thunder_night {
+    background-image: url(../images/weather_thunder_night.png);
+}
+
+/*******************
+ * generic sidebar sublist styling
+ */
+
+.dynmap .panel .subsection {
+    display: block;
+    clear: both;
+
+    width: 100%;
+    line-height: 18px;
+    margin: 0 0 30px 0;
+
+    border-bottom: 1px solid rgba(128, 128, 128, 0.3);
+
+}
+
+.dynmap .sublist .item {
+    display: block;
+    float: left;
+
+    height: 18px;
+    width: 18px;
+
+    padding: 2px;
+    margin: 5px 2px;
+
+    border-radius: 3px;
+    -moz-border-radius: 3px;
+
+    background: rgba(32, 32, 32, 0.6);
+    border: 1px solid rgba(64, 64, 64, 0.6);
+}
+
+.dynmap .sublist .item:hover {
+    background: rgba(64, 64, 64, 0.6);
+    border: 1px solid rgba(128, 128, 128, 0.6);
+}
+
+.dynmap .sublist .item.selected {
+    background: rgba(128, 128, 128, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.dynmap .sublist .item>a {
+    display: block;
+
+    text-indent: -99999px;
+    outline: none;
+}
+
+.dynmap .sublist .item>a {
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+/*******************
+ * player list-specific styles
+ */
+
+.dynmap .playerlist .player {
+
+    display: inline-block;
+    width: 100%;
+
+    padding: 4px 0;
+    border: 3px solid transparent;
+}
+
+.dynmap .playerlist .player.otherworld {
+    opacity: 0.5;
+}
+
+.dynmap .playerlist .player:hover {
+    background: rgba(64, 64, 64, 0.6);
+}
+
+.dynmap .playerlist .player a {
+    color: #fff;
+}
+
+.dynmap .playerlist .playerIcon img {
+    width: 16px;
+    height: 16px;
+}
+
+.dynmap .playerlist .playerIcon>* {
+    vertical-align: middle;
+    border: none;
+}
+
+.dynmap .playerlist .playerIcon {
+    width: 16px;
+    height: 16px;
+
+    display: block;
+    float: left;
+
+    margin: 0px 4px 0px 2px;
+}
+
+.dynmap .playerlist .player.following {
+    background: rgba(128, 128, 128, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+
+    border-radius: 3px;
+    -moz-border-radius: 3px;
+
+    padding: 6px 2px;
+
+    width: -webkit-calc(100% - 6px);
+    width: calc(100% - 6px);
+}
+
+.dynmap .playerlist .player:hover .playericon {
+    background: url(../images/player_follow_off.png) no-repeat;
+}
+
+.dynmap .playerlist .player.following .playericon {
+    background: url(../images/player_follow_on.gif) no-repeat;
+}
+
+.dynmap .playerlist .player.following .playericon>*,
+.dynmap .playerlist .player:hover .playericon>* {
+    visibility: hidden;
+}
+
+/*******************
+ * Playerlist Scrolling
+ */
+
+.panel .scrollup {
+    border: 1px solid rgba(64, 64, 64, 0.6);
+    background: url(../images/scrollup.png) rgba(32, 32, 32, 0.6);
+
+    margin-bottom: 4px;
+
+    -moz-border-radius: 2px;
+    -webkit-border-radius: 2px;
+    -o-border-radius: 2px;
+    border-radius: 2px;
+}
+
+.panel .scrolldown {
+    border: 1px solid rgba(64, 64, 64, 0.6);
+    background: url(../images/scrolldown.png) rgba(32, 32, 32, 0.6);
+
+    margin-top: 4px;
+
+    -moz-border-radius: 2px;
+    -webkit-border-radius: 2px;
+    -o-border-radius: 2px;
+    border-radius: 2px;
+}
+
+.panel .scrollup:hover,
+.panel .scrolldown:hover {
+    border: 1px solid rgba(128, 128, 128, 0.6);
+    background: url(../images/scrollup.png) rgba(64, 64, 64, 0.6);
+}
+
+.panel .scrollup:active,
+.panel .scrolldown:active {
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    background: url(../images/scrollup.png) rgba(128, 128, 128, 0.5);
+}
+
+.panel .scrolldown:hover {
+    border: 1px solid rgba(128, 128, 128, 0.6);
+    background: url(../images/scrolldown.png) rgba(64, 64, 64, 0.6);
+}
+
+.panel .scrolldown:active {
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    background: url(../images/scrolldown.png) rgba(128, 128, 128, 0.5);
+}
+
+.panel .scrollup,
+.panel .scrollup:active,
+.panel .scrollup:hover,
+.panel .scrolldown,
+.panel .scrolldown:active,
+.panel .scrolldown:hover {
+    height: 18px;
+    width: 100%;
+
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.sidebar .list {
+    overflow: hidden;
+}
+
+.sidebar .content {
+    min-height: 24px;
+}
+
+/*******************
+ * players on the map
+ */
+
+/* smooth player movements (contrib from KillahKiwi) */
+.dynmap .playerMarker {
+    -moz-transition: all 0.6s ease-in-out 0s;
+    -webkit-transition: all 0.6s ease-in-out 0s;
+    -o-transition: all 0.6s ease-in-out 0s;
+    transition: all 0.6s ease-in-out 0s;
+}
+
+/* do not animate player movements when zooming */
+.dynmap .leaflet-zoom-anim .leaflet-zoom-animated.playerMarker {
+    -moz-transition: -moz-transform 0.25s cubic-bezier(0, 0, 0.25, 1);
+    -webkit-transition: -webkit-transform 0.25s cubic-bezier(0, 0, 0.25, 1);
+    -o-transition: transform 0.25s cubic-bezier(0, 0, 0.25, 1);
+    transition: transform 0.25s cubic-bezier(0, 0, 0.25, 1);
+}
+
+.dynmap .playerIcon {
+    margin-top: -16px;
+    margin-left: -16px;
+    width: 32px;
+    height: 32px;
+}
+
+.dynmap .playerIconSm {
+    margin-top: -8px;
+    margin-left: -8px;
+    width: 16px;
+    height: 16px;
+}
+
+.dynmap .playerIconLg {
+    margin-top: -32px;
+    margin-left: -32px;
+    width: 64px;
+    height: 64px;
+}
+
+.dynmap .playerName {
+    position: absolute;
+    top: -19px;
+    left: 18px;
+    z-index: 20;
+
+    white-space: nowrap;
+
+    color: #fff;
+    background: rgba(0, 0, 0, 0.6);
+    padding: 2px;
+
+    -moz-border-radius: 3px;
+    border-radius: 3px;
+}
+
+.dynmap .playerNameSm {
+    position: absolute;
+    top: -16px;
+    left: 10px;
+
+    white-space: nowrap;
+
+    color: #fff;
+    background: rgba(0, 0, 0, 0.6);
+    padding: 2px;
+
+    -moz-border-radius: 3px;
+    border-radius: 3px;
+}
+
+.dynmap .playerNameLg {
+    position: absolute;
+    top: -19px;
+    left: 34px;
+    z-index: 20;
+
+    white-space: nowrap;
+
+    color: #fff;
+    background: rgba(0, 0, 0, 0.6);
+    padding: 2px;
+
+    -moz-border-radius: 3px;
+    border-radius: 3px;
+}
+
+.dynmap .playerNameNoHealth {
+    top: -7px;
+}
+
+.dynmap .healthContainer {
+    display: block;
+    position: absolute;
+    top: 1px;
+    left: 18px;
+
+    width: 50px;
+
+    background: rgba(0, 0, 0, 0.6);
+    padding: 2px;
+
+    -moz-border-radius: 3px;
+    border-radius: 3px;
+
+    z-index: 21;
+}
+
+.dynmap .healthContainerSm {
+    display: block;
+    position: absolute;
+    top: -2px;
+    left: 10px;
+
+    width: 50px;
+
+    background: rgba(0, 0, 0, 0.6);
+    padding: 2px;
+
+    -moz-border-radius: 3px;
+    border-radius: 3px;
+}
+
+.dynmap .healthContainerLg {
+    display: block;
+    position: absolute;
+    top: 1px;
+    left: 34px;
+
+    width: 50px;
+
+    background: rgba(0, 0, 0, 0.6);
+    padding: 2px;
+
+    -moz-border-radius: 3px;
+    border-radius: 3px;
+
+    z-index: 21;
+}
+
+.dynmap .playerHealth {
+    height: 7px;
+
+    background: url(../images/heart.png) repeat-x left center;
+}
+
+.dynmap .playerHealthBackground {
+    height: 7px;
+    width: 50px;
+
+    background: url(../images/heart_depleted.png) repeat-x left center;
+}
+
+.dynmap .playerArmor {
+    height: 7px;
+
+    background: url(../images/armor.png) repeat-x left center;
+}
+
+.dynmap .playerArmorBackground {
+    height: 7px;
+    width: 50px;
+
+    background: url(../images/armor_depleted.png) repeat-x left center;
+}
+
+
+/*******************
+ * Compass
+ */
+
+.compass,
+.compass_NE,
+.compass_SE,
+.compass_NW,
+.compass_SW {
+    display: block;
+    position: absolute;
+    z-index: 10;
+    top: 20px;
+    right: 32px;
+    height: 84px;
+    width: 83px;
+    background-repeat: no-repeat;
+}
+
+.compass,
+.compass_SE {
+    background-image: url(../images/compass.png);
+}
+
+.compass_NE {
+    background-image: url(../images/compass_NE.png);
+}
+
+.compass_NW {
+    background-image: url(../images/compass_NW.png);
+}
+
+.compass_SW {
+    background-image: url(../images/compass_SW.png);
+}
+
+.compass_flat,
+.compass_N,
+.compass_E,
+.compass_W,
+.compass_S {
+    top: 10px;
+    right: 21px;
+
+    height: 105px;
+    width: 105px;
+}
+
+.compass_flat,
+.compass_S {
+    background-image: url(../images/compass_flat.png);
+}
+
+.compass_N {
+    background-image: url(../images/compass_N.png);
+}
+
+.compass_E {
+    background-image: url(../images/compass_E.png);
+}
+
+.compass_W {
+    background-image: url(../images/compass_W.png);
+}
+
+.mobilecompass {
+    top: 5px;
+    right: 10px;
+    height: 42px;
+    width: 42px;
+    background-size: cover;
+}
+
+/*******************
+ * Chat
+ */
+
+.chat {
+    position: absolute;
+    bottom: 0px;
+    left: 32px;
+    z-index: 50;
+
+    border-color: rgba(0, 0, 0, 0.5);
+    background: rgba(0, 0, 0, 0.6);
+
+    border-style: solid;
+    border-width: 1px 1px 0px 1px;
+
+    -moz-border-radius: 3px 3px 0px 0px;
+    -webkit-border-radius: 3px 3px 0px 0px;
+    -o-border-radius: 3px 3px 0px 0px;
+    border-radius: 3px 3px 0px 0px;
+
+    margin-left: 10px;
+}
+
+.chatinput {
+    position: absolute;
+    width: 608px;
+    height: 16px;
+    bottom: 8px;
+    outline: none;
+    color: #fff;
+    background-color: #000000;
+
+    border: 0px;
+    background: rgba(0, 0, 0, 0.6);
+    background-image: url(../images/chat_cursor.png);
+    background-repeat: no-repeat;
+    background-position: 1px center;
+
+    margin: 4px;
+    padding: 1px 1px 1px 15px;
+}
+
+.chatsendbutton {
+    background-color: #bbb;
+}
+
+.loginbutton {
+    position: absolute;
+    bottom: 0px;
+    right: 4px;
+    color: #000;
+    font-family: sans-serif;
+    font-size: 11px;
+    border: 1px solid rgba(128, 128, 128, 0.6);
+    background-color: #bbb;
+    border-style: solid;
+    padding: 2px;
+    -moz-border-radius: 5px;
+    border-radius: 5px;
+    cursor: pointer;
+    margin: 0;
+}
+
+.messagelist {
+    color: white;
+    overflow: hidden;
+
+    width: 622px;
+    max-height: 6em;
+
+    margin: 4px 4px 0px 4px;
+    padding: 1px;
+}
+
+.scrollback:hover {
+    overflow-y: auto !important;
+}
+
+
+.messagerow {
+    position: relative;
+    max-height: 200px;
+
+    left: 0px;
+    bottom: 0px;
+
+    color: #fff;
+    font-weight: bold;
+}
+
+.messageicon {
+    position: relative;
+    top: 1px;
+    left: 0px;
+}
+
+.messagetext {
+    position: relative;
+    top: -3px;
+    left: 0px;
+}
+
+.leaflet-popup {
+    color: black;
+}
+
+.balloonmessage {
+    word-wrap: break-word;
+}
+
+/* Marker styles */
+.dynmap .mapMarker .markerName {
+    display: none;
+    z-index: 101;
+}
+
+.dynmap .mapMarker:hover .markerName,
+.dynmap .mapMarker .markerName-show {
+    display: block;
+    position: absolute;
+    z-index: 16;
+
+    white-space: nowrap;
+
+    color: #ffffff;
+    background: none;
+    padding: 2px 6px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 600;
+    text-shadow:
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000,
+        1px 1px 0 #000,
+        0 -1px 0 #000,
+        0 1px 0 #000,
+        -1px 0 0 #000,
+        1px 0 0 #000;
+
+    -moz-border-radius: 3px;
+    border-radius: 3px;
+}
+
+.dynmap .mapMarker .markerName16x16 {
+    top: 0;
+    left: 7px;
+    margin-left: 1px;
+    transform: translateY(-50%);
+}
+
+.dynmap .mapMarker .markerName8x8 {
+    top: 0;
+    left: 3px;
+    margin-left: 1px;
+    transform: translateY(-50%);
+}
+
+.dynmap .mapMarker .markerName32x32 {
+    top: 0;
+    left: 15px;
+    margin-left: 1px;
+    transform: translateY(-50%);
+}
+
+.dynmap .mapMarker .markerIcon16x16 {
+    transform: translate(-50%, -50%);
+    width: 16px;
+    height: 16px;
+}
+
+.dynmap .mapMarker .markerIcon8x8 {
+    transform: translate(-50%, -50%);
+    width: 8px;
+    height: 8px;
+}
+
+.dynmap .mapMarker .markerIcon32x32 {
+    transform: translate(-50%, -50%);
+    width: 32px;
+    height: 32px;
+}
+
+.dynmap .mapMarker .markerName_offline_players {
+    font-style: italic;
+}
+
+/* 駅マーカーは薄灰色+黒縁取り */
+.dynmap .mapMarker .markerName_station {
+    color: #c0c0c0 !important;
+    text-shadow:
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000,
+        1px 1px 0 #000,
+        0 -1px 0 #000,
+        0 1px 0 #000,
+        -1px 0 0 #000,
+        1px 0 0 #000 !important;
+}
+
+/* 住宅街マーカーは白+黒縁取り */
+.dynmap .mapMarker .markerName_residential {
+    color: #FFFFFF !important;
+    text-shadow:
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000,
+        1px 1px 0 #000,
+        0 -1px 0 #000,
+        0 1px 0 #000,
+        -1px 0 0 #000,
+        1px 0 0 #000 !important;
+}
+
+/* 商業施設マーカーは白+黒縁取り */
+.dynmap .mapMarker .markerName_commercial {
+    color: #FFFFFF !important;
+    text-shadow:
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000,
+        1px 1px 0 #000,
+        0 -1px 0 #000,
+        0 1px 0 #000,
+        -1px 0 0 #000,
+        1px 0 0 #000 !important;
+}
+
+/* 広告マーカーは白+黒縁取り */
+.dynmap .mapMarker .markerName_ads {
+    color: #FFFFFF !important;
+    font-size: 12px !important;
+    font-weight: bold !important;
+    line-height: 12px !important;
+    vertical-align: middle !important;
+    display: inline-block !important;
+    margin-left: 1px !important;
+    text-shadow:
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000,
+        1px 1px 0 #000,
+        0 -1px 0 #000,
+        0 1px 0 #000,
+        -1px 0 0 #000,
+        1px 0 0 #000 !important;
+}
+
+/* 広告マーカーの2行表示コンテナ */
+.dynmap .mapMarker .markerName_ads_container {
+    position: absolute !important;
+    top: 0 !important;
+    left: 7px !important;
+    margin-left: 1px !important;
+    /* 上下の微調整 */
+    transform: translateY(-28%) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    white-space: nowrap !important;
+    pointer-events: auto !important;
+    /* クリック可能にする */
+}
+
+/* 広告マーカーの店舗名（上の行） */
+.dynmap .mapMarker .markerName_ads_name {
+    color: #FFFFFF !important;
+    font-size: 13px !important;
+    font-weight: bold !important;
+    line-height: 1.3 !important;
+    text-shadow:
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000,
+        1px 1px 0 #000,
+        0 -1px 0 #000,
+        0 1px 0 #000,
+        -1px 0 0 #000,
+        1px 0 0 #000 !important;
+}
+
+/* 広告マーカーのPR文（下の行） */
+.dynmap .mapMarker .markerName_ads_pr {
+    color: #FFD700 !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    line-height: 1.2 !important;
+    margin-top: 1px !important;
+    text-shadow:
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000,
+        1px 1px 0 #000,
+        0 -1px 0 #000,
+        0 1px 0 #000,
+        -1px 0 0 #000,
+        1px 0 0 #000 !important;
+}
+
+/* 市町村エリアのスタイル */
+.dynmap .mapMarker .areaName_cities {
+    display: block !important;
+    position: absolute;
+    z-index: 10000 !important;
+    color: #FFFFFF !important;
+    font-size: 24px !important;
+    font-weight: bold !important;
+    text-shadow:
+        -2px -2px 0 #000,
+        2px -2px 0 #000,
+        -2px 2px 0 #000,
+        2px 2px 0 #000,
+        0 -2px 0 #000,
+        0 2px 0 #000,
+        -2px 0 0 #000,
+        2px 0 0 #000 !important;
+    pointer-events: none;
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+}
+
+.dynmap .coord-control {
+    color: #000;
+
+    border: 1px solid rgba(128, 128, 128, 0.6);
+    background-color: #bbb;
+    border-style: solid;
+
+    padding: 2px;
+    min-width: 80px;
+    -moz-border-radius: 5px;
+    border-radius: 5px;
+}
+
+.dynmap .coord-control-noy {
+    width: 60px;
+}
+
+.dynmap .coord-control .coord-control-value {
+    font-weight: bold;
+}
+
+.dynmap .dynmap-link {
+    -moz-border-radius: 7px;
+    -webkit-border-radius: 7px;
+    border-radius: 7px;
+    padding: 2px;
+    background: rgba(0, 0, 0, 0.25);
+}
+
+.dynmap .dynmap-link a {
+    background-color: rgba(255, 255, 255, 0.75);
+}
+
+.dynmap .dynmap-link a {
+    background-position: 50% 50%;
+    background-repeat: no-repeat;
+    display: block;
+}
+
+.dynmap .dynmap-link a {
+    -moz-border-radius: 4px;
+    -webkit-border-radius: 4px;
+    border-radius: 4px;
+    width: 19px;
+    height: 19px;
+}
+
+.dynmap .dynmap-link a:hover {
+    background-color: #fff;
+}
+
+.leaflet-big-buttons .dynmap-link a {
+    width: 27px;
+    height: 27px;
+}
+
+.dynmap .dynmap-link-button {
+    background-image: url(images/link.png);
+}
+
+/* Login/register panel */
+.dynmaplogin {
+    text-align: center;
+    width: 100%;
+    font-weight: bold;
+    color: #FFFFFF;
+    background: #000000;
+}
+
+table.loginregister {
+    color: #ffffff;
+    border: 1px solid rgba(64, 64, 64, 0.6);
+    background: #bbb;
+    font-weight: bold;
+    margin: auto;
+}
+
+td.login {
+    vertical-align: top;
+    color: #000000;
+    background-color: #bbb;
+    border: 1px solid rgba(64, 64, 64, 0.6);
+    font-weight: bold;
+    margin: 2em;
+    width: 40em;
+}
+
+td.register {
+    vertical-align: top;
+    color: #000000;
+    background-color: #bbb;
+    border: 1px solid rgba(64, 64, 64, 0.6);
+    font-weight: bold;
+    margin: 2em;
+    width: 40em;
+}
+
+div.statusmessage {
+    color: #FF0000;
+    font-weight: bold;
+    font-size: 24px;
+
+}
+
+.logincontainer {
+    background-color: rgba(0, 0, 0, 0.0);
+}
+
+.pinnedloginbutton {
+    margin-right: 201px;
+}
+
+/*******************
+ * Custom Search & UI Styles (Migrated from custom-search.js)
+ */
+
+/* Leafletのポップアップを完全に無効化 */
+.leaflet-popup {
+    display: none !important;
+}
+
+.leaflet-popup-pane {
+    display: none !important;
+}
+
+#custom-sidebar {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    width: 360px;
+    max-height: calc(100vh - 140px);
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    font-family: 'Noto Sans JP', sans-serif;
+    transition: transform 0.3s ease, height 0.3s ease;
+    overflow: hidden;
+    /* Ensure rounded corners and content containment */
+}
+
+/* スマホ対応 - 検索窓と検索結果は上のまま */
+@media (max-width: 768px) {
+    #custom-sidebar {
+        left: 10px;
+        right: 10px;
+        width: auto;
+        max-height: 70vh;
+    }
+
+    /* 左のいねさばのロゴだけ（> a）。アカウントのボタンの顔の画像には効かせない（効くと顔が丸からはみ出して片寄る） */
+    #custom-sidebar .search-container > a img {
+        width: 28px !important;
+        height: 28px !important;
+        margin-right: 8px !important;
+    }
+
+    #custom-sidebar .search-container {
+        padding: 10px 12px !important;
+    }
+
+    #close-search {
+        position: absolute !important;
+        right: 12px !important;
+        top: 50% !important;
+        transform: translateY(-50%) !important;
+    }
+}
+
+.search-container {
+    padding: 8px 15px;          /* ロゴ 32px と合わせて高さ 48px（右のカテゴリのボタンと同じ） */
+    display: flex;
+    align-items: center;
+    background: #fff;           /* チップ・ボタンと同じ白（灰色の入力欄に見えないように） */
+    border-radius: 12px 12px 0 0;
+    position: relative;
+}
+
+/* 検索結果がない時は、検索窓だけの丸いカード（Google マップと同じく、両端が丸い形） */
+#custom-sidebar:has(#search-results:not(.active)) .search-container {
+    border-radius: 24px;
+}
+
+body:not(.detail-active):not(.wm-panel-open) #custom-sidebar:has(#search-results:not(.active)) {
+    border-radius: 24px;
+}
+
+#search-input {
+    flex: 1;
+    border: none;
+    font-size: 15px;
+    outline: none;
+    background: transparent;
+    color: #333;
+    font-family: 'Noto Sans JP', sans-serif;
+    padding-right: 30px;
+}
+
+#search-input::placeholder {
+    color: #999;
+    font-family: 'Noto Sans JP', sans-serif;
+}
+
+/* 検索結果パネル - 検索窓の下に表示 */
+#search-results {
+    overflow-y: auto;
+    background: #fff;
+    display: none;
+    max-height: 50vh;
+    border-radius: 0 0 12px 12px;
+}
+
+#search-results.active {
+    display: block;
+}
+
+/* 検索窓の下部の境界線を検索結果がある時だけ表示 */
+#custom-sidebar:has(#search-results.active) .search-container {
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.result-item {
+    padding: 12px 15px;
+    border-bottom: 1px solid #f0f0f0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    transition: background-color 0.2s;
+}
+
+.result-item:last-child {
+    border-bottom: none;
+    border-radius: 0 0 12px 12px;
+}
+
+.result-item:hover {
+    background-color: #e8f3ed;
+}
+
+.r-icon {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #e8f3ed;
+    margin-right: 12px;
+    flex-shrink: 0;
+}
+
+.r-icon i {
+    color: #5b8064;
+    font-size: 16px;
+}
+
+.r-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.r-title {
+    font-weight: 600;
+    font-size: 14px;
+    color: #202124;
+    margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.r-desc {
+    font-size: 12px;
+    color: #5f6368;
+    margin-top: 2px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.r-setname {
+    font-size: 10px;
+    color: #fff;
+    background: #5b8064;
+    padding: 2px 6px;
+    border-radius: 3px;
+    margin-left: 6px;
+    display: inline-block;
+}
+
+/* 広告アイテムを目立たせる */
+.result-item.ad-item {
+    border: 2px solid #5b8064;
+    background: linear-gradient(135deg, rgba(91, 128, 100, 0.05) 0%, rgba(91, 128, 100, 0.02) 100%);
+}
+
+.result-item.ad-item:hover {
+    background: linear-gradient(135deg, rgba(91, 128, 100, 0.15) 0%, rgba(91, 128, 100, 0.08) 100%);
+    border-color: #4a6b54;
+}
+
+.r-distance {
+    font-size: 11px;
+    color: #70757a;
+    margin-top: 2px;
+}
+
+#close-search {
+    padding: 5px 10px;
+    color: #70757a;
+    cursor: pointer;
+    font-size: 14px;
+    transition: color 0.2s, opacity 0.2s;
+    opacity: 0;
+    pointer-events: none;
+}
+
+#close-search.visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+#close-search:hover {
+    color: #202124;
+}
+
+/* =====================================================================
+   詳細パネル（Google マップ風）
+   上から：俯瞰マップの絵 → 名前・カテゴリ → 丸いボタン → 説明 → アイコン付きの項目 → 付近のスポット
+   ===================================================================== */
+#detail-panel {
+    display: none;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;           /* 絵も含めてパネルごとスクロール */
+    background: #fff;
+    border-top: 1px solid #e0e0e0;
+    font-family: 'Noto Sans JP', sans-serif;
+    color: #202124;
+}
+
+#detail-panel.active {
+    display: flex;
+}
+
+/* 絵（経済ワールドの俯瞰マップ）。灰色の枠は、絵を出さないとき（ほかのワールド・ドロップしたピン） */
+.detail-hero {
+    position: relative;
+    flex-shrink: 0;
+    height: 180px;
+    overflow: hidden;
+    background: #e8eaed;
+    cursor: pointer;
+}
+
+.detail-hero.is-empty {
+    cursor: default;
+}
+
+.detail-hero-tiles {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background-color: #2b2b2b;  /* 絵の読み込み中・まだ描かれていない場所 */
+}
+
+.detail-hero.is-empty .detail-hero-tiles {
+    background-color: transparent;
+}
+
+.detail-hero-tiles img {
+    position: absolute;
+    max-width: none;
+    image-rendering: auto;
+    pointer-events: none;
+}
+
+/* 場所の画像（運営が設定したもの）。絵の場所いっぱいに出し、はみ出す部分は切る */
+.detail-hero.has-photo {
+    cursor: zoom-in;
+}
+
+.detail-hero-tiles img.detail-hero-photo {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* 画像を大きく見る */
+#detail-photo-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.88);
+    cursor: zoom-out;
+}
+
+#detail-photo-viewer img {
+    max-width: 94vw;
+    max-height: 90vh;
+    border-radius: 4px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+}
+
+#detail-photo-viewer .detail-photo-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    cursor: pointer;
+}
+
+/* 領域の線（全体が入るように収めた絵の上に重ねる） */
+.detail-hero-shape {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.detail-hero-shape-halo {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.85);
+    stroke-width: 4;
+    stroke-linejoin: round;
+}
+
+.detail-hero-shape-line {
+    fill: rgba(234, 67, 53, 0.12);
+    stroke: #ea4335;
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+polyline.detail-hero-shape-line {
+    fill: none;
+}
+
+/* スマホだけの「俯瞰マップへの窓」（PC では出さない。スマホの見た目は下の @media (max-width: 768px)） */
+#detail-overview-card {
+    display: none;
+}
+
+.detail-overview-tiles,
+.detail-overview-shape {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.detail-overview-tiles img {
+    position: absolute;
+    max-width: none;
+    pointer-events: none;
+}
+
+.detail-overview-badge {
+    position: absolute;
+    left: 4px;
+    bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 1px 6px 1px 4px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 11px;
+    line-height: 16px;
+    pointer-events: none;
+}
+
+.detail-overview-badge .detail-icon {
+    width: 12px;
+    height: 12px;
+}
+
+/* 名前と「カテゴリ · オーナー」（スマホは右に共有・閉じるの丸いボタン） */
+.detail-header {
+    flex-shrink: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 14px 16px 6px;
+}
+
+.detail-header-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.detail-header-tools {
+    display: none;   /* PC は検索窓の × と、丸いボタンの「共有」を使う */
+}
+
+.detail-tool {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: #f1f3f4;
+    color: #3c4043;
+    cursor: pointer;
+}
+
+.detail-tool .detail-icon {
+    width: 18px;
+    height: 18px;
+}
+
+/* 駅のふりがな（名前のすぐ上）。行の高さは px で決める（名前が下がる量 15 - 2 = 13px。
+   スマホの右のボタンもこのぶん下げる。mobile-app.css の .detail-header.has-kana） */
+.detail-kana {
+    margin-bottom: -2px;
+    font-size: 12px;
+    line-height: 15px;
+    color: #5f6368;
+}
+
+.detail-title {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: #202124;
+    word-break: break-word;
+}
+
+.detail-subtitle {
+    margin-top: 2px;
+    font-size: 13px;
+    color: #5f6368;
+}
+
+/* 丸いボタンの列（経路・保存・俯瞰で見る・距離を測る・共有）。色が付くのは primary（経路）だけ */
+.detail-buttons {
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-around;
+    gap: 4px;
+    padding: 10px 8px 12px;
+    border-bottom: 1px solid #e8eaed;
+}
+
+.detail-action {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 72px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #202124;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.detail-action-circle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid #dadce0;
+    border-radius: 50%;
+    color: #3c4043;
+    transition: background-color 0.15s;
+}
+
+.detail-action:hover .detail-action-circle {
+    background: #f1f3f4;
+}
+
+.detail-action.primary .detail-action-circle {
+    background: #5b8064;
+    border-color: #5b8064;
+    color: #fff;
+}
+
+.detail-action.primary:hover .detail-action-circle {
+    background: #4a6b54;
+}
+
+.detail-action:focus-visible .detail-action-circle {
+    outline: 2px solid #5b8064;
+    outline-offset: 2px;
+}
+
+.detail-action .detail-icon {
+    width: 18px;
+    height: 18px;
+}
+
+.detail-action-label {
+    font-size: 12px;
+    line-height: 1.3;
+    text-align: center;
+}
+
+.detail-content {
+    flex-shrink: 0;
+    padding: 0 0 12px;
+}
+
+/* 説明（お店は PR 文と店舗説明） */
+.detail-desc {
+    margin: 12px 16px 0;
+    padding: 10px 12px;
+    background: #f1f3f4;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #202124;
+    word-break: break-word;
+}
+
+.detail-desc-pr {
+    font-weight: 600;
+}
+
+/* アイコン付きの項目（住所・最寄り駅・土地・座標・広さ・ワールド） */
+.detail-rows {
+    margin-top: 6px;
+}
+
+/* 行どうしの間に線は引かない（頭のアイコンで行がわかる。Google マップの PC 版と同じ）。
+   線は、かたまり（リアクション・付近のスポット・この場所の情報）の間だけ */
+.detail-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 10px 16px;
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.detail-row > .detail-icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    color: #5b8064;
+}
+
+.detail-row-text {
+    flex: 1;
+    min-width: 0;
+    word-break: break-word;
+}
+
+.detail-row-sub {
+    margin-top: 2px;
+    font-size: 12px;
+    color: #5f6368;
+}
+
+.detail-row-btn {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin: -6px -6px -6px 0;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: #5f6368;
+    cursor: pointer;
+}
+
+.detail-row-btn:hover {
+    background: #f1f3f4;
+    color: #202124;
+}
+
+.detail-row-btn .detail-icon {
+    width: 18px;
+    height: 18px;
+}
+
+/* 付近のスポット */
+.detail-nearby {
+    padding: 12px 16px 4px;
+    border-top: 1px solid #e8eaed;
+}
+
+.detail-nearby-title {
+    margin-bottom: 10px;
+    font-size: 16px;            /* かたまりの見出し（リアクション・この場所の情報）とそろえる */
+    font-weight: 600;
+}
+
+.detail-nearby-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+}
+
+.detail-nearby-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 8px;
+    background: #f1f3f4;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.detail-nearby-item:hover {
+    background: #e8f3ed;
+}
+
+.detail-nearby-name,
+.detail-nearby-sub {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.detail-nearby-name {
+    font-size: 13px;
+    color: #202124;
+}
+
+.detail-nearby-sub {
+    font-size: 11px;
+    color: #5f6368;
+}
+
+/* 詳細を開いている間は、検索窓の × で閉じられるようにする */
+body.detail-active #close-search {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* ---- PC：詳細を開いている間は、パネルを画面の左いっぱい（上から下まで、左の端にくっつける）に出す（Google と同じ）。
+   検索窓は、閉じているときと同じ場所・大きさ・角丸のまま、絵の上に浮かせる ---- */
+@media (min-width: 769px) {
+    body.detail-active #custom-sidebar {
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 380px;               /* 検索窓（左 10px ＋ 幅 360px）の右にも 10px */
+        max-height: none;
+        border-radius: 0 16px 16px 0;   /* 左は画面の端にくっつけ、右（地図の側）だけ角丸 */
+        box-shadow: 0 0 16px rgba(0, 0, 0, 0.2);
+    }
+
+    body.detail-active #custom-sidebar .search-container {
+        position: absolute !important;
+        top: 10px;
+        left: 10px;
+        width: 360px;
+        box-sizing: border-box;
+        z-index: 2;
+        border-radius: 24px !important;
+        border-bottom: none !important;
+        /* 閉じているときのカードと同じ影（絵の上でも見えるように） */
+        box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+    }
+
+    body.detail-active #detail-panel {
+        border-top: none;
+    }
+
+    /* 絵は検索窓の下まで続く（検索窓が絵の上に重なる）。検索窓の下の見えている部分を広くとるため、縦に長め */
+    body.detail-active .detail-hero {
+        height: 280px;
+    }
+
+    /* 左下のサムネイル・縮尺バー・上のチップは、パネルの右へよける */
+    body.detail-active #unified-control {
+        left: 390px;
+    }
+
+    body.detail-active #scale-bar {
+        left: 390px !important;
+    }
+
+    body.detail-active #category-chips {
+        left: 388px;
+        max-width: calc(100vw - 398px);
+    }
+}
+
+/* 下に出る短いお知らせ（custom-search.js の showToast）。Google マップのスナックバーと同じ形。
+   横の位置・幅と --toast-bottom（よける部品の高さ）は showToast が入れる */
+.toast-notification {
+    position: fixed;
+    bottom: max(calc(16px + env(safe-area-inset-bottom)), var(--toast-bottom, 0px));
+    left: 12px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: #323232;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+    color: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: left;
+    z-index: 100000;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    pointer-events: none;
+}
+
+.toast-notification.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.toast-notification .toast-icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin: 1px 0;
+    color: #f28b82;     /* 暗い地の上で読みやすい赤 */
+}
+
+.toast-notification .toast-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toast-notification {
+        transform: none;
+        transition: opacity 0.2s ease;
+    }
+}
+
+/* ---- スマホ：詳細は下から出るシート ---- */
+@media (max-width: 768px) {
+    #detail-panel {
+        position: fixed;
+        top: auto;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: auto;
+        max-height: 85vh;
+        overflow-y: hidden;
+        border-top: none;
+        border-radius: 16px 16px 0 0;
+        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.2);
+        z-index: 10000;
+        transition: transform 0.3s ease;
+        /* 高さは 3 段階（custom-search.js の setSheetState）。
+           中（開いたとき）は、名前・カテゴリ・ボタンと絵が見えるところまで（--sheet-peek は custom-search.js が測って入れる） */
+        transform: translateY(calc(100% - var(--sheet-peek, 160px)));
+    }
+
+    /* 最小は、つまみ・名前・横に並ぶボタンだけ */
+    #detail-panel.sheet-min {
+        transform: translateY(calc(100% - var(--sheet-min, 120px)));
+    }
+
+    /* 全は上まで。中身をスクロールできる（一番上でさらに下へなぞると、シートごと下がる） */
+    #detail-panel.expanded {
+        transform: translateY(0);
+        overflow-y: auto;
+        overscroll-behavior-y: none;
+    }
+
+    /* 最小・中のときは、縦になぞるとシートが動く（横は、ボタンの列のスクロールに使う） */
+    #detail-panel:not(.expanded) {
+        touch-action: pan-x;
+    }
+
+    /* Google マップのスマホと同じ並び：名前（右に共有・閉じる）→ 横に並ぶボタン → 絵 → 項目 */
+    #detail-panel .detail-header {
+        order: 1;
+        flex-wrap: wrap;
+        padding: 8px 16px 2px;
+        cursor: grab;
+        user-select: none;
+        touch-action: none;
+    }
+
+    /* スワイプのつまみ（1 行ぶん使って真ん中に置く） */
+    #detail-panel .detail-header::before {
+        content: '';
+        flex: 0 0 40px;
+        height: 4px;
+        margin: 0 calc(50% - 20px) 10px;
+        border-radius: 2px;
+        background: #ccc;
+    }
+
+    #detail-panel .detail-header-tools {
+        display: flex;
+        flex-shrink: 0;
+        gap: 8px;
+        margin-top: 2px;
+    }
+
+    #detail-panel .detail-title {
+        font-size: 20px;
+    }
+
+    #detail-panel .detail-subtitle {
+        margin-top: 4px;
+        font-size: 14px;
+    }
+
+    /* ボタンは角の丸い横長。はみ出したら横にスクロール。共有は名前の右にあるので出さない */
+    #detail-panel .detail-buttons {
+        order: 2;
+        justify-content: flex-start;
+        gap: 8px;
+        padding: 12px 16px 4px;
+        border-bottom: none;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #detail-panel .detail-buttons::-webkit-scrollbar {
+        display: none;
+    }
+
+    #detail-panel .detail-action {
+        flex-direction: row;
+        flex-shrink: 0;
+        gap: 6px;
+        width: auto;
+        height: 38px;
+        padding: 0 16px 0 12px;
+        border-radius: 19px;
+        background: #e6efe8;
+    }
+
+    #detail-panel .detail-action-circle,
+    #detail-panel .detail-action:hover .detail-action-circle {
+        width: auto;
+        height: auto;
+        border: none;
+        border-radius: 0;
+        background: none;
+        color: #3d6b4a;
+    }
+
+    #detail-panel .detail-action-label {
+        font-size: 14px;
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    #detail-panel .detail-action.primary {
+        background: #5b8064;
+        color: #fff;
+    }
+
+    #detail-panel .detail-action.primary .detail-action-circle,
+    #detail-panel .detail-action.primary:hover .detail-action-circle {
+        background: none;
+        color: #fff;
+    }
+
+    #detail-panel .detail-action:active {
+        filter: brightness(0.94);
+    }
+
+    #detail-panel .detail-action-share {
+        display: none;
+    }
+
+    /* スマホの絵は押しても何もしない（俯瞰マップへは、左下の窓から）。開いたときは上半分だけ見える */
+    #detail-panel .detail-hero {
+        order: 3;
+        height: 180px;
+        margin: 12px 16px 0;
+        border-radius: 12px;
+        cursor: default;
+    }
+
+    /* 最小・中のときは、絵の上をなぞってもシートが動く（custom-search.js） */
+    #detail-panel:not(.expanded) .detail-hero {
+        touch-action: none;
+    }
+
+    #detail-panel .detail-content {
+        order: 4;
+    }
+
+    /* ズームボタン・コンパスは、今のシートの高さの上へ（--sheet-visible は custom-search.js が入れる） */
+    body.detail-active .leaflet-control-zoom {
+        bottom: calc(var(--sheet-visible, var(--sheet-peek, 160px)) + 16px) !important;
+        transition: bottom 0.3s ease;
+    }
+
+    body.detail-active #rotatable-compass {
+        bottom: calc(var(--sheet-visible, var(--sheet-peek, 160px)) + 95px) !important;   /* ズームボタン（高さ 69px）の上に 10px あける */
+        transition: bottom 0.3s ease;
+    }
+
+    /* 左下の「俯瞰マップへの窓」（Google マップのストリートビューの小さな写真と同じ場所） */
+    #detail-overview-card {
+        display: block;
+        position: fixed;
+        left: 12px;
+        bottom: calc(var(--sheet-visible, var(--sheet-peek, 160px)) + 12px);
+        z-index: 1001;
+        box-sizing: content-box;   /* 中の絵の大きさを 96×64 にそろえる（custom-search.js の OVERVIEW_CARD_W・H） */
+        width: 96px;
+        height: 64px;
+        padding: 0;
+        border: 2px solid #fff;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #2b2b2b;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+        cursor: pointer;
+        transition: bottom 0.3s ease;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    #detail-overview-card[hidden] {
+        display: none;
+    }
+
+    #detail-overview-card:active {
+        filter: brightness(0.9);
+    }
+
+    /* 指でシートを動かしている間は、ズームボタンなども遅れずについてくる */
+    body.sheet-dragging .leaflet-control-zoom,
+    body.sheet-dragging #rotatable-compass,
+    body.sheet-dragging #detail-overview-card {
+        transition: none !important;
+    }
+
+    /* 左サイドズームエリア */
+    #left-zoom-area {
+        position: fixed;
+        left: 0;
+        top: 80px;
+        bottom: 80px;
+        width: 50px;
+        z-index: 999;
+        touch-action: none;
+    }
+}
+
+/* 静的コンパスを非表示 */
+.compass,
+.compass_NE,
+.compass_SE,
+.compass_NW,
+.compass_SW,
+.compass_N,
+.compass_E,
+.compass_W,
+.compass_S,
+.compass_flat,
+.mobilecompass {
+    display: none !important;
+}
+
+/* デフォルトのLeafletレイヤーコントロールを非表示 */
+.leaflet-control-layers,
+.leaflet-top .leaflet-control-layers,
+.leaflet-right .leaflet-control-layers,
+.leaflet-top.leaflet-right .leaflet-control-layers,
+.leaflet-control-layers-list,
+.leaflet-control-layers-toggle,
+/* サイドバー全体を非表示（MapTypes + Players） */
+.worldlist,
+.maplist,
+.maptype,
+.playerlist,
+.sidebar,
+.dynmap .sidebar,
+.panel,
+.hitbar,
+.pinbar,
+.listsection,
+.section:has(.worldlist),
+.section:has(.playerlist) {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+}
+
+/* カスタム統合コントロール（左下：切り替えサムネイル + 一覧ボタン） */
+#unified-control {
+    position: fixed;
+    bottom: 46px;           /* 下の縮尺バーと重ならない高さ */
+    left: 10px;
+    z-index: 1001;
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+}
+
+/* 平面⇔俯瞰の切り替えサムネイル（Google マップの「レイヤ」風） */
+#map-toggle {
+    position: relative;
+    width: 68px;
+    height: 68px;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.2);
+    transition: box-shadow 0.2s;
+}
+
+#map-toggle:hover {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+#map-toggle:focus-visible,
+#unified-control-btn:focus-visible {
+    outline: 2px solid #5b8064;
+    outline-offset: 2px;
+}
+
+#map-toggle .map-toggle-tiles {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background-color: #2b2b2b;  /* 絵の読み込み中・まだ描かれていない場所 */
+    border-radius: 8px;
+}
+
+#map-toggle .map-toggle-tiles img {
+    position: absolute;
+    max-width: none;
+    image-rendering: auto;      /* 縮小表示なので、ドット絵風ではなくなめらかに */
+    pointer-events: none;
+}
+
+#map-toggle .map-toggle-label {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 12px 2px 4px;
+    background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.75));
+    color: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+/* 切り替え先がないワールド（shizai など）：今の地図を暗く出し、「俯瞰なし」と書く */
+#unified-control.no-alt #map-toggle .map-toggle-tiles {
+    filter: grayscale(1) brightness(0.6);
+}
+
+#unified-control.no-alt #map-toggle .map-toggle-label {
+    top: 0;
+    padding: 0 2px;
+    background: none;
+    font-size: 11px;
+}
+
+/* 小さいボタン（スマホ・タッチ端末だけ。押すと下からシートが出る） */
+#unified-control-btn {
+    display: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    background: #fff;
+    color: #3c4043;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+    transition: background-color 0.2s, color 0.2s;
+}
+
+#unified-control-btn:hover {
+    background: #f1f3f4;
+}
+
+#unified-control-btn[aria-expanded="true"] {
+    background: #e8f3ed;
+    color: #5b8064;
+}
+
+/* PC：並びの「その他」で開く一覧（オーバーレイ・ツール）。スマホのシートと同じ白地 */
+#unified-control-panel {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 8px);   /* サムネイルの上に開く */
+    left: 0;
+    min-width: 220px;
+    /* ふつうの画面では全部入って、スクロールバーが出ない高さ。
+       上は検索カード（下端 58px あたり）にかからないところまで */
+    max-height: calc(100vh - 210px);
+    overflow-y: auto;
+    padding: 6px;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.15);
+    font-family: 'Noto Sans JP', sans-serif;
+    color: #202124;
+}
+
+/* 画面が低くてスクロールが要るときは、矢印なしの細いスクロールバーにする（詳細パネルも）
+   （Chrome・Safari は ::-webkit-scrollbar、それ以外は scrollbar-width） */
+#unified-control-panel::-webkit-scrollbar,
+.layer-sheet-body::-webkit-scrollbar,
+#detail-panel::-webkit-scrollbar {
+    width: 6px;
+}
+
+#unified-control-panel::-webkit-scrollbar-track,
+.layer-sheet-body::-webkit-scrollbar-track,
+#detail-panel::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+#unified-control-panel::-webkit-scrollbar-thumb,
+.layer-sheet-body::-webkit-scrollbar-thumb,
+#detail-panel::-webkit-scrollbar-thumb {
+    background: #dadce0;
+    border-radius: 3px;
+}
+
+#unified-control-panel::-webkit-scrollbar-button,
+.layer-sheet-body::-webkit-scrollbar-button,
+#detail-panel::-webkit-scrollbar-button {
+    display: none;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+    #unified-control-panel,
+    .layer-sheet-body,
+    #detail-panel {
+        scrollbar-width: thin;
+        scrollbar-color: #dadce0 transparent;
+    }
+}
+
+/* 2つ目以降の見出しの上に区切り線 */
+#unified-control-panel .control-item + .control-section-title {
+    margin-top: 6px;
+    border-top: 1px solid #e8eaed;
+}
+
+/* ---- PC：サムネイルにカーソルを合わせると右に出る、マップの種類の並び ---- */
+#map-type-row {
+    position: absolute;
+    left: calc(100% + 8px);     /* サムネイルの右 */
+    top: 0;                     /* サムネイルと上端をそろえる（並びの方が背が高いので、下にはみ出す） */
+    display: flex;
+    align-items: stretch;
+    padding: 6px;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.2);
+    opacity: 0;
+    visibility: hidden;         /* 隠れている間は、下の地図を普通に触れる */
+    transform: translateX(-8px);
+    transition: opacity 0.15s, transform 0.15s, visibility 0s linear 0.15s;
+}
+
+/* サムネイルと並びのすき間を通るときに閉じないよう、見えない橋をかける */
+#map-type-row::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -8px;
+    width: 8px;
+}
+
+/* 並びの下の方が縮尺バー（z-index 9999）にかかるので、開いている間は手前に出す */
+#unified-control.row-open {
+    z-index: 10000;
+}
+
+#unified-control.row-open #map-type-row {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 0.15s, transform 0.15s;
+}
+
+#map-type-row .map-type-list {
+    display: flex;
+    gap: 2px;
+}
+
+#map-type-row .map-type-sep {
+    width: 1px;
+    margin: 6px 4px;
+    background: #e0e0e0;
+}
+
+/* マップの種類の1つ分（PC の並び・スマホのシートで共通） */
+.map-type-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 66px;
+    padding: 5px 2px 3px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: #3c4043;
+    font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+.map-type-item:hover {
+    background: #f1f3f4;
+}
+
+.map-type-item:focus-visible {
+    outline: 2px solid #5b8064;
+    outline-offset: -2px;
+}
+
+.map-type-thumb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    overflow: hidden;
+    background-color: #2b2b2b;  /* 絵の読み込み中・まだ描かれていない場所 */
+}
+
+.map-type-thumb img {
+    position: absolute;
+    max-width: none;
+    image-rendering: auto;
+    pointer-events: none;
+}
+
+/* 表示中の地図 */
+.map-type-item.selected .map-type-thumb {
+    outline: 2px solid #5b8064;
+    outline-offset: 2px;
+}
+
+.map-type-labels {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    min-height: 26px;
+    margin-top: 5px;
+    line-height: 1.15;
+}
+
+.map-type-world {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10px;
+    color: #70757a;
+}
+
+.map-type-kind {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.map-type-item.selected .map-type-kind {
+    color: #5b8064;
+}
+
+.map-type-more .map-type-thumb {
+    background-color: #f1f3f4;
+    color: #5f6368;
+}
+
+.map-type-more[aria-expanded="true"] .map-type-thumb {
+    background-color: #e8f3ed;
+    color: #5b8064;
+}
+
+/* ---- スマホ・タッチ端末：下から出るシート（マップの種類・オーバーレイ・ツール）---- */
+/* 並び・シート・小さいボタンは、CSS が読み込まれるまで HTML の hidden で隠してある。
+   ここで display を指定して、読み込み後は CSS の指定（visibility など）で出し入れする */
+#layer-sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 10002;             /* 詳細パネル（10000）・計測パネル（10001）より上 */
+    background: rgba(0, 0, 0, 0.35);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.25s, visibility 0s linear 0.25s;
+}
+
+#layer-sheet-backdrop.open {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.25s;
+}
+
+#layer-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10003;
+    max-width: 560px;           /* タブレットで横に広がりすぎないように */
+    max-height: 75vh;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: #fff;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.2);
+    font-family: 'Noto Sans JP', sans-serif;
+    color: #202124;
+    transform: translateY(100%);
+    visibility: hidden;
+    transition: transform 0.3s ease, visibility 0s linear 0.3s;
+}
+
+#layer-sheet.open {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.3s ease;
+}
+
+.layer-sheet-header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 12px 4px 20px;
+    touch-action: none;         /* 下にスワイプして閉じる */
+    cursor: grab;
+}
+
+/* スワイプのつまみ */
+.layer-sheet-header::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: 2px;
+    background: #ccc;
+}
+
+.layer-sheet-title {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.layer-sheet-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: #f1f3f4;
+    color: #3c4043;
+    cursor: pointer;
+}
+
+.layer-sheet-body {
+    overflow-y: auto;
+    padding: 0 16px 16px;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+
+.layer-sheet-section-title {
+    margin: 14px 4px 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #5f6368;
+}
+
+.map-type-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));   /* 375px 幅のスマホで 5 つ並ぶ */
+    gap: 4px;
+}
+
+#layer-sheet .map-type-item {
+    width: auto;
+    padding: 6px 2px 4px;
+}
+
+#layer-sheet .map-type-thumb {
+    width: 60px;
+    height: 60px;
+    border-radius: 10px;
+}
+
+/* スマホは指で押すので、項目を少し大きく */
+#layer-sheet .control-item {
+    padding: 10px 8px;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+#layer-sheet .control-item input {
+    width: 18px;
+    height: 18px;
+    margin-right: 12px;
+}
+
+/* ホバーできない端末・狭い画面では、並びの代わりに小さいボタン（シート）を使う
+   （custom-search.js の SHEET_MEDIA と同じ条件） */
+@media (max-width: 768px), (hover: none), (pointer: coarse) {
+    #map-type-row {
+        display: none;
+    }
+
+    #unified-control-btn {
+        display: flex;
+    }
+}
+
+/* スマホ：平面⇔俯瞰のサムネイルは出さず、レイヤのボタン（押すとシート）だけを
+   右上、カテゴリのチップの列の下に置く（Google マップのアプリと同じ位置） */
+@media (max-width: 768px) {
+    #unified-control {
+        /* 検索カードの下端（JS が --inesaba-search-bottom に入れる）＋チップの列（約 40px）＋すき間 */
+        top: calc(var(--inesaba-search-bottom, 58px) + 50px);
+        right: 10px;
+        bottom: auto;
+        left: auto;
+    }
+
+    /* チップが隠れているとき（一覧・詳細パネルを開いている間、チップのないワールド）は、検索カードのすぐ下へ */
+    body:has(#search-results.active) #unified-control,
+    body.detail-active #unified-control,
+    body:has(#category-chips:empty) #unified-control {
+        top: calc(var(--inesaba-search-bottom, 58px) + 10px);
+    }
+
+    #map-toggle {
+        display: none;
+    }
+
+    #unified-control-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+    }
+
+    #unified-control-btn svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    /* 計測中はチップと同じく隠す（地図に点を置く操作のじゃまをしない） */
+    body.inesaba-measuring #unified-control {
+        display: none;
+    }
+}
+
+#unified-control-panel.active {
+    display: block;
+}
+
+/* 一覧の見出しと項目（PC の「その他」・スマホのシートで共通。白地用の色） */
+.control-section-title {
+    padding: 10px 10px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #5f6368;
+}
+
+.control-item {
+    display: flex;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 6px;
+    color: #202124;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.control-item:hover {
+    background: #f1f3f4;
+}
+
+.control-item.selected {
+    background: #e8f3ed;
+}
+
+.control-item input {
+    margin-right: 10px;
+    accent-color: #5b8064;
+}
+
+/* ズームボタン（右下）。白地に灰色の記号 */
+.leaflet-control-zoom {
+    position: fixed !important;
+    bottom: 20px !important;
+    right: 20px !important;
+    left: auto !important;
+    top: auto !important;
+    overflow: hidden;           /* 押したときの色が角丸からはみ出さないように */
+    background: #fff !important;
+    border: none !important;
+    border-radius: 8px !important;
+    box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15) !important;
+    z-index: 1000 !important;
+}
+
+.leaflet-control-zoom a {
+    width: 34px !important;
+    height: 34px !important;
+    line-height: 34px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: #fff !important;
+    color: #5f6368 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    font-size: 18px !important;
+}
+
+/* ＋ と − の間の区切り線 */
+.leaflet-control-zoom a.leaflet-control-zoom-in {
+    border-bottom: 1px solid #e8eaed !important;
+}
+
+.leaflet-control-zoom a:hover {
+    background: #f1f3f4 !important;
+    color: #202124 !important;
+}
+
+/* これ以上拡大・縮小できないとき */
+.leaflet-control-zoom a.leaflet-disabled {
+    background: #fff !important;
+    color: #c4c7c5 !important;
+}
+
+/* Locationとリンク生成を非表示 */
+.leaflet-control-coordinates,
+.leaflet-control-link,
+.dynmap .leaflet-control-coordinates,
+.dynmap .leaflet-control-link,
+.leaflet-bottom .leaflet-control-coordinates,
+.leaflet-bottom .leaflet-control-link,
+.mapcontrols .coord-control,
+.coord-control,
+#coord-control,
+.link-control,
+#link-control {
+    display: none !important;
+}
+
+/* デフォルトのLeafletコントロールコンテナを非表示/リセット */
+.leaflet-top.leaflet-left,
+.leaflet-top.leaflet-right,
+.leaflet-bottom.leaflet-left,
+.leaflet-bottom.leaflet-right {
+    position: static !important;
+}
+
+/* 左上のURLコピーボタンを非表示 */
+.dynmap .largeclock,
+a[href*="link"],
+.leaflet-control-link,
+#linkbutton,
+.link-button,
+button[title*="link"],
+button[title*="Link"],
+button[title*="URL"],
+.dynmap-link,
+#dynmap-link,
+.dynmap a[onclick*="link"],
+[class*="link-control"],
+[id*="link-control"] {
+    display: none !important;
+    visibility: hidden !important;
+}
+
+/* 天気（右下、ズームボタンの左。Google マップの天気の表示に似せた白い札）
+   ふだんは「天気のアイコン ›」だけ。押すと時刻とオンラインの人数が出る */
+#world-info {
+    position: fixed;
+    right: 62px;                /* ズームボタン（右から 20px・幅 34px）の左に 8px あける */
+    bottom: 20px;               /* ズームボタンと下端をそろえる */
+    z-index: 1000;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 34px;               /* 右のズーム・現在地のボタンと同じ高さ・角丸にそろえる */
+    box-sizing: border-box;
+    padding: 0 8px 0 10px;
+    border: none;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+    color: #3c4043;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;   /* 時刻が変わっても幅が揺れないように */
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+#world-info:hover {
+    background: #f1f3f4;
+}
+
+#world-info:focus-visible {
+    outline: 2px solid #5b8064;
+    outline-offset: 2px;
+}
+
+#world-info[hidden] {
+    display: none;
+}
+
+#world-info .world-info-icon {
+    flex-shrink: 0;
+}
+
+/* 時刻と人数（開いたときだけ） */
+#world-info .world-info-details {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    margin: 0 2px 0 4px;
+}
+
+#world-info.open .world-info-details {
+    display: inline-flex;
+}
+
+#world-info .world-info-players {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+#world-info .world-info-players svg {
+    color: #5f6368;
+}
+
+#world-info .world-info-players[hidden] {
+    display: none;
+}
+
+/* 「›」。開いているときは「‹」の向きにして、押すと閉じることを示す */
+#world-info .world-info-chevron {
+    flex-shrink: 0;
+    color: #5f6368;
+    transition: transform 0.2s;
+}
+
+#world-info.open .world-info-chevron {
+    transform: rotate(180deg);
+}
+
+@media (max-width: 768px) {
+    /* 詳細パネル（下からのシート）や計測パネルと重なるので、その間は隠す */
+    body.detail-active #world-info,
+    body.inesaba-measuring #world-info {
+        display: none;
+    }
+}
+
+/* 固定コンパス */
+#rotatable-compass {
+    position: fixed;
+    bottom: 100px;              /* ズームボタン（下から 20px＋高さ 69px）との間を 10px ほどあける */
+    right: 20px;
+    width: 34px;
+    height: 34px;
+    z-index: 1001;
+    pointer-events: none;
+}
+
+#rotatable-compass svg {
+    width: 100%;
+    height: 100%;
+    /* ズーム・現在地のボタンと同じ角丸の四角（custom-search.js の SVG）。影もボタンと同じくらいにする */
+    filter: drop-shadow(0 1px 1px rgba(60, 64, 67, 0.3)) drop-shadow(0 1px 2px rgba(60, 64, 67, 0.2));
+}
+
+/*******************
+ * Mobile UX: Disable text selection and context menu on long press
+ */
+* {
+    -webkit-touch-callout: none !important;
+    -webkit-user-select: none !important;
+    -khtml-user-select: none !important;
+    -moz-user-select: none !important;
+    -ms-user-select: none !important;
+    user-select: none !important;
+    /* Prevent tap highlight color */
+    -webkit-tap-highlight-color: transparent !important;
+}
+
+/* Re-enable selection for interactive inputs */
+input,
+textarea,
+[contenteditable] {
+    -webkit-touch-callout: default !important;
+    -webkit-user-select: text !important;
+    -khtml-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    user-select: text !important;
+    cursor: text;
+}
+/* =====================================================================
+   追加機能（カテゴリのチップ・徒歩時間・距離を測る）
+   ===================================================================== */
+
+/* ---- カテゴリのチップ（検索カードの外。地図の上に浮かせる）---- */
+/* PC：検索窓の右に横並び（Google マップのように小さめのチップ）。
+   検索カードは top 10px・left 10px・幅 360px、検索窓の行は高さ 48px */
+#category-chips {
+    position: absolute;
+    top: 14px;              /* 検索窓の縦の中央（10 + 48/2 = 34px）に高さ 32px のチップをそろえる（上下の余白 4px 込み） */
+    left: 378px;            /* カードの右端（370px）から少しあける（左の余白 4px 込み） */
+    z-index: 9998;
+    box-sizing: border-box;
+    width: max-content;     /* チップの分だけの幅にして、すき間の地図は普通に触れるようにする */
+    max-width: calc(100vw - 388px);
+    display: flex;
+    gap: 8px;
+    padding: 4px;           /* はみ出した影が切れないように */
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+#category-chips::-webkit-scrollbar {
+    display: none;
+}
+
+.category-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    height: 32px;
+    padding: 0 14px 0 10px;
+    border: none;
+    border-radius: 16px;
+    background: #fff;
+    color: #3c4043;             /* アイコンもこの色（白黒の線画） */
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+    transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
+}
+
+.category-chip .category-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+.category-chip:hover {
+    background: #f1f3f4;
+    box-shadow: 0 1px 3px rgba(60, 64, 67, 0.3), 0 4px 8px 3px rgba(60, 64, 67, 0.15);
+}
+
+/* 選択中：地図は緑が多く、濃い緑だと溶け込むので、薄い緑に濃い文字と緑の縁取りにする */
+.category-chip.active {
+    background: #dcebe0;
+    color: #24452d;
+    box-shadow: inset 0 0 0 2px #5b8064, 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+}
+
+.category-chip.active:hover {
+    background: #cfe3d5;
+}
+
+.category-chip:focus-visible {
+    outline: 2px solid #5b8064;
+    outline-offset: 2px;
+}
+
+/* 検索窓の中の「選んでいるカテゴリ」の札（スマホでチップが隠れている間だけ出す） */
+#active-category-tag {
+    display: none;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    margin-right: 8px;
+    padding: 4px 8px;
+    border: none;
+    border-radius: 12px;
+    background: #5b8064;
+    color: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+#active-category-tag .category-icon {
+    width: 14px;
+    height: 14px;
+}
+
+/* 札の右の × は少し薄く */
+#active-category-tag svg:not(.category-icon) {
+    opacity: 0.8;
+}
+
+/* スマホ：検索窓の下に浮かせる */
+@media (max-width: 768px) {
+    #category-chips {
+        /* 検索カードの下端（JS が --inesaba-search-bottom に入れる）から 8px 下。余白 4px 込み */
+        top: calc(var(--inesaba-search-bottom, 58px) + 4px);
+        left: 6px;
+        max-width: calc(100vw - 12px);
+        gap: 6px;
+    }
+
+    /* スマホは小さめのチップ */
+    .category-chip {
+        gap: 4px;
+        height: 30px;
+        padding: 0 12px 0 9px;
+        border-radius: 15px;
+        font-size: 12px;
+    }
+
+    .category-chip .category-icon {
+        width: 16px;
+        height: 16px;
+    }
+
+    /* 検索結果の一覧・詳細パネルを開いている間はチップを隠し、検索窓の札で選んだカテゴリを示す */
+    body:has(#search-results.active) #category-chips,
+    body.detail-active #category-chips {
+        display: none !important;
+    }
+
+    body:has(#search-results.active) #active-category-tag.show,
+    body.detail-active #active-category-tag.show {
+        display: inline-flex;
+    }
+
+    /* 計測中はチップを隠す（地図に点を置く操作のじゃまをしない） */
+    body.inesaba-measuring #category-chips {
+        display: none !important;
+    }
+}
+
+/* ---- 詳細パネル：徒歩・ダッシュの目安 ---- */
+.travel-time {
+    margin-top: 2px;
+    font-size: 12px;
+    color: #5f6368;
+}
+
+/* ---- 統合コントロール：ツール ---- */
+.control-item.tool-item {
+    display: flex;
+    align-items: center;
+}
+
+/* ---- 距離を測る ---- */
+#measure-panel {
+    position: fixed;
+    left: 50%;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 10001;
+    min-width: 240px;
+    max-width: calc(100vw - 40px);
+    padding: 12px 16px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    font-family: 'Noto Sans JP', sans-serif;
+    color: #202124;
+    text-align: center;
+}
+
+#measure-panel .measure-head {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: #5f6368;
+    margin-bottom: 4px;
+}
+
+#measure-panel .measure-total {
+    font-size: 15px;
+}
+
+#measure-panel .measure-total strong {
+    font-size: 20px;
+    color: #1a73e8;
+}
+
+#measure-panel .measure-placeholder {
+    color: #9aa0a6;
+}
+
+#measure-panel .measure-sub {
+    font-size: 12px;
+    color: #5f6368;
+    min-height: 1em;
+}
+
+#measure-panel .measure-hint {
+    font-size: 11px;
+    color: #9aa0a6;
+    margin-top: 4px;
+}
+
+#measure-panel .measure-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+#measure-panel .measure-actions button {
+    flex: 1;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid #dadce0;
+    background: #fff;
+    color: #3c4043;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+#measure-panel .measure-actions button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+#measure-panel #measure-end {
+    background: #5b8064;
+    border-color: #5b8064;
+    color: #fff;
+}
+
+/* 計測中は、マーカーやエリアを押しても詳細を開かず、地図に点を置く */
+body.inesaba-measuring .leaflet-container {
+    cursor: crosshair;
+}
+
+body.inesaba-measuring .leaflet-marker-pane,
+body.inesaba-measuring .leaflet-marker-pane *,
+body.inesaba-measuring .leaflet-overlay-pane .leaflet-interactive {
+    pointer-events: none !important;
+}
+
+/* 計測パネルと重ならないよう、スマホでは下のボタン類を少し上げる */
+@media (max-width: 768px) {
+    body.inesaba-measuring #scale-bar {
+        display: none;
+    }
+}
+
+/* =====================================================================
+   マーカーのピン（白いしずく形の中に色の丸と白い絵柄）
+   形は Fable がデザインしたもの。白いしずくと色の丸を別々の要素にすると、画面の画素に
+   合わせるときに別々に動いて色の丸がずれて見えるので、markers.js で 1 枚の SVG（.map-pin）にして描く
+   ===================================================================== */
+
+/* マーカーの div（.mapMarker.has-pin）は地図上の場所に置かれる大きさ 0 の箱。
+   --pin-s（ピンの大きさ）と --pin-color（丸の色。markers.js がカテゴリごとに入れる）をここで受け取る */
+.dynmap .mapMarker.has-pin {
+    --pin-s: 22px;
+}
+
+/* SVG の高さは 大きさ × 1.1657（丸の半径 0.5 ＋ 丸の中心から先端まで 0.6657）。
+   下の真ん中にある先端が、ちょうどマーカーの場所に来るように置く */
+.dynmap .mapMarker.has-pin .map-pin {
+    position: absolute;
+    display: block;
+    width: var(--pin-s);
+    height: calc(var(--pin-s) * 1.1657);
+    left: calc(var(--pin-s) / -2);
+    top: calc(var(--pin-s) * -1.1657);
+    overflow: visible;
+}
+
+.dynmap .mapMarker.has-pin .map-pin__dot {
+    fill: var(--pin-color, #f08300);
+}
+
+/* 名前はピンの丸の右に、丸の中心と高さをそろえて出す */
+.dynmap .mapMarker.has-pin:not(.square-marker) .markerName,
+.dynmap .mapMarker.has-pin:not(.square-marker) .markerName-show,
+body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit .markerName,
+body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit .markerName-show {
+    top: calc(var(--pin-s) * -0.6657);
+    left: calc(var(--pin-s) / 2);
+    margin-left: 0;
+    transform: translateY(-50%);
+}
+
+.dynmap .mapMarker.has-pin .markerName_ads_container {
+    top: calc(var(--pin-s) * -0.6657) !important;
+    left: calc(var(--pin-s) / 2) !important;
+    margin-left: 0 !important;
+    transform: translateY(-50%) !important;
+}
+
+/* ---- 駅：今までどおりの四角いアイコン（カテゴリで絞り込んだときだけピンになる）---- */
+.dynmap .mapMarker.square-marker .marker-square {
+    position: absolute;
+    left: -8px;
+    top: -8px;
+    width: 16px;
+    height: 16px;
+    image-rendering: auto;
+}
+
+.dynmap .mapMarker.square-marker .map-pin {
+    display: none;
+}
+
+/* ---- カテゴリで絞り込んでいる間（案B）----
+   当てはまるマーカー（.filter-hit。custom-search.js と markers.js が付ける）は赤いピンにして手前に、
+   ほかのマーカーは小さく薄くする */
+body.inesaba-category-filtering .dynmap .mapMarker.has-pin {
+    --pin-s: 18px;
+    opacity: 0.45;
+}
+
+body.inesaba-category-filtering .dynmap .mapMarker.has-pin.filter-hit {
+    --pin-s: 28px;
+    --pin-color: #ea4335 !important;
+    opacity: 1;
+    z-index: 10000 !important;
+}
+
+body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit .map-pin {
+    display: block;
+}
+
+body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit .marker-square {
+    display: none;
+}
+
+/* ---- 選んだ場所（案C）----
+   大きな赤いピン（custom-search.js）が出ている間は、そのマーカーのもとのピン・四角は隠す。
+   名前は動かさない（Google マップと同じ） */
+.dynmap .mapMarker.is-selected .map-pin,
+.dynmap .mapMarker.is-selected .marker-square {
+    visibility: hidden !important;
+}
+
+/* ---- 名前の左右・重なり（markers.js の relayoutMarkers が付けるクラス）---- */
+/* 右がふさがっているときは、名前をピン（駅は四角）の左に出す */
+.dynmap .mapMarker.has-pin.label-left:not(.square-marker) .markerName-show,
+body.inesaba-category-filtering .dynmap .mapMarker.square-marker.filter-hit.label-left .markerName-show {
+    left: auto;
+    right: calc(var(--pin-s) / 2);
+}
+
+.dynmap .mapMarker.square-marker.label-left .markerName-show {
+    left: auto;
+    right: 8px;
+    margin-left: 0;
+}
+
+.dynmap .mapMarker.has-pin.label-left .markerName_ads_container {
+    left: auto !important;
+    right: calc(var(--pin-s) / 2) !important;
+    align-items: flex-end !important;
+}
+
+/* 左右どちらもふさがっているときは、名前だけ隠す */
+.dynmap .mapMarker.label-hidden .markerName-show,
+.dynmap .mapMarker.label-hidden .markerName_ads_container {
+    display: none !important;
+}
+
+/* ほかのピンと重なる・最小ズームより引いていて名前まで出せないときは、マーカーごと隠す */
+.dynmap .mapMarker.declutter-hidden {
+    display: none !important;
+}
+
+/* 作ったばかりで、まだ置き場所が決まっていないマーカー（大きさは測れるよう visibility で隠す） */
+.dynmap .mapMarker.layout-pending {
+    visibility: hidden !important;
+}
+
+/* ---- 住宅街：最重要。ほかのマーカーより手前に出す（選んだ場所の赤いピン z-index 30000 だけは、さらに手前）---- */
+.dynmap .mapMarker.has-pin[data-set="residential"] {
+    z-index: 20000 !important;
+}
+
+/* カテゴリの絞り込み中も、住宅街は小さく薄くしない（住宅街で絞り込んだときは赤いピンになる） */
+body.inesaba-category-filtering .dynmap .mapMarker.has-pin[data-set="residential"]:not(.filter-hit) {
+    --pin-s: 22px;
+    opacity: 1;
+}
+
+/* =====================================================================
+   ゲームとの連携・保存・現在地・場所の登録（webmap.js）
+   ===================================================================== */
+
+/* ---- 検索窓の右はしのアカウントボタン ---- */
+.wm-account {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    margin-left: 6px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #5f6368;
+    cursor: pointer;
+}
+
+.wm-account:hover {
+    background: #e8eaed;
+}
+
+/* アカウントボタンが検索窓からはみ出さないよう、入力欄のほうを縮める */
+#search-input {
+    min-width: 0;
+}
+
+.wm-account .wm-icon {
+    width: 22px;
+    height: 22px;
+}
+
+@media (max-width: 768px) {
+    .wm-account {
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        margin: 0;
+    }
+
+    #close-search {
+        right: 46px !important;
+    }
+
+    /* 右の ✕（36px、右から 46px）とアカウントのボタンの下に文字が入らないように */
+    #search-input {
+        padding-right: 86px;
+    }
+}
+
+/* 顔（Dynmap の顔の絵。読めなければ頭文字） */
+.wm-avatar {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 50%;
+    background: #5b8064;
+    color: #fff;
+    font-weight: 600;
+}
+
+.wm-avatar img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+}
+
+/* ---- アカウントのメニュー ---- */
+.wm-menu {
+    position: fixed;
+    z-index: 20001;
+    min-width: 240px;
+    padding: 6px 0;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    font-family: 'Noto Sans JP', sans-serif;
+}
+
+.wm-menu-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px 12px;
+    border-bottom: 1px solid #e8eaed;
+    margin-bottom: 4px;
+}
+
+.wm-menu-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: #202124;
+    word-break: break-all;
+}
+
+.wm-menu-sub {
+    font-size: 12px;
+    color: #5f6368;
+}
+
+.wm-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 16px;
+    border: none;
+    background: none;
+    color: #202124;
+    font-family: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.wm-menu-item:hover {
+    background: #f1f3f4;
+}
+
+.wm-menu-item .wm-icon {
+    width: 18px;
+    height: 18px;
+    color: #5b8064;
+}
+
+/* ---- 窓（モーダル）---- */
+.wm-modal-back {
+    position: fixed;
+    inset: 0;
+    z-index: 20000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.4);
+    font-family: 'Noto Sans JP', sans-serif;
+}
+
+.wm-modal {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 420px;
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    color: #202124;
+}
+
+.wm-modal.wide {
+    max-width: 560px;
+}
+
+.wm-modal-head {
+    display: flex;
+    align-items: center;
+    padding: 14px 12px 8px 20px;
+}
+
+.wm-modal-title {
+    flex: 1;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.wm-modal-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: #5f6368;
+    cursor: pointer;
+}
+
+.wm-modal-close:hover {
+    background: #f1f3f4;
+}
+
+.wm-modal-close .wm-icon {
+    width: 20px;
+    height: 20px;
+}
+
+.wm-modal-body {
+    overflow-y: auto;
+    padding: 4px 20px 20px;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.wm-modal-body p {
+    margin: 0 0 10px;
+}
+
+@media (max-width: 768px) {
+    .wm-modal-back {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .wm-modal,
+    .wm-modal.wide {
+        max-width: none;
+        max-height: 92vh;
+        max-height: 92dvh;
+        border-radius: 16px 16px 0 0;
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+}
+
+/* 窓の中の入力欄は、選んだり打ったりできるようにする（地図のための「選択させない」を打ち消す） */
+.wm-modal input,
+.wm-modal textarea {
+    -webkit-user-select: text !important;
+    user-select: text !important;
+    -webkit-touch-callout: default !important;
+}
+
+.wm-reason {
+    padding: 8px 12px;
+    background: #e8f3ed;
+    border-radius: 8px;
+    color: #3d6b4a;
+}
+
+.wm-steps {
+    margin: 0 0 12px;
+    padding-left: 22px;
+}
+
+.wm-link-form {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.wm-code {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 20px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+}
+
+.wm-code:focus {
+    outline: 2px solid #5b8064;
+    border-color: transparent;
+}
+
+.wm-note {
+    color: #5f6368;
+    font-size: 12px;
+}
+
+.wm-error {
+    color: #d93025;
+    font-size: 13px;
+}
+
+.wm-muted {
+    color: #9aa0a6;
+}
+
+/* ボタン */
+.wm-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 18px;
+    border: 1px solid #dadce0;
+    border-radius: 20px;
+    background: #fff;
+    color: #3c4043;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.wm-btn:hover {
+    background: #f1f3f4;
+}
+
+.wm-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.wm-btn.primary {
+    border-color: #5b8064;
+    background: #5b8064;
+    color: #fff;
+}
+
+.wm-btn.primary:hover {
+    background: #4a6b54;
+}
+
+.wm-btn.danger {
+    border-color: #d93025;
+    background: #fff;
+    color: #d93025;
+}
+
+.wm-btn.danger:hover {
+    background: #fce8e6;
+}
+
+.wm-btn.small {
+    padding: 5px 12px;
+    font-size: 13px;
+}
+
+.wm-btn .wm-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.wm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+/* ---- 場所の登録フォーム ---- */
+.wm-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.wm-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.wm-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #3c4043;
+}
+
+.wm-label small {
+    float: right;
+    font-weight: 400;
+    color: #9aa0a6;
+}
+
+.wm-form input[type="text"],
+.wm-form textarea,
+.wm-reject textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 15px;
+    resize: vertical;
+}
+
+.wm-form input[type="text"]:focus,
+.wm-form textarea:focus,
+.wm-reject textarea:focus {
+    outline: 2px solid #5b8064;
+    border-color: transparent;
+}
+
+.wm-cat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+}
+
+@media (max-width: 420px) {
+    .wm-cat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.wm-cat {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 4px 8px;
+    border: 1px solid #dadce0;
+    border-radius: 10px;
+    background: #fff;
+    color: #3c4043;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.wm-cat .wm-icon {
+    width: 22px;
+    height: 22px;
+    color: var(--cat-color);
+}
+
+.wm-cat.active {
+    border-color: var(--cat-color);
+    background: var(--cat-color);
+    color: #fff;
+}
+
+.wm-cat.active .wm-icon {
+    color: #fff;
+}
+
+.wm-cat:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.wm-cat small {
+    font-size: 10px;
+}
+
+.wm-sub-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wm-sub {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 12px;
+    border: 1px solid #dadce0;
+    border-radius: 16px;
+    background: #fff;
+    color: #3c4043;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.wm-sub .wm-icon {
+    width: 15px;
+    height: 15px;
+}
+
+.wm-sub.active {
+    border-color: #5b8064;
+    background: #e8f3ed;
+    color: #2d5a3a;
+    font-weight: 600;
+}
+
+.wm-loc-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.wm-loc-text {
+    font-variant-numeric: tabular-nums;
+}
+
+/* 土地の持ち主のお知らせ */
+.wm-land {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #5f6368;
+}
+
+.wm-land:empty {
+    display: none;
+}
+
+.wm-land.mine {
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #e8f3ed;
+    color: #2d5a3a;
+}
+
+.wm-land.other {
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #fef7e0;
+    color: #8a5300;
+}
+
+/* 場所へのリアクション（いねさばのクチコミ）の見た目は ui-refresh.css にある */
+
+/* 場所の画像の窓 */
+.wm-image-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 16 / 9;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #f1f3f4;
+    font-size: 13px;
+}
+
+.wm-image-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #202124;
+}
+
+.wm-image-info {
+    margin: 6px 0 0;
+}
+
+/* ---- 地図で選び直す（真ん中のピンに合わせる）---- */
+body.wm-picking #custom-sidebar,
+body.wm-picking #category-chips,
+body.wm-picking #wm-locate {
+    visibility: hidden;
+}
+
+.wm-pick-cross {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    z-index: 15000;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+/* 先端が画面の真ん中を指す赤いピン */
+.wm-pick-pin {
+    position: absolute;
+    left: -14px;
+    top: -36px;
+    width: 28px;
+    height: 37px;
+    background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 26 34%22%3E%3Cpath d=%22M13 1C6.4 1 1 6.2 1 12.8 1 21.6 13 33 13 33s12-11.4 12-20.2C25 6.2 19.6 1 13 1z%22 fill=%22%23EA4335%22 stroke=%22%23B31412%22/%3E%3Ccircle cx=%2213%22 cy=%2212.5%22 r=%224.5%22 fill=%22%23B31412%22/%3E%3C/svg%3E") no-repeat center / contain;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+
+.wm-pick-bar {
+    position: fixed;
+    left: 50%;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    z-index: 15001;
+    transform: translateX(-50%);
+    width: min(420px, calc(100vw - 32px));
+    box-sizing: border-box;
+    padding: 14px 16px;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+}
+
+.wm-pick-bar .wm-actions {
+    margin-top: 10px;
+}
+
+/* ---- 現在地のボタン（コンパスの上）と青い点 ---- */
+#wm-locate {
+    position: fixed;
+    right: 20px;
+    bottom: 144px;
+    z-index: 1001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: #fff;
+    color: #5f6368;
+    box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+    cursor: pointer;
+    transition: bottom 0.3s ease;
+}
+
+#wm-locate .wm-icon {
+    width: 20px;
+    height: 20px;
+}
+
+#wm-locate:hover {
+    background: #f1f3f4;
+}
+
+#wm-locate.active {
+    color: #1a73e8;
+}
+
+#wm-locate.follow {
+    background: #1a73e8;
+    color: #fff;
+}
+
+@media (max-width: 768px) {
+    body.detail-active #wm-locate {
+        bottom: calc(var(--sheet-visible, var(--sheet-peek, 160px)) + 139px);
+    }
+
+    body.sheet-dragging #wm-locate {
+        transition: none;
+    }
+}
+
+body.inesaba-measuring #wm-locate {
+    display: none;
+}
+
+.wm-location {
+    pointer-events: none;
+}
+
+.wm-loc-cone {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 64px;
+    height: 64px;
+    margin: -32px 0 0 -32px;
+    border-radius: 50%;
+    background: conic-gradient(from -32deg, rgba(26, 115, 232, 0.45) 0deg 64deg, transparent 64deg);
+    -webkit-mask: radial-gradient(circle, #000 20%, transparent 70%);
+    mask: radial-gradient(circle, #000 20%, transparent 70%);
+}
+
+.wm-loc-dot {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: #1a73e8;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+/* ---- 丸いアイコン：ホーム（青い丸に家）・保存した場所（緑の丸に旗）。白い縁つき（markers.js の circleIcon）。
+   場所の真ん中に、大きさ 20px の丸を置く。名前は丸の右（ふさがっていれば左）---- */
+.dynmap .mapMarker.circle-marker .marker-square {
+    left: -10px;
+    top: -10px;
+    width: 20px;
+    height: 20px;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+
+.dynmap .mapMarker.circle-marker .markerName-show,
+body.inesaba-category-filtering .dynmap .mapMarker.square-marker.circle-marker.filter-hit .markerName-show {
+    top: 0;
+    left: 10px;
+    right: auto;
+    margin-left: 0;
+    transform: translateY(-50%);
+}
+
+.dynmap .mapMarker.circle-marker.label-left .markerName-show,
+body.inesaba-category-filtering .dynmap .mapMarker.square-marker.circle-marker.filter-hit.label-left .markerName-show {
+    left: auto;
+    right: 10px;
+}
+
+/* 「保存済み」で絞り込んだときも、丸いアイコンのまま（赤いピンにしない） */
+body.inesaba-category-filtering .dynmap .mapMarker.square-marker.circle-marker.filter-hit .map-pin {
+    display: none;
+}
+
+body.inesaba-category-filtering .dynmap .mapMarker.square-marker.circle-marker.filter-hit .marker-square {
+    display: block;
+}
+
+/* Web マップの住宅街も、今までの住宅街と同じく最重要（手前に・小さくしない） */
+.dynmap .mapMarker.has-pin.is-top {
+    z-index: 20000 !important;
+}
+
+body.inesaba-category-filtering .dynmap .mapMarker.has-pin.is-top:not(.filter-hit) {
+    --pin-s: 22px;
+    opacity: 1;
+}
+
+/* ---- 詳細パネル：保存済みのボタン・この場所の情報 ---- */
+.detail-action.active .detail-action-circle {
+    border-color: #5b8064;
+    background: #e8f3ed;
+    color: #2d5a3a;
+}
+
+.detail-action.active .detail-icon {
+    fill: currentColor;
+}
+
+@media (max-width: 768px) {
+    #detail-panel .detail-action.active {
+        background: #cfe3d5;
+    }
+}
+
+.wm-place-info {
+    padding: 12px 16px 4px;
+    border-top: 1px solid #e8eaed;
+}
+
+.wm-place-info-title {
+    margin-bottom: 10px;
+    font-size: 16px;            /* かたまりの見出し（リアクション・付近のスポット）とそろえる */
+    font-weight: 600;
+}
+
+.wm-place-actions,
+.wm-access {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.wm-access:not(:empty) {
+    margin-top: 8px;
+}
+
+.wm-chip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 1px solid #dadce0;
+    border-radius: 18px;
+    background: #fff;
+    color: #3c4043;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.wm-chip-btn:hover {
+    background: #f1f3f4;
+}
+
+.wm-chip-btn .wm-icon {
+    width: 16px;
+    height: 16px;
+    color: #5b8064;
+}
+
+.wm-chip-btn.primary {
+    border-color: #5b8064;
+    background: #5b8064;
+    color: #fff;
+}
+
+.wm-chip-btn.primary .wm-icon {
+    color: #fff;
+}
+
+.wm-place-note {
+    flex-basis: 100%;
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: #5f6368;
+}
+
+/* ---- 自分の申請・非公開にした場所の一覧 ---- */
+.wm-list-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid #f1f3f4;
+}
+
+.wm-list-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.wm-list-title {
+    font-weight: 600;
+    word-break: break-word;
+}
+
+.wm-list-sub {
+    font-size: 12px;
+    color: #5f6368;
+}
+
+.wm-list-note {
+    margin-top: 2px;
+    font-size: 12px;
+    color: #8a5300;
+    word-break: break-word;
+}
+
+.wm-status {
+    flex-shrink: 0;
+    padding: 2px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.wm-status.pending {
+    background: #fef7e0;
+    color: #8a5300;
+}
+
+.wm-status.approved {
+    background: #e6f4ea;
+    color: #137333;
+}
+
+.wm-status.rejected {
+    background: #f1f3f4;
+    color: #5f6368;
+}
+
+/* ---- 管理画面 ---- */
+.wm-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #e8eaed;
+}
+
+.wm-tab {
+    padding: 8px 14px;
+    border: none;
+    border-bottom: 3px solid transparent;
+    background: none;
+    color: #5f6368;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.wm-tab.active {
+    border-bottom-color: #5b8064;
+    color: #2d5a3a;
+    font-weight: 600;
+}
+
+.wm-card {
+    margin-bottom: 12px;
+    padding: 12px 14px;
+    border: 1px solid #e8eaed;
+    border-radius: 12px;
+}
+
+.wm-card-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wm-card-kind {
+    flex-shrink: 0;
+    padding: 1px 8px;
+    border-radius: 8px;
+    background: #e8f0fe;
+    color: #1a73e8;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.wm-card-kind.edit {
+    background: #fef7e0;
+    color: #8a5300;
+}
+
+.wm-card-kind.remove {
+    background: #fce8e6;
+    color: #d93025;
+}
+
+.wm-card-title {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    word-break: break-word;
+}
+
+.wm-card-sub {
+    margin: 2px 0 8px;
+    font-size: 12px;
+    color: #5f6368;
+}
+
+.wm-diff {
+    width: 100%;
+    margin-bottom: 6px;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.wm-diff th {
+    width: 5.5em;
+    padding: 4px 8px 4px 0;
+    color: #5f6368;
+    font-weight: 500;
+    text-align: left;
+    vertical-align: top;
+    white-space: nowrap;
+}
+
+.wm-diff td {
+    padding: 4px 8px 4px 0;
+    vertical-align: top;
+    word-break: break-word;
+}
+
+.wm-diff td.new {
+    color: #137333;
+    font-weight: 600;
+}
+
+.wm-diff .wm-diff-h {
+    color: #9aa0a6;
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.wm-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.wm-spacer {
+    flex: 1;
+}
+
+.wm-reject {
+    margin-top: 8px;
+}
+
+/* ---- 管理画面のパネル（webmap.js）。PC は左の白い箱（検索・詳細・経路と同じ場所・形）、スマホは下のシート ---- */
+#wm-admin-panel {
+    position: fixed;
+    z-index: 10002;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    background: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    color: #202124;
+}
+
+#wm-admin-panel[hidden] {
+    display: none;
+}
+
+/* 管理画面を開いている間は、検索窓・カテゴリ・一覧・場所の詳細・経路を隠す（閉じると元に戻る） */
+body.wm-admin-active #custom-sidebar,
+body.wm-admin-active #category-chips,
+body.wm-admin-active #search-results,
+body.wm-admin-active #detail-dock,
+body.wm-admin-active #route-panel {
+    display: none !important;
+}
+
+.wm-ap-head {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 8px 4px 16px;
+}
+
+.wm-ap-icon {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    color: #5b8064;
+}
+
+.wm-ap-title {
+    flex: 1;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.wm-ap-close {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: #5f6368;
+    cursor: pointer;
+}
+
+.wm-ap-close:hover {
+    background: #f1f3f4;
+    color: #202124;
+}
+
+.wm-ap-close .wm-icon {
+    width: 22px;
+    height: 22px;
+}
+
+.wm-ap-tabs {
+    display: flex;
+    flex-shrink: 0;
+    gap: 4px;
+    padding: 0 12px;
+    border-bottom: 1px solid #e8eaed;
+}
+
+.wm-ap-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 12px 8px;
+    border: none;
+    border-bottom: 3px solid transparent;
+    background: none;
+    color: #5f6368;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.wm-ap-tab.active {
+    border-bottom-color: #5b8064;
+    color: #2d5a3a;
+    font-weight: 600;
+}
+
+.wm-ap-count {
+    min-width: 18px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    background: #d93025;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+}
+
+.wm-ap-count[hidden] {
+    display: none;
+}
+
+.wm-ap-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.wm-ap-body > .wm-admin-list > .wm-note,
+.wm-ap-body > .wm-admin-list > .wm-error {
+    padding: 20px 16px;
+}
+
+/* ---- 申請の 1 件：枠は付けず、区切り線で並べる ---- */
+.wm-pr {
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid #e8eaed;
+    border-left: 3px solid transparent;
+}
+
+/* 「地図で見る」で見ている申請 */
+.wm-pr.viewing {
+    border-left-color: #5b8064;
+    background: #f4f8f5;
+}
+
+.wm-pr-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wm-pr-kind {
+    flex-shrink: 0;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: #e8f0fe;
+    color: #1a5fc8;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.wm-pr-kind.edit {
+    background: #fef3d6;
+    color: #8a5300;
+}
+
+.wm-pr-kind.remove {
+    background: #fce8e6;
+    color: #c5221f;
+}
+
+.wm-pr-title {
+    flex: 1;
+    min-width: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.wm-pr-meta {
+    margin-top: 3px;
+    color: #5f6368;
+    font-size: 13px;
+}
+
+/* 中身：左に項目名、右に値 */
+.wm-pr-fields {
+    margin: 10px 0 0;
+}
+
+.wm-pr-row {
+    display: flex;
+    gap: 12px;
+    padding: 3px 0;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.wm-pr-row dt {
+    flex-shrink: 0;
+    width: 4.5em;
+    color: #5f6368;
+}
+
+.wm-pr-row dd {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: #202124;
+    word-break: break-word;
+}
+
+/* 修正：今の値（取り消し線・灰色）と、変更後（緑）を縦に並べる */
+.wm-pr-old {
+    display: block;
+    color: #80868b;
+    text-decoration: line-through;
+}
+
+.wm-pr-new {
+    display: block;
+    color: #137333;
+    font-weight: 600;
+}
+
+.wm-pr-land,
+.wm-pr-note {
+    margin: 8px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.wm-pr-land.warn {
+    color: #b3261e;
+    font-weight: 500;
+}
+
+.wm-pr-land.ok {
+    color: #137333;
+}
+
+.wm-pr-note {
+    color: #5f6368;
+}
+
+.wm-pr-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.wm-pr-map {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: -8px;
+    padding: 6px 8px;
+    border: none;
+    border-radius: 16px;
+    background: none;
+    color: #1a73e8;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.wm-pr-map:hover {
+    background: #e8f0fe;
+}
+
+.wm-pr-map .wm-icon {
+    width: 18px;
+    height: 18px;
+}
+
+.wm-pr .wm-btn.small {
+    padding: 6px 14px;
+    font-size: 14px;
+}
+
+.wm-pr .wm-reject textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.wm-ap-foot {
+    flex-shrink: 0;
+    padding: 6px 8px calc(env(safe-area-inset-bottom, 0px) + 6px);
+    border-top: 1px solid #e8eaed;
+}
+
+.wm-ap-foot[hidden] {
+    display: none;
+}
+
+.wm-ap-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 10px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: #1a73e8;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+}
+
+.wm-ap-link:hover {
+    background: #e8f0fe;
+}
+
+.wm-ap-link[hidden] {
+    display: none;
+}
+
+.wm-ap-link .wm-icon {
+    width: 20px;
+    height: 20px;
+}
+
+/* 申請の場所の赤いピン（地図で見る） */
+.wm-ap-pin {
+    background: none;
+    border: none;
+}
+
+.wm-ap-pin svg {
+    display: block;
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+}
+
+@media (min-width: 769px) {
+    #wm-admin-panel {
+        top: 8px;
+        bottom: 8px;
+        left: 8px;
+        width: 380px;
+        overflow: hidden;
+        border-radius: 16px;
+        box-shadow: 0 1px 3px rgba(60, 64, 67, 0.18);
+    }
+
+    body.wm-rail #wm-admin-panel {
+        left: 72px;
+    }
+
+    body.wm-panel-collapsed #wm-admin-panel {
+        display: none;
+    }
+}
+
+@media (max-width: 768px) {
+    #wm-admin-panel {
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 10003;   /* 下のタブ（10001）より上 */
+        height: 70vh;
+        height: 70dvh;
+        border-radius: 16px 16px 0 0;
+        box-shadow: 0 -2px 10px rgba(60, 64, 67, 0.25);
+    }
+
+    body.wm-admin-active #wm-tabbar,
+    body.wm-admin-active #wm-locate {
+        display: none !important;
+    }
+}
+
+/* ---- プレイヤーのピン（webmap.js）：Google マップの「現在地の共有」と同じ形 ----
+   大きさ 0 の箱（.wm-player）がいる場所。丸い顔は上に、下向きのとがりの先がちょうどいる場所を指す。
+   名前と役職は、丸の右に丸の中心の高さでそろえる */
+/* Dynmap 本体のプレイヤー表示（顔と体力のバー）は、ピンを出している間は隠す */
+body.wm-player-pins .dynmap .playerMarker {
+    display: none !important;
+}
+
+/* Dynmap のプレイヤー表示と同じく、動きをなめらかに（ズームの間は短く） */
+.wm-player {
+    transition: transform 0.6s ease-in-out;
+}
+
+.leaflet-zoom-anim .leaflet-zoom-animated.wm-player {
+    transition: transform 0.25s cubic-bezier(0, 0, 0.25, 1);
+}
+
+/* 顔の丸：縁込み 34px。下の端は場所から 6px 上（とがりの分） */
+.wm-player-avatar {
+    position: absolute;
+    left: -17px;
+    top: -40px;
+    box-sizing: border-box;
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: #3c4043;        /* 顔の絵が読めないときは、黒っぽい丸に頭文字 */
+    color: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+    transform-origin: 50% calc(100% + 6px);   /* 大きくするときは、とがりの先を動かさない */
+    transition: transform 0.15s ease;
+}
+
+.wm-player-avatar img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    image-rendering: pixelated;
+    pointer-events: none;
+}
+
+/* 下向きのとがり（白）。先がいる場所 */
+.wm-player-avatar::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    transform: translateX(-50%);
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 9px solid #fff;
+    pointer-events: none;
+}
+
+/* 詳細を開いているプレイヤー：赤いピンの代わりに、顔を大きく */
+.wm-player.is-selected .wm-player-avatar {
+    transform: scale(1.25);
+}
+
+/* 名前と役職 */
+.wm-player-label {
+    position: absolute;
+    left: 21px;
+    top: -23px;                 /* 丸の中心の高さ */
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.wm-player.is-selected .wm-player-label {
+    left: 25px;
+}
+
+.wm-player-name {
+    color: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+    text-shadow:
+        -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000,
+        0 -1px 0 #000, 0 1px 0 #000, -1px 0 0 #000, 1px 0 0 #000;
+}
+
+/* 役職（鯖主・管理者・ヘルパー）は色の札。色は webmap.js の ROLE_STYLE */
+.wm-player-role {
+    padding: 0 7px;
+    border-radius: 8px;
+    color: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 16px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* 引いているとき・ほかのプレイヤーと重なるときは、名前を隠す（顔は出す） */
+.wm-player.label-hidden .wm-player-label {
+    display: none;
+}
+
+/* 詳細の名前の前の顔 */
+.detail-title .wm-avatar {
+    margin-right: 8px;
+    vertical-align: -6px;
+}
+
+/* =====================================================================
+   左の縦の列（webmap.js。PC だけ。Google マップと同じ 2 枚の層）
+   レイヤー1：薄い緑の列。左のパネルを開くと、パネルの分まで右へ広がる
+   レイヤー2：詳細・一覧は、その上に乗る白い角丸の箱（上・右・下に 8px のすき間）
+   検索窓は、開いていても閉じていても同じ場所（左 82px・上 16px・幅 360px）。
+   列は webmap.js が body に .wm-rail を付けたときだけ効く（読めなかったときは今までの形のまま）。
+   アカウントのボタンは画面の右上（スマホは今までどおり検索窓の右）
+   ===================================================================== */
+#wm-rail {
+    display: none;
+}
+
+@media (min-width: 769px) {
+    body.wm-rail #wm-rail {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 10000;
+        box-sizing: border-box;
+        width: 72px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 10px 0;
+        overflow: hidden;
+        background: #e9f0eb;        /* いねさばの緑（#5b8064）をうすくした色 */
+        border-radius: 0 16px 16px 0;   /* 右側（地図の側）だけ角丸 */
+        font-family: 'Noto Sans JP', sans-serif;
+        transition: width 0.2s ease;
+    }
+
+    /* パネルを開いたら、薄い緑がパネルの分まで右へ広がる（箱 380px ＋ 右のすき間 8px） */
+    body.wm-rail.wm-panel-open #wm-rail {
+        width: 460px;
+    }
+
+    .wm-rail-item {
+        flex-shrink: 0;
+        box-sizing: border-box;
+        width: 72px;                /* 広がっても、ボタンは左の 72px の中 */
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        padding: 8px 2px;
+        border: none;
+        background: none;
+        color: #2f4a37;
+        font-family: inherit;
+        cursor: pointer;
+    }
+
+    .wm-rail-item[hidden] {
+        display: none;
+    }
+
+    .wm-rail-icon {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 32px;
+        border-radius: 16px;
+        transition: background-color 0.15s;
+    }
+
+    .wm-rail-icon .wm-icon {
+        width: 22px;
+        height: 22px;
+    }
+
+    .wm-rail-item:hover .wm-rail-icon {
+        background: rgba(91, 128, 100, 0.14);
+    }
+
+    .wm-rail-item.active .wm-rail-icon {
+        background: #c9ddcf;
+        color: #24452f;
+    }
+
+    .wm-rail-item:disabled {
+        opacity: 0.35;
+        cursor: default;
+    }
+
+    .wm-rail-item:disabled:hover .wm-rail-icon {
+        background: none;
+    }
+
+    .wm-rail-label {
+        font-size: 11px;
+        line-height: 1.3;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    .wm-rail-spacer {
+        flex: 1;
+    }
+
+    /* 管理画面の札（承認待ちの件数） */
+    .wm-rail-badge {
+        position: absolute;
+        top: -3px;
+        right: 2px;
+        box-sizing: border-box;
+        min-width: 17px;
+        height: 17px;
+        padding: 0 4px;
+        border: 2px solid #e9f0eb;
+        border-radius: 9px;
+        background: #d93025;
+        color: #fff;
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 13px;
+        text-align: center;
+    }
+
+    .wm-rail-badge[hidden] {
+        display: none;
+    }
+
+    /* ---- 閉じているとき：検索窓のカードは列の右に浮かせる ---- */
+    body.wm-rail #custom-sidebar {
+        top: 16px;
+        left: 82px;
+        z-index: 10001;             /* 薄い緑の列より手前 */
+    }
+
+    body.wm-rail #category-chips {
+        top: 20px;                  /* 検索窓の縦の中央（16 + 48/2 = 40px）にそろえる */
+        left: 450px;
+        max-width: calc(100vw - 450px - 70px);    /* 右上のアカウントのボタンの分もあける */
+    }
+
+    body.wm-rail #unified-control {
+        left: 82px;
+    }
+
+    body.wm-rail #scale-bar {
+        left: 82px !important;
+    }
+
+    /* ---- 開いているとき：白い角丸の箱（レイヤー2）---- */
+    body.wm-rail.wm-panel-open #custom-sidebar {
+        top: 8px;
+        bottom: 8px;
+        left: 72px;
+        width: 380px;
+        max-height: none;
+        border-radius: 16px;
+        box-shadow: 0 1px 3px rgba(60, 64, 67, 0.18);
+    }
+
+    /* 検索窓は箱の中の上。画面の上では閉じているときと同じ場所（82px, 16px） */
+    body.wm-rail.wm-panel-open #custom-sidebar .search-container {
+        position: relative !important;
+        top: auto;
+        left: auto;
+        flex-shrink: 0;
+        box-sizing: border-box;
+        width: 360px;
+        margin: 8px 10px 0;
+        z-index: 2;
+        border-radius: 24px !important;
+        border-bottom: none !important;
+        box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+    }
+
+    /* 詳細のときは、検索窓を絵の上に浮かせる（場所は同じ） */
+    body.wm-rail.wm-panel-open.detail-active #custom-sidebar .search-container {
+        position: absolute !important;
+        top: 8px;
+        left: 10px;
+        margin: 0;
+    }
+
+    /* 一覧は、検索窓の下から箱の下まで */
+    body.wm-rail.wm-panel-open #search-results {
+        flex: 1 1 auto;
+        max-height: none;
+        margin-top: 8px;
+        border-radius: 0 0 16px 16px;
+    }
+
+    body.wm-rail.wm-panel-open #search-options {
+        flex-shrink: 0;
+        margin: 6px 10px 0;
+        border: none !important;
+        border-radius: 8px;
+    }
+
+    /* 地図の上の部品は、広がった薄い緑の右へ */
+    body.wm-rail.wm-panel-open #category-chips {
+        left: 470px;
+        max-width: calc(100vw - 470px - 70px);
+    }
+
+    body.wm-rail.wm-panel-open #unified-control {
+        left: 470px;
+    }
+
+    body.wm-rail.wm-panel-open #scale-bar {
+        left: 470px !important;
+    }
+
+    /* ---- パネルが開く前の一瞬など（開いた印がまだ付いていないとき）：検索窓だけのカードのまま ---- */
+    body.wm-rail.detail-active:not(.wm-panel-open) #custom-sidebar {
+        top: 16px;
+        left: 82px;
+        bottom: auto;
+        width: 360px;
+        border-radius: 24px;
+        box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+    }
+
+    body.wm-rail.detail-active:not(.wm-panel-open) #custom-sidebar .search-container {
+        position: relative !important;
+        top: auto;
+        left: auto;
+        width: auto;
+        box-shadow: none;
+    }
+
+    body.wm-rail.detail-active:not(.wm-panel-open) #category-chips {
+        left: 450px;
+        max-width: calc(100vw - 450px - 70px);
+    }
+
+    body.wm-rail.detail-active:not(.wm-panel-open) #unified-control,
+    body.wm-rail.detail-active:not(.wm-panel-open) #scale-bar {
+        left: 82px !important;
+    }
+
+    /* ---- 列のいちばん上：いねさばのアイコン（ホームページへ）。検索窓の先頭のアイコンは、PC では出さない ---- */
+    .wm-rail-logo {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 72px;
+        padding: 10px 0 8px;        /* 列の上の余白 10px ＋ 10px で、アイコン（40px）の中心を検索窓の中心（上から 40px）にそろえる */
+    }
+
+    .wm-rail-logo img {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        object-fit: cover;
+        transition: transform 0.15s;
+    }
+
+    .wm-rail-logo:hover img {
+        transform: scale(1.06);
+    }
+
+    /* 先頭には「戻る」ボタン（#search-back）があるので、:first-child では選ばない */
+    body.wm-rail #custom-sidebar .search-container > a {
+        display: none !important;
+    }
+
+    /* アイコンがなくなっても、検索窓の高さは 48px のまま（上のチップ・右上のボタンと中央をそろえる） */
+    body.wm-rail #custom-sidebar .search-container {
+        box-sizing: border-box;
+        min-height: 48px;
+    }
+
+    /* ---- パネルの右の縁のつまみ（Google マップと同じ。たてに真ん中）。押すとパネルをたたむ／広げる ----
+       開いているときは薄い緑の右の縁に、たたんでいるときは列の右の縁にくっつける。
+       詳細・一覧を出していないときは出さない */
+    #wm-panel-toggle {
+        display: none;
+    }
+
+    body.wm-rail.wm-panel-open #wm-panel-toggle,
+    body.wm-rail.wm-panel-collapsed #wm-panel-toggle {
+        position: fixed;
+        top: 50%;
+        left: 460px;
+        z-index: 10001;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 48px;
+        padding: 0;
+        border: none;
+        border-radius: 0 8px 8px 0;
+        background: #fff;
+        color: #3c4043;
+        box-shadow: 1px 1px 4px rgba(0, 0, 0, 0.25);
+        transform: translateY(-50%);
+        cursor: pointer;
+    }
+
+    body.wm-rail.wm-panel-collapsed #wm-panel-toggle {
+        left: 72px;
+    }
+
+    body.wm-rail #wm-panel-toggle:hover {
+        background: #f1f3f4;
+    }
+
+    #wm-panel-toggle .wm-icon {
+        width: 18px;
+        height: 18px;
+    }
+
+    /* たたんでいる間は、詳細・一覧を隠す（検索窓だけのカードに戻る） */
+    body.wm-rail.wm-panel-collapsed #detail-panel,
+    body.wm-rail.wm-panel-collapsed #search-results,
+    body.wm-rail.wm-panel-collapsed #search-options {
+        display: none !important;
+    }
+
+    /* ---- アカウントのボタンは画面の右上（Google マップと同じ。検索窓の縦の中央にそろえる） ---- */
+    .wm-account {
+        position: fixed;
+        top: 18px;
+        right: 12px;
+        z-index: 10002;
+        width: 44px;
+        height: 44px;
+        margin: 0;
+        background: #fff;
+        box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+    }
+
+    .wm-account:hover {
+        background: #f1f3f4;
+    }
+
+    .wm-account > .wm-avatar {
+        width: 36px !important;
+        height: 36px !important;
+    }
+
+    /* 場所を選び直している間は、列とアカウントも隠す（地図を広く使う） */
+    body.wm-picking #wm-rail,
+    body.wm-picking .wm-account {
+        visibility: hidden;
+    }
+}
+
+/* =====================================================================
+   いねさばガイド（webmap.js）：顔のまわりの輪（田んぼの色を 1 色ずつ足す）と、Lv5 からの稲穂のバッジ
+   ===================================================================== */
+.wm-ring {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    border-radius: 50%;
+    vertical-align: middle;
+}
+
+/* 輪：内側をくり抜いた丸（輪と顔のあいだは透明）。太さは --ring-w、色は --ring-bg（webmap.js が入れる） */
+.wm-ring::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--ring-bg);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring-w) - 0.5px), #000 calc(100% - var(--ring-w)));
+    mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring-w) - 0.5px), #000 calc(100% - var(--ring-w)));
+    pointer-events: none;
+}
+
+.wm-ring > .wm-avatar {
+    position: relative;
+}
+
+/* 右下の稲穂のバッジ（色はそのレベルの色） */
+.wm-ring-badge {
+    position: absolute;
+    right: -8%;
+    bottom: -8%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 2px solid #fff;
+    border-radius: 50%;
+}
+
+.wm-ring-badge svg {
+    display: block;
+}
+
+/* 連携しているときのアカウントのボタン：白い丸の土台はなくして、顔（Lv2 からは輪も）だけにする。
+   連携していないとき（人の形のアイコン）は、見えるように白い丸のまま */
+.wm-account.linked {
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: visible;
+}
+
+.wm-account.linked .wm-ring,
+.wm-account.linked > .wm-avatar {
+    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
+}
+
+/* ---- アカウントのメニューの、いねさばガイドの行と棒 ---- */
+.wm-menu-head-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.wm-menu-guide {
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #2d5a3a;
+}
+
+.wm-guide-bar {
+    height: 5px;
+    margin: 4px 0 3px;
+    border-radius: 3px;
+    background: #e6efe8;
+    overflow: hidden;
+}
+
+.wm-guide-bar.large {
+    height: 8px;
+    margin: 14px 0 6px;
+    border-radius: 4px;
+}
+
+.wm-guide-bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #5b8064;
+}
+
+/* ---- いねさばガイドのページ ---- */
+.wm-guide-top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.wm-guide-level {
+    font-size: 18px;
+    font-weight: 700;
+    color: #24452f;
+}
+
+.wm-guide-points {
+    font-size: 14px;
+    color: #5f6368;
+}
+
+.wm-guide-counts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0 4px;
+}
+
+.wm-guide-counts div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 4px;
+    border-radius: 10px;
+    background: #f1f5f2;
+    text-align: center;
+}
+
+.wm-guide-counts b {
+    font-size: 20px;
+    color: #24452f;
+}
+
+.wm-guide-counts span {
+    font-size: 11px;
+    color: #5f6368;
+    line-height: 1.4;
+}
+
+.wm-guide-perks {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 10px 0 14px;
+}
+
+.wm-guide-perk {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #5f6368;
+}
+
+.wm-guide-perk.ok {
+    color: #24452f;
+    font-weight: 600;
+}
+
+.wm-guide-perk-lv {
+    flex-shrink: 0;
+    padding: 1px 8px;
+    border-radius: 8px;
+    background: #e6efe8;
+    color: #2d5a3a;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+
+.wm-guide-places-title {
+    margin: 4px 0 4px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.wm-guide-place {
+    width: 100%;
+    border: none;
+    border-bottom: 1px solid #f1f3f4;
+    background: none;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.wm-guide-place:hover {
+    background: #f8faf8;
+}
+
+/* ---- レベルアップのお知らせ ---- */
+.wm-levelup {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+}
+
+.wm-levelup .wm-actions {
+    align-self: stretch;
+}
+
+.wm-levelup-perks {
+    margin: 0;
+    padding: 10px 14px 10px 30px;
+    border-radius: 10px;
+    background: #f1f5f2;
+    color: #24452f;
+    font-size: 13px;
+    text-align: left;
+}
+
+/* 管理画面：申請した人のレベル */
+.wm-card-level {
+    padding: 0 6px;
+    border-radius: 6px;
+    background: #e6efe8;
+    color: #2d5a3a;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+/* ---- 地図のタイルのつなぎ目に出る黒い線を消す ----
+   ズームを細かく動かせるようにしている（map-tweaks.js の zoomSnap: 0）ため、タイルが半端な倍率で拡大され、
+   となりのタイルとの境目が少し透けて、後ろの黒が細い線に見える。
+   となり合うタイルの半透明のふちを足し合わせて、すき間をなくす（Leaflet 1.9 と同じ直し方） */
+.leaflet-container img.leaflet-tile {
+    mix-blend-mode: plus-lighter;
+}
+
+/* ---- 検索・カテゴリ・保存済みの一覧（Google マップの一覧のように）----
+   左にカテゴリの色の丸（大きめ）、1 行目に名前、2 行目に「小カテゴリ · 距離」を灰色の文字で。
+   小カテゴリの濃い緑の札はやめる（目立ちすぎて、名前が読みにくかったため） */
+.result-item {
+    gap: 14px;
+    padding: 12px 16px;
+}
+
+.result-item:hover {
+    background-color: #f1f5f2;
+}
+
+.r-icon {
+    width: 32px;
+    height: 32px;
+    margin-right: 0;
+    background: none;
+}
+
+/* 領域・線など（色の丸がないもの）だけ、うすい緑の丸に入れる */
+.result-item:not(.is-marker) .r-icon {
+    background: #e8f3ed;
+}
+
+.r-title {
+    margin-bottom: 1px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+/* 長い小カテゴリでも距離が切れないよう、2 行まで折り返す */
+.r-meta {
+    font-size: 13px;
+    line-height: 1.5;
+    color: #5f6368;
+    word-break: break-word;
+}
+
+.r-desc {
+    margin-top: 1px;
+    color: #70757a;
+}
+
+/* 一覧の 2 行目の頭の、カテゴリの色の小さな丸（左の大きなアイコンの代わり） */
+.r-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
+    vertical-align: 1px;
+}
+
+.result-item {
+    padding: 12px 20px;
+}
+
+/* ---- 一覧：名前／小カテゴリ／距離、右に俯瞰マップの小さな絵（Google マップの一覧と同じ形） ---- */
+.result-item {
+    align-items: center;
+    gap: 12px;
+}
+
+.r-meta {
+    font-size: 13px;
+    color: #5f6368;
+}
+
+.r-dist {
+    margin-top: 1px;
+    font-size: 13px;
+    color: #5f6368;
+}
+
+.r-thumb {
+    position: relative;
+    flex-shrink: 0;
+    width: 72px;
+    height: 72px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #2b2b2b;        /* 絵の読み込み中・まだ描かれていない場所 */
+}
+
+.r-thumb img {
+    position: absolute;
+    max-width: none;
+    pointer-events: none;
+}
+
+/* 絵を出さないもの（ほかのワールド・ドロップしたピンなど）は、うすい灰色の枠 */
+.r-thumb.is-empty {
+    background: #eef0f1;
+}
+
+/* ---- 一覧：左に地図のピンと同じアイコン、名前・リアクション・「カテゴリ · 距離」（絵はやめる）。
+        アイコンの大きさ・領域の丸は、上の .r-icon の指定のまま ---- */
+.result-item {
+    align-items: center;
+    gap: 12px;
+    padding: 12px 18px 12px 16px;
+}
+
+.r-info {
+    align-self: center;
+}
+
+/* ---- 左のパネルのスクロールバーを細く（ふだんは目立たない色。▲▼は出さない） ----
+   scrollbar-width・scrollbar-color は、::-webkit-scrollbar が使えないブラウザ（Firefox）だけに当てる。
+   Chrome はこの 2 つがあると、下の ::-webkit-scrollbar を使わずに自分の細いスクロールバー（Windows では ▲▼ つき）を描くため。
+   PC（マウス）では、本来のスクロールバーを全部隠して細いつまみを重ねている（ui-refresh.css・custom-search.js の setupOverlayScrollbars）。ここはスマホ向け */
+@supports not selector(::-webkit-scrollbar) {
+    #search-results,
+    #detail-panel {
+        scrollbar-width: thin;
+        scrollbar-color: #c9d3cc transparent;
+    }
+}
+
+#search-results::-webkit-scrollbar,
+#detail-panel::-webkit-scrollbar {
+    width: 6px;
+}
+
+#search-results::-webkit-scrollbar-button,
+#detail-panel::-webkit-scrollbar-button {
+    display: none;
+}
+
+#search-results::-webkit-scrollbar-track,
+#detail-panel::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+#search-results::-webkit-scrollbar-thumb,
+#detail-panel::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: #c9d3cc;
+}
+
+#search-results::-webkit-scrollbar-thumb:hover,
+#detail-panel::-webkit-scrollbar-thumb:hover {
+    background: #a9b8ad;
+}

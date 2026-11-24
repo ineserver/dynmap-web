@@ -1,0 +1,195 @@
+/*
+ * いねさばマップ：使い方の案内（tour.js）
+ * 画面全体の暗い幕に、照らす部品の形の穴をあけ、横に説明のカードを出す。
+ * ボタンの見た目は dynmap_style.css の .wm-btn を使う。
+ */
+
+#wm-tour {
+    position: fixed;
+    inset: 0;
+    z-index: 20050;             /* 窓（20000）・下のタブ・詳細のシートより上 */
+    font-family: 'Noto Sans JP', sans-serif;
+    color: #202124;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wm-tour-shade {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.wm-tour-dim {
+    fill: rgba(32, 33, 36, 0.62);
+}
+
+.wm-tour-ring {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2;
+}
+
+/* 長押し（右クリック）の手順で、地図の真ん中に出す印 */
+.wm-tour-pulse {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    margin: -10px 0 0 -10px;
+    border-radius: 50%;
+    background: #fff;
+    animation: wm-tour-pulse 1.4s ease-out infinite;
+    pointer-events: none;
+}
+
+.wm-tour-pulse[hidden] {
+    display: none;
+}
+
+@keyframes wm-tour-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7); }
+    100% { box-shadow: 0 0 0 24px rgba(255, 255, 255, 0); }
+}
+
+.wm-tour-card {
+    position: absolute;
+    box-sizing: border-box;
+    width: min(340px, calc(100vw - 24px));
+    padding: 14px 18px 16px 20px;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    transition: top 0.2s ease, left 0.2s ease;
+}
+
+.wm-tour-card.no-anim {
+    transition: none;
+}
+
+.wm-tour-card button:focus {
+    outline: none;
+}
+
+.wm-tour-card button:focus-visible {
+    outline: 2px solid #5b8064;
+    outline-offset: 2px;
+}
+
+.wm-tour-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 32px;
+    margin-bottom: 4px;
+}
+
+.wm-tour-dots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wm-tour-dots span {
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background: #dadce0;
+}
+
+.wm-tour-dots span.on {
+    width: 18px;
+    background: #5b8064;
+}
+
+.wm-tour-x {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin-right: -10px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: #5f6368;
+    cursor: pointer;
+}
+
+.wm-tour-x:hover {
+    background: #f1f3f4;
+}
+
+.wm-tour-x svg {
+    width: 20px;
+    height: 20px;
+}
+
+.wm-tour-title {
+    margin: 0 0 6px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.wm-tour-text {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.7;
+    color: #3c4043;
+}
+
+.wm-tour-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+/* 戻る：文字だけのボタン。左に寄せる */
+.wm-tour-back {
+    margin-right: auto;
+    padding: 9px 4px;
+    border: none;
+    background: none;
+    color: #5b8064;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.wm-tour-back:hover {
+    text-decoration: underline;
+}
+
+/* はじめの窓 */
+.wm-tour-card.welcome {
+    padding: 24px 20px 18px;
+    text-align: center;
+}
+
+.wm-tour-logo {
+    display: block;
+    width: 56px;
+    height: 56px;
+    margin: 0 auto 12px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.wm-tour-card.welcome .wm-tour-foot {
+    justify-content: center;
+    margin-top: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wm-tour-card {
+        transition: none;
+    }
+
+    .wm-tour-pulse {
+        animation: none;
+    }
+}

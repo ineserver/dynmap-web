@@ -1,2 +1,10 @@
-tiles/
-images/
+# Dynmap 本体のファイル（index.html・js/map.js・css/・tiles/ など）は、Dynmap が起動のときに展開するので追跡しない。
+# 追跡するのは、いねさば用のファイル（inesaba/・js/inesaba.js・js/inesaba-markers.js）と、この 2 つだけ
+/*
+!/.gitignore
+!/readme.md
+!/inesaba/
+!/js/
+/js/*
+!/js/inesaba.js
+!/js/inesaba-markers.js
